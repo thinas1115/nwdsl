@@ -204,57 +204,142 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
     return parts
 
 
+def _lag_make_room(layout) -> None:
+    """LAG メンバーの線ラベル (速度・媒体) を、楕円と LAG 名に重ならない位置へ寄せる。
+
+    横向き: 上から「線ラベル → LAG 名 → 楕円」の順に並べる。
+    縦向き: メンバー線の外側 (左、だめなら右) に置き、メンバー線に被せない。"""
+    def _hit(a, b):
+        return not (a[0] + a[2] < b[0] or b[0] + b[2] < a[0]
+                    or a[1] + a[3] < b[1] or b[1] + b[3] < a[1])
+
+    groups: dict[tuple, list] = {}
+    for r in layout.routed:
+        if r.edge.lag and len(r.points) >= 2:
+            groups.setdefault((frozenset((r.edge.src, r.edge.dst)), r.edge.lag), []).append(r)
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        horizontal = all(len(r.points) == 2 and abs(r.points[0][1] - r.points[1][1]) < 1
+                         for r in members)
+        if horizontal:
+            ys = [r.points[0][1] for r in members]
+            top = min(ys) - 7 - 21  # 楕円の上端 (min(ys)-7) からさらに LAG 名1行分
+            for r in members:
+                if r.label_box:
+                    x, y, w, h = r.label_box
+                    if y + h > top:
+                        r.label_box = (x, top - h, w, h)
+            continue
+        lows = [r.points[0] if r.points[0][1] > r.points[-1][1] else r.points[-1] for r in members]
+        xmin, xmax = min(p[0] for p in lows), max(p[0] for p in lows)
+        others = ([(p.x, p.y, p.w, p.h) for p in layout.placed.values()]
+                  + [r.label_box for r in layout.routed if r.label_box and r not in members])
+        for r in members:
+            if not r.label_box:
+                continue
+            x, y, w, h = r.label_box
+            if x + w < xmin or x > xmax:
+                continue  # 既にメンバー線の外側
+            left = (xmin - 6 - w, y, w, h)
+            right = (xmax + 6, y, w, h)
+            r.label_box = next((c for c in (left, right) if not any(_hit(c, o) for o in others)), left)
+
+
 def _lag_marks(layout) -> list[str]:
-    """LAG メンバー線を楕円で束ね、LAG 名・本数・速度を添える (物理図の LAG 表記)。"""
+    """LAG メンバー線を楕円で束ね、LAG 名と本数を添える (物理図の LAG 表記)。
+
+    速度・媒体はケーブルの線ラベルが持つ。ここでは重ねて書かない。
+    楕円と LAG 名は、線ラベル・ポート名・他の線と重ならない位置を選ぶ。
+    """
     groups: dict[tuple, list] = {}
     for r in layout.routed:
         if r.edge.lag and len(r.points) >= 2:
             key = (frozenset((r.edge.src, r.edge.dst)), r.edge.lag)
             groups.setdefault(key, []).append(r)
+
+    def _hit(a, b):
+        return not (a[0] + a[2] < b[0] or b[0] + b[2] < a[0]
+                    or a[1] + a[3] < b[1] or b[1] + b[3] < a[1])
+
+    texts: list[tuple] = []  # 先に置いた LAG 名の矩形
+    port_boxes = []
+    for r in layout.routed:
+        for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
+            if plabel:
+                x, y, t = plabel
+                dy = -5 if above else 13
+                port_boxes.append((x + 4, y + dy - 10, text_w(t, 10.5), 12))
+    label_boxes = [r.label_box for r in layout.routed if r.label_box]
+    node_boxes = [(p.x, p.y, p.w, p.h) for p in layout.placed.values()]
+
     parts: list[str] = []
     for (_, lag), members in groups.items():
         horizontal = all(len(r.points) == 2 and abs(r.points[0][1] - r.points[1][1]) < 1
                          for r in members)
-        pts = []
-        for r in members:
-            if horizontal:
-                a, b = r.points
-                pts.append(((a[0] + b[0]) / 2, a[1]))
-            else:
-                # 下側ノードに入る最後の縦区間、ポート名より上に楕円を置く
+        lines = [(min(p[0] for p in r.points) - 1, min(p[1] for p in r.points),
+                  max(p[0] for p in r.points) - min(p[0] for p in r.points) + 2,
+                  max(p[1] for p in r.points) - min(p[1] for p in r.points))
+                 for r in layout.routed if r not in members]
+        if horizontal:
+            xa = max(min(r.points[0][0], r.points[1][0]) for r in members)
+            xb = min(max(r.points[0][0], r.points[1][0]) for r in members)
+            ys = [r.points[0][1] for r in members]
+            ry = (max(ys) - min(ys)) / 2 + 7
+            rx = 9.0
+            cy = sum(ys) / len(ys)
+            mid = (xa + xb) / 2
+            cands = [mid + d for d in (0, -20, 20, -40, 40, -60, 60)
+                     if xa + rx + 2 <= mid + d <= xb - rx - 2] or [mid]
+            centers = [(x, cy) for x in cands]
+        else:
+            segs = []
+            for r in members:
                 low, prev = ((r.points[0], r.points[1]) if r.points[0][1] > r.points[-1][1]
                              else (r.points[-1], r.points[-2]))
-                pts.append((low[0], low[1] - min(30.0, abs(low[1] - prev[1]) / 2)))
-        xs = [p[0] for p in pts]
-        ys = [p[1] for p in pts]
-        cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
-        rx = (max(xs) - min(xs)) / 2 + 9
-        ry = (max(ys) - min(ys)) / 2 + 7
-        note = members[0].edge.lag_note
-        text = f"{lag} ×{len(members)}" + (f" {note.replace(chr(10), ' ')}" if note else "")
+                segs.append((low, prev))
+            xs = [low[0] for low, _ in segs]
+            rx = (max(xs) - min(xs)) / 2 + 9
+            ry = 7.0
+            cx = sum(xs) / len(xs)
+            y_low = min(low[1] for low, _ in segs) - 22          # ポート名より上
+            y_high = max(prev[1] for _, prev in segs) + ry + 2   # 最後の縦区間の上端
+            first = min(y_low, max(y_high, y_low + 22 - 30))
+            centers = [(cx, y) for y in [first - d for d in range(0, 400, 8)]
+                       if y >= y_high] or [(cx, first)]
+        blockers = label_boxes + port_boxes + lines
+        others = blockers + node_boxes + texts
+        text = f"{lag} ×{len(members)}"
+        tw = text_w(text, 11.5)
+
+        def _opts(cx, cy):
+            # (x, y, anchor, 矩形)。横向きの LAG は線の上下、縦向きは楕円の左右に置く
+            side = [(cx + rx + 5, cy + 4, "start", (cx + rx + 5, cy - 9, tw, 16)),
+                    (cx - rx - 5, cy + 4, "end", (cx - rx - 5 - tw, cy - 9, tw, 16))]
+            vert = [(cx, cy - ry - 5, "middle", (cx - tw / 2, cy - ry - 19, tw, 16)),
+                    (cx, cy + ry + 14, "middle", (cx - tw / 2, cy + ry, tw, 16))]
+            return vert if horizontal else side + vert
+
+        found = None
+        for c in centers:
+            ebox = (c[0] - rx, c[1] - ry, 2 * rx, 2 * ry)
+            if any(_hit(ebox, o) for o in blockers):
+                continue
+            o = next((o for o in _opts(*c) if not any(_hit(o[3], b) for b in others)), None)
+            if o:
+                found = (c, o)
+                break
+        if found is None:
+            c = next((c for c in centers
+                      if not any(_hit((c[0] - rx, c[1] - ry, 2 * rx, 2 * ry), o) for o in blockers)),
+                     centers[0])
+            found = (c, _opts(*c)[0])
+        (cx, cy), choice = found
+        texts.append(choice[3])
         parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" '
                      f'fill="none" stroke="#1e293b" stroke-width="1.3"/>')
-        if horizontal:
-            parts.append(f'<text x="{cx:.1f}" y="{cy - ry - 5:.1f}" font-size="11.5" '
-                         f'font-weight="600" text-anchor="middle" fill="#1e293b">{_esc(text)}</text>')
-        else:
-            tw = text_w(text, 11.5)
-            right = (cx + rx + 5, cy - 9, tw, 16)
-            others = [r.label_box for r in layout.routed if r.label_box]
-            others += [(min(p[0] for p in r.points) - 1, min(p[1] for p in r.points),
-                        max(p[0] for p in r.points) - min(p[0] for p in r.points) + 2,
-                        max(p[1] for p in r.points) - min(p[1] for p in r.points))
-                       for r in layout.routed if r not in members]
-            def _hit(a, b):
-                return not (a[0] + a[2] < b[0] or b[0] + b[2] < a[0]
-                            or a[1] + a[3] < b[1] or b[1] + b[3] < a[1])
-            if any(_hit(right, o) for o in others):
-                # 右側が他の線・ラベルと重なるなら左側に置く
-                parts.append(f'<text x="{cx - rx - 5:.1f}" y="{cy + 4:.1f}" font-size="11.5" '
-                             f'font-weight="600" text-anchor="end" fill="#1e293b">{_esc(text)}</text>')
-            else:
-                parts.append(f'<text x="{cx + rx + 5:.1f}" y="{cy + 4:.1f}" font-size="11.5" '
-                             f'font-weight="600" fill="#1e293b">{_esc(text)}</text>')
+        parts.append(f'<text x="{choice[0]:.1f}" y="{choice[1]:.1f}" font-size="11.5" '
+                     f'font-weight="600" text-anchor="{choice[2]}" fill="#1e293b">{_esc(text)}</text>')
     return parts
 
 
@@ -320,6 +405,7 @@ def render_svg(graph: RenderGraph) -> str:
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
             f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
     parts.extend(_domain_hulls(graph, layout, dmap))  # 面塗りは拠点枠の上・線の下
+    _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):

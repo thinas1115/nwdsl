@@ -109,7 +109,9 @@ def test_lag_members_drawn_individually_with_ellipse():
     lag = [e for e in g.edges if e.lag == "Po1"]
     assert len(lag) == 2 and {e.src_label for e in lag} == {"Gi1/0/5", "Gi1/0/6"}
     svg = render_svg(g)
-    assert "<ellipse" in svg and "Po1 ×2 1G UTP" in svg
+    assert "<ellipse" in svg and ">Po1 ×2<" in svg
+    # 速度・媒体は LAG 表記ではなく線ラベルとして代表1本にだけ出す
+    assert [e.label for e in lag].count("1G UTP") == 1 and svg.count("1G UTP") == 1
 
 
 def test_lag_forbidden_on_non_lan():

@@ -90,7 +90,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
 | `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
 | `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
-| `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2 1G UTP Cat6` のように LAG 名・本数・速度を添える |
+| `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2` のように LAG 名と本数を添える。速度・媒体 (`speed` / `media`) は LAG 表記には書かず、メンバーのうち1本の線ラベルとして1回だけ表示する (メンバーごとに `description` が異なる場合はそれぞれに表示) |
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
 | `description` | string | - | 補足 (logical/tunnel では図の線ラベルになる) |
