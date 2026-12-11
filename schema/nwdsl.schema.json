@@ -333,6 +333,7 @@
           "description": "接続の種別 (線の意味)",
           "enum": [
             "lan-cable",
+            "wireless",
             "wan-circuit",
             "logical",
             "tunnel"
@@ -754,6 +755,7 @@
           "items": {
             "enum": [
               "lan-cable",
+              "wireless",
               "wan-circuit",
               "logical",
               "tunnel"

@@ -67,3 +67,23 @@ def test_logical_view_hangs_hosts_below_segments_without_cables():
     assert ("CORE", "seg__v10") in seg_edges
     assert ("seg__v10", "PC") in seg_edges
     assert ("seg__v30", "PHONE") in seg_edges
+
+
+def test_wireless_link_drawn_and_allows_shared_radio():
+    data = {**BASE}
+    data["devices"] = BASE["devices"] + [
+        {"id": "AP", "site": "hq", "role": "ap", "interfaces": [{"name": "eth0"}, {"name": "radio"}]},
+        {"id": "PC2", "site": "hq", "role": "client", "interfaces": [{"name": "wlan"}]},
+        {"id": "PC3", "site": "hq", "role": "client", "interfaces": [{"name": "wlan"}]},
+    ]
+    data["links"] = BASE["links"] + [
+        {"type": "wireless", "endpoints": ["AP:radio", "PC2:wlan"], "description": "SSID corp"},
+        {"type": "wireless", "endpoints": ["AP:radio", "PC3:wlan"], "description": "SSID corp"},
+    ]
+    data["views"] = [{"id": "p", "title": "物理", "layers": ["lan-cable", "wireless"]}]
+    doc = Document.model_validate(data)
+    assert not [i for i in validate_document(doc) if i.severity == "error"]
+    g = resolve_view(doc, doc.views[0])
+    wl = [e for e in g.edges if e.type == "wireless"]
+    assert len(wl) == 2 and wl[0].label == "SSID corp" and wl[0].src_label == "radio"
+    assert 'stroke-dasharray="2 4"' in render_svg(g)

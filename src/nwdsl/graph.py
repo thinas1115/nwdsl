@@ -99,6 +99,8 @@ def _edge_label(doc: Document, link, ifnames: dict[str, Optional[str]]) -> Optio
         phys = " ".join(x for x in (link.speed, link.media) if x)
         parts = [x for x in (phys, link.description) if x]
         return "\n".join(parts) if parts else None
+    if link.type == "wireless":
+        return link.description  # SSID 等
     if link.type == "wan-circuit":
         circuit = next((c for c in doc.circuits if c.id == link.circuit), None)
         label = _circuit_label(circuit) if circuit else (link.circuit or "")
@@ -229,7 +231,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                   circuit=link.circuit, domain=link.domain)
                 if link.status == "down":
                     edge.emphasis = "failed"
-                if link.type == "lan-cable":
+                if link.type in ("lan-cable", "wireless"):
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
                     edge.src_label = ifnames.get(ep_nodes[0])
@@ -240,7 +242,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
         # 純粋なL3ビュー (logicalを含む、または物理レイヤ抜きのtunnelのみ) か
         pure_l3 = ("logical" in view.layers
                    or ("tunnel" in view.layers
-                       and not {"lan-cable", "wan-circuit"} & set(view.layers)))
+                       and not {"lan-cable", "wireless", "wan-circuit"} & set(view.layers)))
 
         # 機器ごとの参照セグメント集合 (末端機器判定に使う。孤立機器補完・
         # セグメント処理の両方で参照するためここで1回だけ計算する)
@@ -542,7 +544,7 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
 
     base_view = View(
         id=view.id, title=view.title,
-        layers=["lan-cable", "wan-circuit", "logical", "tunnel"],
+        layers=["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"],
         include_sites=sorted(involved_sites) or None)
     graph = _resolve_topology_view(doc, base_view)
     graph.title = view.title

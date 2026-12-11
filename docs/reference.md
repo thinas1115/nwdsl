@@ -107,6 +107,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | type | 意味 | 図での線 | 制約 |
 |---|---|---|---|
 | `lan-cable` | 構内の物理結線 | 黒細線 + IF名 | 同一拠点の機器IF同士。circuit不可 |
+| `wireless` | 無線LANの接続 (AP⇔端末) | 灰点線 + IF名 + 説明 (SSID等) | 同一拠点の機器IF同士。circuit不可。1つのAP無線IFに複数端末を繋げられる (ポート二重使用の検査対象外) |
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
 | `logical` | L3論理隣接 (ルーティングピア等) | 緑破線 | circuit不可。cloud端点不可 |
 | `tunnel` | オーバーレイ (IPsec/GRE等) | 紫破線 | circuit不可。cloud端点不可 |
@@ -181,7 +182,7 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。**内蔵SVGエンジンのみ有効。D2(ELK)は外部エンジンのため順序を保証できず`auto`と同じ挙動になる** |
 | `description` | string | - | 補足 |
 
-典型的なビュー: 物理図=`[lan-cable, wan-circuit]` / 論理図=`[logical, tunnel]` / 全社概要図=`[wan-circuit, tunnel]` + `collapse_sites` / 拠点詳細図=`include_sites`。
+典型的なビュー: 物理図=`[lan-cable, wireless, wan-circuit]` / 論理図=`[logical, tunnel]` / 全社概要図=`[wan-circuit, tunnel]` + `collapse_sites` / 拠点詳細図=`include_sites`。
 
 物理図・論理図など複数のビューで同じ拠点を同じ左右位置に揃えたい場合は、両方のビューに `order: declared` を付けて内蔵SVGエンジンで描画する(`examples/sample-corp`で実演)。
 
@@ -212,6 +213,7 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 | `link.lan-endpoint` / `link.lan-cross-site` | error | lan-cable の端点・拠点制約違反 |
 | `link.circuit-required` / `link.circuit-forbidden` | error | circuit の必須/禁止違反 |
 | `link.phys-attr-forbidden` | error | speed / media を lan-cable 以外に指定した |
+| `link.wireless-endpoint` / `link.wireless-cross-site` | error | wireless の端点・拠点制約違反 |
 | `link.wan-endpoint` / `link.wan-same-site` | error | wan-circuit の端点制約違反 |
 | `link.overlay-endpoint` | error | logical/tunnel の端点に cloud |
 | `link.via-forbidden` | error | via を logical/tunnel 以外で指定 |

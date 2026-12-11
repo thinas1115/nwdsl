@@ -12,7 +12,7 @@ from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-LinkType = Literal["lan-cable", "wan-circuit", "logical", "tunnel"]
+LinkType = Literal["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"]
 DeviceRole = Literal[
     "router", "l3switch", "l2switch", "firewall", "loadbalancer",
     "wlc", "ap", "server", "client", "other",
@@ -206,7 +206,7 @@ class View(StrictModel):
     path: Optional[str] = Field(
         default=None, description="type: path のとき対象の経路ID (paths を参照)")
     layers: list[LinkType] = Field(
-        default_factory=lambda: ["lan-cable", "wan-circuit", "logical", "tunnel"],
+        default_factory=lambda: ["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"],
         description="図に含める接続種別")
     include_sites: Optional[list[str]] = Field(
         default=None, description="この拠点のみ描画 (省略時は全拠点)")

@@ -12,6 +12,7 @@ from .graph import with_member_edges, RenderGraph, RenderNode, domain_colors
 
 _EDGE_STYLES = {
     "lan-cable": "stroke:#4a4a4a,stroke-width:2px",
+    "wireless": "stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4",
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
     "tunnel": "stroke:#7b1fa2,stroke-width:2px,stroke-dasharray:6 4",
     "logical": "stroke:#188038,stroke-width:2px,stroke-dasharray:3 3",

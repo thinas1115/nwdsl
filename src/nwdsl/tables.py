@@ -23,6 +23,7 @@ _ROLE_LABELS = {
 
 _LINK_TYPE_LABELS = {
     "lan-cable": "構内配線",
+    "wireless": "無線接続",
     "wan-circuit": "WAN回線",
     "logical": "論理隣接",
     "tunnel": "トンネル",

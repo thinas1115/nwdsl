@@ -15,6 +15,7 @@ _ROLE_FILL = {
 }
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
+    "wireless": ("#5f6368", 1.6, "2 4"),
     "wan-circuit": ("#1a73e8", 3.5, None),
     "tunnel": ("#7b1fa2", 2.0, "7 4"),
     "logical": ("#188038", 2.0, "3 3"),
