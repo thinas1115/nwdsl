@@ -238,8 +238,23 @@ def _lag_marks(layout) -> list[str]:
             parts.append(f'<text x="{cx:.1f}" y="{cy - ry - 5:.1f}" font-size="11.5" '
                          f'font-weight="600" text-anchor="middle" fill="#1e293b">{_esc(text)}</text>')
         else:
-            parts.append(f'<text x="{cx + rx + 5:.1f}" y="{cy + 4:.1f}" font-size="11.5" '
-                         f'font-weight="600" fill="#1e293b">{_esc(text)}</text>')
+            tw = text_w(text, 11.5)
+            right = (cx + rx + 5, cy - 9, tw, 16)
+            others = [r.label_box for r in layout.routed if r.label_box]
+            others += [(min(p[0] for p in r.points) - 1, min(p[1] for p in r.points),
+                        max(p[0] for p in r.points) - min(p[0] for p in r.points) + 2,
+                        max(p[1] for p in r.points) - min(p[1] for p in r.points))
+                       for r in layout.routed if r not in members]
+            def _hit(a, b):
+                return not (a[0] + a[2] < b[0] or b[0] + b[2] < a[0]
+                            or a[1] + a[3] < b[1] or b[1] + b[3] < a[1])
+            if any(_hit(right, o) for o in others):
+                # 右側が他の線・ラベルと重なるなら左側に置く
+                parts.append(f'<text x="{cx - rx - 5:.1f}" y="{cy + 4:.1f}" font-size="11.5" '
+                             f'font-weight="600" text-anchor="end" fill="#1e293b">{_esc(text)}</text>')
+            else:
+                parts.append(f'<text x="{cx + rx + 5:.1f}" y="{cy + 4:.1f}" font-size="11.5" '
+                             f'font-weight="600" fill="#1e293b">{_esc(text)}</text>')
     return parts
 
 
