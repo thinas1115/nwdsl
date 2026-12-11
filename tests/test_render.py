@@ -267,7 +267,15 @@ def test_parallel_lan_cables_bundled():
     g = resolve_view(d, d.views[0])
     assert len(g.edges) == 1
     assert g.edges[0].label == "×4"
-    assert g.edges[0].src_label is None
+    # メンバーのIF名は端点ごとに列挙される
+    assert g.edges[0].src_label == "e1,e2,e3,e4"
+
+
+def test_join_ports_compresses_common_prefix():
+    from nwdsl.graph import _join_ports
+    assert _join_ports(["Gi0/23", "Gi0/24"]) == "Gi0/23,24"
+    assert _join_ports(["Gi1/0/5", "Te1/1/1"]) == "Gi1/0/5,Te1/1/1"
+    assert _join_ports(["Gi0/1", None]) is None
 
 
 def test_path_view_d2_output(doc):

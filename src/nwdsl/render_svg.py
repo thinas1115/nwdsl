@@ -164,6 +164,7 @@ def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
 def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
     """ドメインの所属機器を囲む半透明の面塗り (I2の対象外: 背面レイヤ)。"""
     parts: list[str] = []
+    used_labels: list[tuple[float, float, float]] = []
     for dom in sorted(graph.domains):
         members = {e.src for e in graph.edges if e.domain == dom}
         members |= {e.dst for e in graph.edges if e.domain == dom}
@@ -185,21 +186,46 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             f'<polygon class="domain-hull" points="{pts}" fill="{color}" '
             f'fill-opacity="0.09" stroke="{color}" stroke-opacity="0.35" '
             f'stroke-width="1.2" stroke-linejoin="round"/>')
+        name = graph.domains[dom]
+        lw = text_w(name, 14)
         top = min(hull, key=lambda p: (p[1], p[0]))
+        lx, ly = top[0] + 6, top[1] - 6
+        if any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw
+               for ux, uy, uw in used_labels):
+            # 他ドメインのラベルと重なる場合は面塗りの下端に置く
+            bottom = max(hull, key=lambda p: (p[1], -p[0]))
+            lx, ly = bottom[0] + 6, bottom[1] + 18
+        used_labels.append((lx, ly, lw))
         parts.append(
-            f'<text x="{top[0] + 6:.1f}" y="{top[1] - 6:.1f}" font-size="14" '
+            f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
             f'font-weight="600" fill="{color}" opacity="0.85">'
-            f"{_esc(graph.domains[dom])}</text>")
+            f"{_esc(name)}</text>")
     return parts
+
+
+def _hull_top(graph: RenderGraph, layout) -> float:
+    """ドメイン面塗りのラベルを含む最上端のy (面塗りが無ければ inf)。"""
+    tops = [layout.placed[n].y - 20.0 - 22.0
+            for dom in graph.domains
+            for e in graph.edges if e.domain == dom
+            for n in (e.src, e.dst) if n in layout.placed]
+    return min(tops) if tops else float("inf")
+
+
+def _legend_width(graph: RenderGraph) -> float:
+    if not graph.domains:
+        return 0.0
+    return max(text_w(graph.domains[d], 13) for d in graph.domains) + 64
 
 
 def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
     if not graph.domains:
         return []
     names = [graph.domains[d] for d in sorted(graph.domains)]
-    w = max(text_w(n, 13) for n in names) + 64
+    w = _legend_width(graph)
     h = 20 * len(names) + 30
-    x = layout.width - w - 20
+    # 凡例は図の右外側に置く (面塗り・ノードと重ねない)
+    x = layout.width + 10
     y = 42.0
     parts = [f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h}" rx="8" '
              f'fill="#ffffff" stroke="#c3ccd6"/>',
@@ -225,6 +251,10 @@ def render_svg(graph: RenderGraph) -> str:
     note_h = 0
     if graph.note:
         note_h = 22
+    # ドメイン面塗りのラベルがタイトル・注記に被る場合は本体を下げる
+    head_h = 44 + (22 if graph.note else 0)
+    hull_shift = max(0.0, head_h - _hull_top(graph, layout))
+    if graph.note:
         head.append(f'<text x="26" y="52" font-size="12.5" fill="#64748b">'
                     f'※ {_esc(graph.note)}</text>')
     for box in layout.site_boxes:
@@ -257,12 +287,15 @@ def render_svg(graph: RenderGraph) -> str:
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     if graph.note:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
+    if graph.domains:
+        x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
+    shift = note_h + hull_shift
     vw = x1 - x0
-    h += note_h
+    h += shift
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw:.0f}" height="{h:.0f}" '
             f'viewBox="{x0:.0f} 0 {vw:.0f} {h:.0f}" font-family="{font}">'
             f'<defs>{markers}</defs>'
             f'<rect x="{x0:.0f}" width="{vw:.0f}" height="{h:.0f}" fill="#ffffff"/>'
             + "".join(head)
-            + (f'<g transform="translate(0,{note_h})">' if note_h else "")
-            + "".join(parts) + ("</g>" if note_h else "") + "</svg>")
+            + (f'<g transform="translate(0,{shift:.0f})">' if shift else "")
+            + "".join(parts) + ("</g>" if shift else "") + "</svg>")

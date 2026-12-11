@@ -395,15 +395,24 @@ class _Sub:
             lines = routed.edge.label.split("\n")
             w = max(text_w(s, 12.5) for s in lines) + 12
             h = 18 * len(lines) + 4
-            if (routed.edge.type == "lan-cable" and len(pts) >= 2
+            if len(pts) == 2 and abs(pts[0][1] - pts[1][1]) < 1:
+                # 水平直結 (冗長ペア間) はポート名が線の下に付くため、ラベルは線の上に置く
+                my = pts[0][1] - 4 - h / 2
+            elif (routed.edge.type == "lan-cable" and len(pts) >= 2
                     and abs(pts[0][1] - pts[-1][1]) > 1):
                 # 構内配線の速度・媒体ラベルは下側ノード直上の縦脚 (ポート名の上) に置く
                 low = pts[0] if pts[0][1] > pts[-1][1] else pts[-1]
                 mx, my = low[0], low[1] - 18 - h / 2
-            for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
-                rect = (mx - w / 2, my + dy - h / 2, w, h)
-                if _clear(rect):
-                    my += dy
+            placed = False
+            for dx in (0.0, -(w / 2 + 6), w / 2 + 6):
+                for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
+                    rect = (mx + dx - w / 2, my + dy - h / 2, w, h)
+                    if _clear(rect):
+                        mx += dx
+                        my += dy
+                        placed = True
+                        break
+                if placed:
                     break
             label_rects.append((mx - w / 2, my - h / 2, w, h))
             routed.label_box = (mx - w / 2, my - h / 2, w, h)

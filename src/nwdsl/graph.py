@@ -272,6 +272,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                         if dev_segments[d.id] and not _is_gateway(d)}
                        if (pure_l3 and l3_mode) else set())
 
+        def _intf_segment(dev, ifname) -> Optional[str]:
+            if dev is None or ifname is None:
+                return None
+            return next((i.segment for i in dev.interfaces if i.name == ifname), None)
+
         # 接続を持たない範囲内の機器も孤立ノードとして表示する。
         # ただし純L3ビューでは、L3情報を持たない機器 (L2アクセスSW等) は省く
         for dev in doc.devices:
@@ -309,8 +314,14 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     continue
                 ifnames = {parse_endpoint(ep)[0]: parse_endpoint(ep)[1]
                           for ep in link.endpoints}
-                edge = RenderEdge(ep_ids[0], ep_ids[1], link.type,
-                                  _edge_label(doc, link, ifnames))
+                if pure_l3 and l3_mode and all(
+                        _intf_segment(device_by_id.get(n), i)
+                        for n, i in ifnames.items()):
+                    continue  # 両端がセグメント所属IF = セグメント線で表現済み
+                # 論理図での補完配線には物理情報 (速度・媒体) を載せない
+                label = (link.description if pure_l3
+                         else _edge_label(doc, link, ifnames))
+                edge = RenderEdge(ep_ids[0], ep_ids[1], link.type, label)
                 edge.src_label = ifnames.get(ep_ids[0])
                 edge.dst_label = ifnames.get(ep_ids[1])
                 graph.edges.append(edge)
@@ -421,11 +432,15 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
     seen: dict[frozenset[str], RenderEdge] = {}
     bundled: list[RenderEdge] = []
     counts: dict[frozenset[str], int] = {}
+    ports: dict[frozenset[str], dict[str, list[Optional[str]]]] = {}
     for edge in graph.edges:
         if edge.type != "lan-cable":
             bundled.append(edge)
             continue
         key = frozenset((edge.src, edge.dst))
+        ports.setdefault(key, {edge.src: [], edge.dst: []})
+        ports[key][edge.src].append(edge.src_label)
+        ports[key][edge.dst].append(edge.dst_label)
         if key in seen:
             counts[key] = counts.get(key, 1) + 1
         else:
@@ -434,9 +449,22 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
     for key, n in counts.items():  # n は束ねた総本数
         edge = seen[key]
         edge.label = f"×{n}" + (f" {edge.label}" if edge.label else "")
-        edge.src_label = None  # 束ねた場合、端点IFは1組に定まらないため表に委ねる
-        edge.dst_label = None
+        # 束ねたメンバーのIF名は端点ごとに列挙する (例: Gi0/23,24)。欠けがあれば表に委ねる
+        edge.src_label = _join_ports(ports[key][edge.src])
+        edge.dst_label = _join_ports(ports[key][edge.dst])
     graph.edges = bundled
+
+
+def _join_ports(names: list[Optional[str]]) -> Optional[str]:
+    """['Gi0/23', 'Gi0/24'] -> 'Gi0/23,24' のように共通接頭辞を省いて列挙する。"""
+    if not names or any(n is None for n in names):
+        return None
+    first = names[0]
+    head = first.rsplit("/", 1)[0] + "/" if "/" in first else None
+    out = [first]
+    for n in names[1:]:
+        out.append(n[len(head):] if head and n.startswith(head) else n)
+    return ",".join(out)
 
 
 def _orient_edges(doc: Document, graph: RenderGraph) -> None:
