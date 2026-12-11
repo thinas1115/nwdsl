@@ -255,6 +255,8 @@ def render_svg(graph: RenderGraph) -> str:
         if r.label_box and r.edge.label:
             bx, _, bw, _ = r.label_box
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
+    if graph.note:
+        x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
     vw = x1 - x0
     h += note_h
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw:.0f}" height="{h:.0f}" '

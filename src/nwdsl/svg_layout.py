@@ -349,12 +349,20 @@ class _Sub:
         row_h = {r: max([max(node_size(self.nodes[n])[1], NODE_H)
                          for n in order[r] if not n.startswith("__d")] or [NODE_H])
                  for r in rows}
+        # 中央ラベル付きの構内配線は、下側ノード直上の脚にラベルを置くため
+        # その直上チャネルにラベル1行分の高さを足す (ポート名との重なり防止)
+        labeled_ch: set[int] = set()
+        for e, chain in chains:
+            if e.type == "lan-cable" and e.label:
+                labeled_ch.add(max(rank[chain[0]], rank[chain[-1]]) - 1)
         row_y: dict[int, float] = {}
         y = 0.0
         for r in range(max_rank + 1):
             row_y[r] = y
             lanes = len(channel_lanes.get(r, []))
-            y += row_h.get(r, NODE_H) + max(CHANNEL_BASE, 30 + lanes * LANE_H + 16)
+            extra = 26 if r in labeled_ch else 0
+            y += row_h.get(r, NODE_H) + max(CHANNEL_BASE + extra,
+                                            30 + lanes * LANE_H + 16 + extra)
         ys = {nid: row_y[rank[nid]] for nid in list(self.nodes) + [n for r in rows
               for n in order[r] if n.startswith("__d")]}
         self.w = total_w
@@ -387,6 +395,11 @@ class _Sub:
             lines = routed.edge.label.split("\n")
             w = max(text_w(s, 12.5) for s in lines) + 12
             h = 18 * len(lines) + 4
+            if (routed.edge.type == "lan-cable" and len(pts) >= 2
+                    and abs(pts[0][1] - pts[-1][1]) > 1):
+                # 構内配線の速度・媒体ラベルは下側ノード直上の縦脚 (ポート名の上) に置く
+                low = pts[0] if pts[0][1] > pts[-1][1] else pts[-1]
+                mx, my = low[0], low[1] - 18 - h / 2
             for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
                 rect = (mx - w / 2, my + dy - h / 2, w, h)
                 if _clear(rect):
@@ -395,6 +408,7 @@ class _Sub:
             label_rects.append((mx - w / 2, my - h / 2, w, h))
             routed.label_box = (mx - w / 2, my - h / 2, w, h)
 
+        pending: list[RoutedEdge] = []
         for e, chain in chains:
             seq = chain_seq(chain)
             pts: list[tuple[float, float]] = []
@@ -418,8 +432,14 @@ class _Sub:
             routed = RoutedEdge(e, pts)
             if e.src_label:
                 routed.src_port_label = (pts[0][0], pts[0][1], e.src_label)
+                label_rects.append((pts[0][0] + 2, pts[0][1] + 2,
+                                    text_w(e.src_label, 10.5) + 4, 13))
             if e.dst_label:
                 routed.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
+                label_rects.append((pts[-1][0] + 2, pts[-1][1] - 15,
+                                    text_w(e.dst_label, 10.5) + 4, 13))
+            pending.append(routed)
+        for routed in pending:  # ポート名を全て登録してから中央ラベルを置く
             place_label(routed)
             self.routed.append(routed)
 
