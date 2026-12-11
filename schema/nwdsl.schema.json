@@ -149,6 +149,7 @@
             "wlc",
             "ap",
             "server",
+            "client",
             "other"
           ],
           "title": "Role",
@@ -387,6 +388,16 @@
           "default": null,
           "description": "経由する網のID (clouds を参照。logical/tunnel のみ)。論理図で『網の雲を通るピアリング』として描かれる",
           "title": "Via"
+        },
+        "status": {
+          "default": "up",
+          "description": "接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる",
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Status",
+          "type": "string"
         },
         "description": {
           "anyOf": [
@@ -797,6 +808,16 @@
           "default": null,
           "description": "補足",
           "title": "Description"
+        },
+        "order": {
+          "default": "auto",
+          "description": "拠点の左右順序。auto=クロス最小化で見た目を最適化 (既定) / declared=sites の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンのみ有効、D2(ELK)では保証されない",
+          "enum": [
+            "auto",
+            "declared"
+          ],
+          "title": "Order",
+          "type": "string"
         }
       },
       "required": [

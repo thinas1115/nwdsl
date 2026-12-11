@@ -15,10 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 LinkType = Literal["lan-cable", "wan-circuit", "logical", "tunnel"]
 DeviceRole = Literal[
     "router", "l3switch", "l2switch", "firewall", "loadbalancer",
-    "wlc", "ap", "server", "other",
+    "wlc", "ap", "server", "client", "other",
 ]
 CloudKind = Literal["wan", "internet", "other"]
 CircuitStatus = Literal["planned", "active", "decommissioned"]
+LinkStatus = Literal["up", "down"]
 
 PHYSICAL_LINK_TYPES: tuple[str, ...] = ("lan-cable", "wan-circuit")
 
@@ -134,6 +135,9 @@ class Link(StrictModel):
         default=None,
         description="経由する網のID (clouds を参照。logical/tunnel のみ)。"
                     "論理図で『網の雲を通るピアリング』として描かれる")
+    status: LinkStatus = Field(
+        default="up",
+        description="接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる")
     description: Optional[str] = Field(default=None, description="補足 (logical/tunnel では図のラベルになる)")
 
 

@@ -16,6 +16,7 @@ classes: {
   role-l3switch: {style.fill: "#d2e3fc"; style.stroke: "#1a56b0"; style.font-color: "#1a2340"}
   role-l2switch: {style.fill: "#e6f4ea"; style.stroke: "#137333"; style.font-color: "#1a2e1f"}
   role-firewall: {style.fill: "#fce8e6"; style.stroke: "#c5221f"; style.font-color: "#3c1a19"}
+  role-client: {style.fill: "#fef7e0"; style.stroke: "#b06000"; style.font-color: "#3d2600"}
   role-other: {style.fill: "#f1f3f4"; style.stroke: "#5f6368"; style.font-color: "#202124"}
   node-cloud: {shape: cloud; style.fill: "#f1f3f4"; style.stroke: "#5f6368"}
   node-site: {style.fill: "#fff8e1"; style.stroke: "#b58105"; style.font-color: "#4a3a08"}
@@ -31,7 +32,7 @@ classes: {
 }
 """
 
-_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall"}
+_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall", "client"}
 
 
 def _key(raw: str) -> str:

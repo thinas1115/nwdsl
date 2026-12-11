@@ -36,10 +36,10 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 |---|---|---|---|
 | `id` | string | ✓ | 機器ID (clouds と合わせて一意) |
 | `site` | string | ✓ | 設置拠点ID (sites を参照) |
-| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `other` (default)。図の配色と表の分類に使う |
+| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `client`(PC等の利用者端末) / `other` (default)。図の配色と表の分類に使う |
 | `platform` | string | - | 機種・型番 (図のノードの2行目に表示) |
 | `mgmt_ipv4` | string | - | 管理IP (CIDR形式) |
-| `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定 |
+| `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定。内蔵SVGエンジンでは同じ段に横並びで配置され、メンバ間の接続は水平線で直結される |
 | `interfaces` | list | - | インターフェース定義 (下記) |
 | `description` | string | - | 補足 |
 
@@ -89,6 +89,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `circuit` | string | - | 経由する回線契約ID (**wan-circuit では必須、他typeでは指定不可**) |
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
 | `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
+| `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
 | `description` | string | - | 補足 (logical/tunnel では図の線ラベルになる) |
 
 ### endpoints の記法

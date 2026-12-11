@@ -32,13 +32,14 @@ classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
 classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
 classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
 classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
 classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
 classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
 classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
 classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
 classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368"""
 
-_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall"}
+_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall", "client"}
 
 
 def _key(raw: str) -> str:

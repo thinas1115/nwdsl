@@ -24,6 +24,7 @@ class RenderNode:
     role: Optional[str] = None   # device の role / cloud の kind
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
+    group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
 
 
 @dataclass
@@ -187,7 +188,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     dev = device_by_id[node_id]
                     if dev.site in in_scope:
                         add_node(RenderNode(id=node_id, label=_device_label(doc, node_id),
-                                            kind="device", role=dev.role, site=dev.site))
+                                            kind="device", role=dev.role, site=dev.site,
+                                            group=dev.redundancy_group))
                     else:
                         # 範囲外の対向機器は拠点名を添えた境界ノードとして表示
                         site_name = site_by_id[dev.site].name if dev.site in site_by_id else dev.site
@@ -209,6 +211,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             else:
                 edge = RenderEdge(ep_nodes[0], ep_nodes[1], link.type, label,
                                   circuit=link.circuit, domain=link.domain)
+                if link.status == "down":
+                    edge.emphasis = "failed"
                 if link.type == "lan-cable":
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
@@ -240,7 +244,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 if pure_l3 and not any(i.ipv4 or i.segment for i in dev.interfaces):
                     continue
                 add_node(RenderNode(id=dev.id, label=_device_label(doc, dev.id),
-                                    kind="device", role=dev.role, site=dev.site))
+                                    kind="device", role=dev.role, site=dev.site,
+                                    group=dev.redundancy_group))
 
         # ---- 孤立機器を実在のlan-cableで補完接続 ----
         # 上のループで追加された機器 (例: L3スイッチ) が現ビューのlayersでは

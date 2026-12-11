@@ -11,6 +11,7 @@ from .svg_layout import Placed, RoutedEdge, layout_view, text_w
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
     "l2switch": ("#e6f4ea", "#137333"), "firewall": ("#fce8e6", "#c5221f"),
+    "client": ("#fef7e0", "#b06000"),
 }
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
@@ -106,6 +107,23 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
             parts.append(
                 f'<text x="{x + 4:.1f}" y="{y + dy:.1f}" font-size="10.5" '
                 f'font-style="italic" fill="#5f6368" opacity="{opacity}">{_esc(text)}</text>')
+    if r.edge.emphasis == "failed" and len(r.points) >= 2:
+        # 障害・リンクダウンの線は中点に赤✕を描く
+        segs = list(zip(r.points, r.points[1:]))
+        lengths = [abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in segs]
+        half, acc = sum(lengths) / 2, 0.0
+        for (a, b), ln in zip(segs, lengths):
+            if acc + ln >= half and ln > 0:
+                t = (half - acc) / ln
+                mx, my = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                break
+            acc += ln
+        else:
+            mx, my = r.points[0]
+        parts.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="9" fill="#ffffff" stroke="#c5221f" stroke-width="2"/>')
+        parts.append(f'<path d="M{mx - 4.5:.1f},{my - 4.5:.1f} L{mx + 4.5:.1f},{my + 4.5:.1f} '
+                     f'M{mx + 4.5:.1f},{my - 4.5:.1f} L{mx - 4.5:.1f},{my + 4.5:.1f}" '
+                     f'stroke="#c5221f" stroke-width="2.4" stroke-linecap="round"/>')
     if r.label_box and r.edge.label:
         x, y, w, h = r.label_box
         lines = r.edge.label.split("\n")
