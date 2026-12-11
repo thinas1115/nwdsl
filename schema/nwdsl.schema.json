@@ -399,6 +399,32 @@
           "title": "Status",
           "type": "string"
         },
+        "speed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "リンク速度 (lan-cable のみ。例: 1G, 10G)。物理図の線ラベルに表示",
+          "title": "Speed"
+        },
+        "media": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示",
+          "title": "Media"
+        },
         "description": {
           "anyOf": [
             {
@@ -795,6 +821,19 @@
           "default": null,
           "description": "L3情報 (IFのIPv4一覧とセグメントノード) の表示。view=このビューに現れる接続のIFのみ (true と同義) / used=いずれかのlinkで使用中のIF / all=IPv4を持つ全IF / false=非表示。省略時は layers に logical を含むビューで view モードが自動有効",
           "title": "Show L3"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け",
+          "title": "Note"
         },
         "description": {
           "anyOf": [

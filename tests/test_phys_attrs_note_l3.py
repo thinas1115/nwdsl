@@ -1,0 +1,69 @@
+"""links[].speed/media、views[].note、論理図の端末配置のテスト。"""
+from nwdsl.graph import resolve_view
+from nwdsl.model import Document
+from nwdsl.render_svg import render_svg
+from nwdsl.validate import validate_document
+
+BASE = {
+    "nwdsl": "0.1",
+    "network": {"name": "t"},
+    "sites": [{"id": "hq", "name": "本社"}],
+    "devices": [
+        {"id": "CORE", "site": "hq", "role": "l3switch", "interfaces": [
+            {"name": "Gi1/0/1"},
+            {"name": "Vlan10", "ipv4": "10.1.10.1/24", "segment": "v10"},
+            {"name": "Vlan30", "ipv4": "10.1.30.1/24", "segment": "v30"}]},
+        {"id": "ACC", "site": "hq", "role": "l2switch",
+         "interfaces": [{"name": "Gi0/1"}, {"name": "Gi0/5"}]},
+        {"id": "PHONE", "site": "hq", "role": "other", "interfaces": [
+            {"name": "sw"}, {"name": "pc"},
+            {"name": "voice", "ipv4": "10.1.30.21/24", "segment": "v30"}]},
+        {"id": "PC", "site": "hq", "role": "client", "interfaces": [
+            {"name": "eth0", "ipv4": "10.1.10.21/24", "segment": "v10"}]},
+    ],
+    "segments": [
+        {"id": "v10", "site": "hq", "vlan": 10, "ipv4": "10.1.10.0/24"},
+        {"id": "v30", "site": "hq", "vlan": 30, "ipv4": "10.1.30.0/24"},
+    ],
+    "links": [
+        {"type": "lan-cable", "endpoints": ["CORE:Gi1/0/1", "ACC:Gi0/1"],
+         "speed": "10G", "media": "SMF"},
+        {"type": "lan-cable", "endpoints": ["ACC:Gi0/5", "PHONE:sw"]},
+        {"type": "lan-cable", "endpoints": ["PHONE:pc", "PC:eth0"]},
+    ],
+    "views": [
+        {"id": "phys", "title": "物理", "layers": ["lan-cable"], "note": "他フロアは省略"},
+        {"id": "l3", "title": "論理", "layers": ["logical"], "show_l3": "all"},
+    ],
+}
+
+
+def _doc(**over):
+    data = {**BASE, **over}
+    return Document.model_validate(data)
+
+
+def test_speed_media_label_and_note():
+    doc = _doc()
+    g = resolve_view(doc, doc.views[0])
+    labels = [e.label for e in g.edges if e.label]
+    assert "10G SMF" in labels
+    assert g.note == "他フロアは省略"
+    svg = render_svg(g)
+    assert "※ 他フロアは省略" in svg and "10G SMF" in svg
+
+
+def test_speed_media_forbidden_on_non_lan():
+    links = BASE["links"] + [{"type": "logical", "endpoints": ["CORE", "PC"], "speed": "1G"}]
+    issues = validate_document(_doc(links=links))
+    assert any(i.code == "link.phys-attr-forbidden" for i in issues)
+
+
+def test_logical_view_hangs_hosts_below_segments_without_cables():
+    doc = _doc()
+    g = resolve_view(doc, doc.views[1])
+    assert not [e for e in g.edges if e.type == "lan-cable"]
+    seg_edges = {(e.src, e.dst) for e in g.edges if e.type == "segment"}
+    assert ("CORE", "seg__v10") in seg_edges
+    assert ("seg__v10", "PC") in seg_edges
+    assert ("seg__v30", "PHONE") in seg_edges

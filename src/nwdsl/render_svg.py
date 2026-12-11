@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from .graph import RenderEdge, RenderGraph, RenderNode, domain_colors
+from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
 from .svg_layout import Placed, RoutedEdge, layout_view, text_w
 
 _ROLE_FILL = {
@@ -215,12 +215,18 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
 
 
 def render_svg(graph: RenderGraph) -> str:
+    graph = with_member_edges(graph)
     layout = layout_view(graph)
     w, h = layout.width, layout.height
     dmap = domain_colors(graph)
     parts: list[str] = []
-    parts.append(f'<text x="24" y="30" font-size="19" font-weight="700" '
-                 f'fill="#1e293b">{_esc(layout.title)}</text>')
+    head = [f'<text x="24" y="30" font-size="19" font-weight="700" '
+            f'fill="#1e293b">{_esc(layout.title)}</text>']
+    note_h = 0
+    if graph.note:
+        note_h = 22
+        head.append(f'<text x="26" y="52" font-size="12.5" fill="#64748b">'
+                    f'※ {_esc(graph.note)}</text>')
     for box in layout.site_boxes:
         parts.append(
             f'<rect x="{box.x:.1f}" y="{box.y:.1f}" width="{box.w:.1f}" '
@@ -250,8 +256,11 @@ def render_svg(graph: RenderGraph) -> str:
             bx, _, bw, _ = r.label_box
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     vw = x1 - x0
+    h += note_h
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw:.0f}" height="{h:.0f}" '
             f'viewBox="{x0:.0f} 0 {vw:.0f} {h:.0f}" font-family="{font}">'
             f'<defs>{markers}</defs>'
             f'<rect x="{x0:.0f}" width="{vw:.0f}" height="{h:.0f}" fill="#ffffff"/>'
-            + "".join(parts) + "</svg>")
+            + "".join(head)
+            + (f'<g transform="translate(0,{note_h})">' if note_h else "")
+            + "".join(parts) + ("</g>" if note_h else "") + "</svg>")

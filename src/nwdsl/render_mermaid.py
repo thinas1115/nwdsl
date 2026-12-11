@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .graph import RenderGraph, RenderNode, domain_colors
+from .graph import with_member_edges, RenderGraph, RenderNode, domain_colors
 
 _EDGE_STYLES = {
     "lan-cable": "stroke:#4a4a4a,stroke-width:2px",
@@ -79,6 +79,7 @@ def _node_decl(node: RenderNode) -> str:
 
 
 def render_mermaid(graph: RenderGraph) -> str:
+    graph = with_member_edges(graph)
     lines: list[str] = ["flowchart TB"]
 
     grouped: dict[str, list[RenderNode]] = {}

@@ -138,6 +138,11 @@ class Link(StrictModel):
     status: LinkStatus = Field(
         default="up",
         description="接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる")
+    speed: Optional[str] = Field(
+        default=None, description="リンク速度 (lan-cable のみ。例: 1G, 10G)。物理図の線ラベルに表示")
+    media: Optional[str] = Field(
+        default=None,
+        description="ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示")
     description: Optional[str] = Field(default=None, description="補足 (logical/tunnel では図のラベルになる)")
 
 
@@ -214,6 +219,9 @@ class View(StrictModel):
                     "view=このビューに現れる接続のIFのみ (true と同義) / "
                     "used=いずれかのlinkで使用中のIF / all=IPv4を持つ全IF / false=非表示。"
                     "省略時は layers に logical を含むビューで view モードが自動有効")
+    note: Optional[str] = Field(
+        default=None,
+        description="図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け")
     description: Optional[str] = Field(default=None, description="補足")
     order: Literal["auto", "declared"] = Field(
         default="auto",

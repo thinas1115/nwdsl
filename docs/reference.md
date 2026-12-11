@@ -90,6 +90,8 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
 | `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
 | `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
+| `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
+| `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
 | `description` | string | - | 補足 (logical/tunnel では図の線ラベルになる) |
 
 ### endpoints の記法
@@ -120,7 +122,9 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `ipv4` | string | - | ネットワークアドレス (例: `10.1.10.0/24`。ホストビットが立っていると構文エラー) |
 | `description` | string | - | 補足 |
 
-**論理図でのセグメント内包表示 (D2のみ)**: `role: server` の機器が、そのセグメントだけを参照し(他のセグメント・回線に属さない)場合、セグメントの箱の外側にGW接続として描く代わりに、セグメントの箱の中に入れ子で描画する。複数セグメントに跨る機器(L3スイッチ等)やルーターは今まで通り拠点レベルに置き、箱へはGW接続の線で繋ぐ。内蔵SVGエンジンは今のところ対象外(単一ノードとして描画される)。
+**論理図での端末の配置**: ルーター・L3スイッチ・FW・LB、または2つ以上のセグメントに属する機器を「GW」とみなし、GW→セグメント→端末の3段で描く (端末はセグメントの下にぶら下がる)。純粋なL3ビューでは、セグメントに属する端末を物理配線 (lan-cable) で補完接続しない (論理図に物理リンクを混ぜない)。
+
+**論理図でのセグメント内包表示 (D2のみ)**: `role: server` の機器が、そのセグメントだけを参照し(他のセグメント・回線に属さない)場合、セグメントの箱の外側にGW接続として描く代わりに、セグメントの箱の中に入れ子で描画する。複数セグメントに跨る機器(L3スイッチ等)やルーターは今まで通り拠点レベルに置き、箱へはGW接続の線で繋ぐ。内蔵SVGエンジンと Mermaid では、内包対象の端末をセグメント→端末の線で繋いで描く (他の線で既に繋がっている場合を除く)。
 
 ## domains (ルーティングドメイン)
 
@@ -173,6 +177,7 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 | `exclude_sites` | list | - | 除外する拠点 |
 | `collapse_sites` | bool | - | true で拠点を1ノードに畳む。拠点内で閉じる接続は消え、拠点間接続だけが残る (全社概要図向け) |
 | `show_l3` | bool / enum | - | L3表示 (IF IPv4一覧+セグメントノード)。`view`=このビューに現れる接続のIFのみ (`true` と同義・既定挙動) / `used`=いずれかのlinkで使用中のIF / `all`=IPv4を持つ全IF / `false`=非表示。**省略時は純粋なL3ビュー (logical を含む、または物理レイヤ抜きの tunnel のみ) で view モードが自動有効**。セグメントGWのIFは常に表示対象 |
+| `note` | string | - | タイトル下に「※ …」で表示する注記。描画範囲の断り書き (例: `他フロア・サーバ室は省略`) 向け。内蔵SVGエンジンで表示 |
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。**内蔵SVGエンジンのみ有効。D2(ELK)は外部エンジンのため順序を保証できず`auto`と同じ挙動になる** |
 | `description` | string | - | 補足 |
 
@@ -206,6 +211,7 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 | `endpoint.cloud-interface` | error | cloud端点にIF指定 |
 | `link.lan-endpoint` / `link.lan-cross-site` | error | lan-cable の端点・拠点制約違反 |
 | `link.circuit-required` / `link.circuit-forbidden` | error | circuit の必須/禁止違反 |
+| `link.phys-attr-forbidden` | error | speed / media を lan-cable 以外に指定した |
 | `link.wan-endpoint` / `link.wan-same-site` | error | wan-circuit の端点制約違反 |
 | `link.overlay-endpoint` | error | logical/tunnel の端点に cloud |
 | `link.via-forbidden` | error | via を logical/tunnel 以外で指定 |
