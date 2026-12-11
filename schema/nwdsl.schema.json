@@ -400,6 +400,19 @@
           "title": "Status",
           "type": "string"
         },
+        "lag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "所属する LAG (Port-channel) 名 (lan-cable のみ。例: Po1)。同じ値を持つ同一機器ペア間の配線を1つの LAG として、メンバー線を本数分描き楕円で束ねて表示する",
+          "title": "Lag"
+        },
         "speed": {
           "anyOf": [
             {

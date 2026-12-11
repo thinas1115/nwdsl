@@ -87,3 +87,32 @@ def test_wireless_link_drawn_and_allows_shared_radio():
     wl = [e for e in g.edges if e.type == "wireless"]
     assert len(wl) == 2 and wl[0].label == "SSID corp" and wl[0].src_label == "radio"
     assert 'stroke-dasharray="2 4"' in render_svg(g)
+
+
+def test_lag_members_drawn_individually_with_ellipse():
+    data = {**BASE}
+    data["devices"] = BASE["devices"][:1] + [
+        {"id": "ACC2", "site": "hq", "role": "l2switch",
+         "interfaces": [{"name": "Gi0/1"}, {"name": "Gi0/2"}]}]
+    data["devices"][0] = {**BASE["devices"][0], "interfaces": BASE["devices"][0]["interfaces"]
+                          + [{"name": "Gi1/0/5"}, {"name": "Gi1/0/6"}]}
+    data["links"] = [
+        {"type": "lan-cable", "endpoints": ["CORE:Gi1/0/5", "ACC2:Gi0/1"], "lag": "Po1",
+         "speed": "1G", "media": "UTP"},
+        {"type": "lan-cable", "endpoints": ["CORE:Gi1/0/6", "ACC2:Gi0/2"], "lag": "Po1",
+         "speed": "1G", "media": "UTP"},
+    ]
+    data["segments"] = BASE["segments"]
+    data["views"] = [{"id": "p", "title": "物理", "layers": ["lan-cable"]}]
+    doc = Document.model_validate(data)
+    g = resolve_view(doc, doc.views[0])
+    lag = [e for e in g.edges if e.lag == "Po1"]
+    assert len(lag) == 2 and {e.src_label for e in lag} == {"Gi1/0/5", "Gi1/0/6"}
+    svg = render_svg(g)
+    assert "<ellipse" in svg and "Po1 ×2 1G UTP" in svg
+
+
+def test_lag_forbidden_on_non_lan():
+    links = BASE["links"] + [{"type": "logical", "endpoints": ["CORE", "PC"], "lag": "Po1"}]
+    issues = validate_document(_doc(links=links))
+    assert any(i.code == "link.phys-attr-forbidden" for i in issues)

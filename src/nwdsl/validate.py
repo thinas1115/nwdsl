@@ -110,9 +110,9 @@ def validate_document(doc: Document) -> list[Issue]:
                                     f"link {label}: 端点 '{node}' が devices/clouds に存在しません"))
 
         # --- type 別の制約 ---
-        if link.type != "lan-cable" and (link.speed or link.media):
+        if link.type != "lan-cable" and (link.speed or link.media or link.lag):
             issues.append(Issue("error", "link.phys-attr-forbidden",
-                                f"link {label}: speed / media は lan-cable のみ指定できます "
+                                f"link {label}: speed / media / lag は lan-cable のみ指定できます "
                                 "(wan-circuit の帯域は circuits[].bandwidth に書く)"))
         if link.type == "lan-cable":
             if link.circuit is not None:

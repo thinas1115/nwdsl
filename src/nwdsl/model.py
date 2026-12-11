@@ -138,6 +138,10 @@ class Link(StrictModel):
     status: LinkStatus = Field(
         default="up",
         description="接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる")
+    lag: Optional[str] = Field(
+        default=None,
+        description="所属する LAG (Port-channel) 名 (lan-cable のみ。例: Po1)。同じ値を持つ同一機器ペア間の配線を"
+                    "1つの LAG として、メンバー線を本数分描き楕円で束ねて表示する")
     speed: Optional[str] = Field(
         default=None, description="リンク速度 (lan-cable のみ。例: 1G, 10G)。物理図の線ラベルに表示")
     media: Optional[str] = Field(

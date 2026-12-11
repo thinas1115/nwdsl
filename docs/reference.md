@@ -90,6 +90,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
 | `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
 | `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
+| `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2 1G UTP Cat6` のように LAG 名・本数・速度を添える |
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
 | `description` | string | - | 補足 (logical/tunnel では図の線ラベルになる) |
@@ -212,7 +213,7 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 | `endpoint.cloud-interface` | error | cloud端点にIF指定 |
 | `link.lan-endpoint` / `link.lan-cross-site` | error | lan-cable の端点・拠点制約違反 |
 | `link.circuit-required` / `link.circuit-forbidden` | error | circuit の必須/禁止違反 |
-| `link.phys-attr-forbidden` | error | speed / media を lan-cable 以外に指定した |
+| `link.phys-attr-forbidden` | error | speed / media / lag を lan-cable 以外に指定した |
 | `link.wireless-endpoint` / `link.wireless-cross-site` | error | wireless の端点・拠点制約違反 |
 | `link.wan-endpoint` / `link.wan-same-site` | error | wan-circuit の端点制約違反 |
 | `link.overlay-endpoint` | error | logical/tunnel の端点に cloud |

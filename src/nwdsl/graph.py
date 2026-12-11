@@ -42,6 +42,8 @@ class RenderEdge:
     emphasis: Optional[str] = None   # None | "path" | "disabled" | "dim" | "failed"
     seq: Optional[int] = None        # 経路上のホップ番号 (1始まり)
     directed: bool = False           # True なら矢印付きで描く
+    lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
+    lag_note: Optional[str] = None   # LAG 表記に添える速度・媒体・説明 (メンバー線自体には出さない)
 
 
 @dataclass
@@ -231,6 +233,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                   circuit=link.circuit, domain=link.domain)
                 if link.status == "down":
                     edge.emphasis = "failed"
+                if link.type == "lan-cable":
+                    edge.lag = link.lag
                 if link.type in ("lan-cable", "wireless"):
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
@@ -439,7 +443,16 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
         if edge.type != "lan-cable":
             bundled.append(edge)
             continue
+        if edge.lag:
+            # LAG メンバーは束ねずに本数分描く (中央ラベルは代表1本のみ)
+            edge.lag_note = edge.label
+            edge.label = None  # 速度・媒体は LAG 表記 (楕円の横) にまとめる
+            bundled.append(edge)
+            continue
         key = frozenset((edge.src, edge.dst))
+        if key in seen and seen[key].label != edge.label:
+            bundled.append(edge)  # 説明の異なる平行配線は別々の線として描く
+            continue
         ports.setdefault(key, {edge.src: [], edge.dst: []})
         ports[key][edge.src].append(edge.src_label)
         ports[key][edge.dst].append(edge.dst_label)

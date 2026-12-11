@@ -204,6 +204,45 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
     return parts
 
 
+def _lag_marks(layout) -> list[str]:
+    """LAG メンバー線を楕円で束ね、LAG 名・本数・速度を添える (物理図の LAG 表記)。"""
+    groups: dict[tuple, list] = {}
+    for r in layout.routed:
+        if r.edge.lag and len(r.points) >= 2:
+            key = (frozenset((r.edge.src, r.edge.dst)), r.edge.lag)
+            groups.setdefault(key, []).append(r)
+    parts: list[str] = []
+    for (_, lag), members in groups.items():
+        horizontal = all(len(r.points) == 2 and abs(r.points[0][1] - r.points[1][1]) < 1
+                         for r in members)
+        pts = []
+        for r in members:
+            if horizontal:
+                a, b = r.points
+                pts.append(((a[0] + b[0]) / 2, a[1]))
+            else:
+                # 下側ノードに入る最後の縦区間、ポート名より上に楕円を置く
+                low, prev = ((r.points[0], r.points[1]) if r.points[0][1] > r.points[-1][1]
+                             else (r.points[-1], r.points[-2]))
+                pts.append((low[0], low[1] - min(30.0, abs(low[1] - prev[1]) / 2)))
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+        rx = (max(xs) - min(xs)) / 2 + 9
+        ry = (max(ys) - min(ys)) / 2 + 7
+        note = members[0].edge.lag_note
+        text = f"{lag} ×{len(members)}" + (f" {note.replace(chr(10), ' ')}" if note else "")
+        parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" '
+                     f'fill="none" stroke="#1e293b" stroke-width="1.3"/>')
+        if horizontal:
+            parts.append(f'<text x="{cx:.1f}" y="{cy - ry - 5:.1f}" font-size="11.5" '
+                         f'font-weight="600" text-anchor="middle" fill="#1e293b">{_esc(text)}</text>')
+        else:
+            parts.append(f'<text x="{cx + rx + 5:.1f}" y="{cy + 4:.1f}" font-size="11.5" '
+                         f'font-weight="600" fill="#1e293b">{_esc(text)}</text>')
+    return parts
+
+
 def _hull_top(graph: RenderGraph, layout) -> float:
     """ドメイン面塗りのラベルを含む最上端のy (面塗りが無ければ inf)。"""
     tops = [layout.placed[n].y - 20.0 - 22.0
@@ -271,6 +310,7 @@ def render_svg(graph: RenderGraph) -> str:
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
         edge_parts.extend(_edge_svg(r, marker_ids, dmap))
     parts.extend(edge_parts)
+    parts.extend(_lag_marks(layout))
     parts.extend(_legend(graph, layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))

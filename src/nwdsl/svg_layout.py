@@ -353,7 +353,7 @@ class _Sub:
         # その直上チャネルにラベル1行分の高さを足す (ポート名との重なり防止)
         labeled_ch: set[int] = set()
         for e, chain in chains:
-            if e.type == "lan-cable" and e.label:
+            if e.type == "lan-cable" and (e.label or e.lag):
                 labeled_ch.add(max(rank[chain[0]], rank[chain[-1]]) - 1)
         row_y: dict[int, float] = {}
         y = 0.0
@@ -453,6 +453,9 @@ class _Sub:
             self.routed.append(routed)
 
         # ---- 同ランク辺: 直下チャネルの予約レーンをU字経由 (I3) ----
+        pair_members: dict[frozenset, list[int]] = defaultdict(list)
+        for si, e in enumerate(same_rank):
+            pair_members[frozenset((e.src, e.dst))].append(si)
         for si, e in enumerate(same_rank):
             sp, dp = self.placed[e.src], self.placed[e.dst]
             row = order[rank[e.src]]
@@ -460,7 +463,10 @@ class _Sub:
             if i2 - i1 == 1:
                 # 隣接する同ランクノード (冗長ペア等) は向かい合う辺を水平線で直結する
                 left, right = (sp, dp) if sp.x < dp.x else (dp, sp)
-                cy = left.y + left.h / 2
+                # 同じペア間の平行線 (LAGメンバー等) は上下にずらして並べる
+                mem = pair_members[frozenset((e.src, e.dst))]
+                k = mem.index(si)
+                cy = left.y + left.h / 2 + (k - (len(mem) - 1) / 2) * 20
                 pts = [(left.x + left.w, cy), (right.x, cy)]
                 if left is dp:
                     pts = list(reversed(pts))
