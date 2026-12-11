@@ -1,0 +1,58 @@
+nwdsl: "0.1"
+network: {name: hsrp-track-failover}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - id: CORE-SW01
+    site: hq
+    role: l3switch
+    redundancy_group: core
+    interfaces:
+      - {name: Gi1/0/48, ipv4: 203.0.113.10/29}
+      - {name: Gi1/0/1}
+      - {name: Po1}
+      - {name: Vlan10, ipv4: 10.1.10.2/24, segment: v10}
+  - id: CORE-SW02
+    site: hq
+    role: l3switch
+    redundancy_group: core
+    interfaces:
+      - {name: Gi1/0/48, ipv4: 203.0.113.11/29}
+      - {name: Gi1/0/1}
+      - {name: Po1}
+      - {name: Vlan10, ipv4: 10.1.10.3/24, segment: v10}
+  - id: FW01
+    site: hq
+    role: firewall
+    interfaces:
+      - {name: ge1}
+      - {name: ge2}
+      - {name: wan}
+  - id: ACC-SW01
+    site: hq
+    role: l2switch
+    interfaces:
+      - {name: Gi0/1}
+      - {name: Gi0/2}
+      - {name: Gi0/10}
+  - id: USER-PC
+    site: hq
+    role: client
+    interfaces:
+      - {name: eth0, ipv4: 10.1.10.55/24, segment: v10}
+clouds:
+  - {id: inet, name: インターネット, kind: internet}
+circuits:
+  - {id: c-inet, provider: ISP, service: インターネット接続, bandwidth: 1G}
+segments:
+  - {id: v10, site: hq, name: USER, vlan: 10, ipv4: 10.1.10.0/24}
+links:
+  - {type: wan-circuit, endpoints: ["FW01:wan", inet], circuit: c-inet}
+  - {type: lan-cable, endpoints: ["FW01:ge1", "CORE-SW01:Gi1/0/48"], status: down}
+  - {type: lan-cable, endpoints: ["FW01:ge2", "CORE-SW02:Gi1/0/48"]}
+  - {type: lan-cable, endpoints: ["CORE-SW01:Po1", "CORE-SW02:Po1"]}
+  - {type: lan-cable, endpoints: ["CORE-SW01:Gi1/0/1", "ACC-SW01:Gi0/1"]}
+  - {type: lan-cable, endpoints: ["CORE-SW02:Gi1/0/1", "ACC-SW01:Gi0/2"]}
+  - {type: lan-cable, endpoints: ["ACC-SW01:Gi0/10", "USER-PC:eth0"]}
+views:
+  - {id: physical, title: 物理構成, layers: [lan-cable, wan-circuit]}

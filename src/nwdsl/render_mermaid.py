@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import re
 
-from .graph import RenderGraph, RenderNode, domain_colors
+from .graph import with_member_edges, RenderGraph, RenderNode, domain_colors
 
 _EDGE_STYLES = {
     "lan-cable": "stroke:#4a4a4a,stroke-width:2px",
+    "wireless": "stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4",
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
     "tunnel": "stroke:#7b1fa2,stroke-width:2px,stroke-dasharray:6 4",
     "logical": "stroke:#188038,stroke-width:2px,stroke-dasharray:3 3",
@@ -32,13 +33,14 @@ classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
 classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
 classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
 classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
 classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
 classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
 classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
 classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
 classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368"""
 
-_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall"}
+_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall", "client"}
 
 
 def _key(raw: str) -> str:
@@ -78,6 +80,7 @@ def _node_decl(node: RenderNode) -> str:
 
 
 def render_mermaid(graph: RenderGraph) -> str:
+    graph = with_member_edges(graph)
     lines: list[str] = ["flowchart TB"]
 
     grouped: dict[str, list[RenderNode]] = {}

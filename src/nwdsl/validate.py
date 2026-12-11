@@ -110,6 +110,10 @@ def validate_document(doc: Document) -> list[Issue]:
                                     f"link {label}: 端点 '{node}' が devices/clouds に存在しません"))
 
         # --- type 別の制約 ---
+        if link.type != "lan-cable" and (link.speed or link.media or link.lag):
+            issues.append(Issue("error", "link.phys-attr-forbidden",
+                                f"link {label}: speed / media / lag は lan-cable のみ指定できます "
+                                "(wan-circuit の帯域は circuits[].bandwidth に書く)"))
         if link.type == "lan-cable":
             if link.circuit is not None:
                 issues.append(Issue("error", "link.circuit-forbidden",
@@ -124,6 +128,17 @@ def validate_document(doc: Document) -> list[Issue]:
                 issues.append(Issue("error", "link.lan-cross-site",
                                     f"link {label}: lan-cable が異なる拠点をまたいでいます "
                                     f"({' / '.join(endpoint_sites)})。拠点間は wan-circuit 等を使用してください"))
+
+        elif link.type == "wireless":
+            if link.circuit is not None:
+                issues.append(Issue("error", "link.circuit-forbidden",
+                                    f"link {label}: wireless に circuit は指定できません"))
+            if "cloud" in endpoint_kinds or "device" in endpoint_kinds:
+                issues.append(Issue("error", "link.wireless-endpoint",
+                                    f"link {label}: wireless の端点は 'device:interface' 形式で指定してください"))
+            elif len(set(endpoint_sites)) > 1:
+                issues.append(Issue("error", "link.wireless-cross-site",
+                                    f"link {label}: wireless が異なる拠点をまたいでいます"))
 
         elif link.type == "wan-circuit":
             if link.circuit is None:

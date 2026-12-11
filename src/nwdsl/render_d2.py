@@ -16,6 +16,7 @@ classes: {
   role-l3switch: {style.fill: "#d2e3fc"; style.stroke: "#1a56b0"; style.font-color: "#1a2340"}
   role-l2switch: {style.fill: "#e6f4ea"; style.stroke: "#137333"; style.font-color: "#1a2e1f"}
   role-firewall: {style.fill: "#fce8e6"; style.stroke: "#c5221f"; style.font-color: "#3c1a19"}
+  role-client: {style.fill: "#fef7e0"; style.stroke: "#b06000"; style.font-color: "#3d2600"}
   role-other: {style.fill: "#f1f3f4"; style.stroke: "#5f6368"; style.font-color: "#202124"}
   node-cloud: {shape: cloud; style.fill: "#f1f3f4"; style.stroke: "#5f6368"}
   node-site: {style.fill: "#fff8e1"; style.stroke: "#b58105"; style.font-color: "#4a3a08"}
@@ -24,6 +25,7 @@ classes: {
   group-site: {style.fill: "#f7f9fc"; style.stroke: "#8fa8c4"; style.font-color: "#33475b"}
   edge-label: {style.fill: "transparent"; style.stroke: "transparent"; style.font-size: 14; style.font-color: "#5f6368"; style.italic: true}
   edge-lan-cable: {style.stroke: "#4a4a4a"; style.stroke-width: 2}
+  edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#7b1fa2"; style.stroke-width: 2; style.stroke-dash: 5}
   edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
@@ -31,7 +33,7 @@ classes: {
 }
 """
 
-_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall"}
+_KNOWN_ROLES = {"router", "l3switch", "l2switch", "firewall", "client"}
 
 
 def _key(raw: str) -> str:

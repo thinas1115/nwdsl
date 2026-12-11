@@ -149,6 +149,7 @@
             "wlc",
             "ap",
             "server",
+            "client",
             "other"
           ],
           "title": "Role",
@@ -332,6 +333,7 @@
           "description": "接続の種別 (線の意味)",
           "enum": [
             "lan-cable",
+            "wireless",
             "wan-circuit",
             "logical",
             "tunnel"
@@ -387,6 +389,55 @@
           "default": null,
           "description": "経由する網のID (clouds を参照。logical/tunnel のみ)。論理図で『網の雲を通るピアリング』として描かれる",
           "title": "Via"
+        },
+        "status": {
+          "default": "up",
+          "description": "接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる",
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "lag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "所属する LAG (Port-channel) 名 (lan-cable のみ。例: Po1)。同じ値を持つ同一機器ペア間の配線を1つの LAG として、メンバー線を本数分描き楕円で束ねて表示する",
+          "title": "Lag"
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "リンク速度 (lan-cable のみ。例: 1G, 10G)。物理図の線ラベルに表示",
+          "title": "Speed"
+        },
+        "media": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示",
+          "title": "Media"
         },
         "description": {
           "anyOf": [
@@ -717,6 +768,7 @@
           "items": {
             "enum": [
               "lan-cable",
+              "wireless",
               "wan-circuit",
               "logical",
               "tunnel"
@@ -785,6 +837,19 @@
           "description": "L3情報 (IFのIPv4一覧とセグメントノード) の表示。view=このビューに現れる接続のIFのみ (true と同義) / used=いずれかのlinkで使用中のIF / all=IPv4を持つ全IF / false=非表示。省略時は layers に logical を含むビューで view モードが自動有効",
           "title": "Show L3"
         },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け",
+          "title": "Note"
+        },
         "description": {
           "anyOf": [
             {
@@ -797,6 +862,16 @@
           "default": null,
           "description": "補足",
           "title": "Description"
+        },
+        "order": {
+          "default": "auto",
+          "description": "拠点の左右順序。auto=クロス最小化で見た目を最適化 (既定) / declared=sites の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンのみ有効、D2(ELK)では保証されない",
+          "enum": [
+            "auto",
+            "declared"
+          ],
+          "title": "Order",
+          "type": "string"
         }
       },
       "required": [

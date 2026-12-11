@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from .model import Circuit, Document, View, parse_endpoint
@@ -24,6 +24,7 @@ class RenderNode:
     role: Optional[str] = None   # device の role / cloud の kind
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
+    group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
 
 
 @dataclass
@@ -41,11 +42,14 @@ class RenderEdge:
     emphasis: Optional[str] = None   # None | "path" | "disabled" | "dim" | "failed"
     seq: Optional[int] = None        # 経路上のホップ番号 (1始まり)
     directed: bool = False           # True なら矢印付きで描く
+    lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
+    lag_note: Optional[str] = None   # LAG 表記に添える速度・媒体・説明 (メンバー線自体には出さない)
 
 
 @dataclass
 class RenderGraph:
     title: str
+    note: Optional[str] = None  # タイトル下の注記 (描画範囲の断り書き等)
     groups: list[tuple[str, str]] = field(default_factory=list)  # (site_id, 表示名)
     nodes: list[RenderNode] = field(default_factory=list)
     edges: list[RenderEdge] = field(default_factory=list)
@@ -53,10 +57,23 @@ class RenderGraph:
     site_order: dict[str, int] = field(default_factory=dict)  # site_id -> sites宣言順index
     order: str = "auto"  # "auto" (クロス最小化) | "declared" (site_order優先、内蔵SVGのみ)
     segment_members: dict[str, list[str]] = field(default_factory=dict)  # segment_node_id -> 内包する端末device_id列
+    member_ifs: dict[tuple[str, str], str] = field(default_factory=dict)  # (segment_node_id, device_id) -> IF名
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
                    "#a56500", "#d01884", "#3949ab", "#5f6368"]
+
+
+def with_member_edges(graph: RenderGraph) -> RenderGraph:
+    """セグメント内包表示 (D2のみ) を持たないエンジン向けに、内包端末を
+    セグメント→端末の線で繋いだグラフを返す (端末が浮いて見えるのを防ぐ)。"""
+    if not graph.segment_members:
+        return graph
+    connected = {n for e in graph.edges for n in (e.src, e.dst)}
+    extra = [RenderEdge(seg, dev, "segment", dst_label=graph.member_ifs.get((seg, dev)))
+             for seg, devs in graph.segment_members.items() for dev in devs
+             if dev not in connected]  # 物理配線等で既に繋がっている端末には足さない
+    return replace(graph, edges=graph.edges + extra, segment_members={})
 
 
 def domain_colors(graph: RenderGraph) -> dict[str, str]:
@@ -80,8 +97,12 @@ def _device_label(doc: Document, device_id: str) -> str:
 
 def _edge_label(doc: Document, link, ifnames: dict[str, Optional[str]]) -> Optional[str]:
     if link.type == "lan-cable":
-        # IF名は両端の機器側小ラベルに置くため中央ラベルは説明のみ
-        return link.description
+        # IF名は両端の機器側小ラベルに置くため中央ラベルは速度・媒体・説明のみ
+        phys = " ".join(x for x in (link.speed, link.media) if x)
+        parts = [x for x in (phys, link.description) if x]
+        return "\n".join(parts) if parts else None
+    if link.type == "wireless":
+        return link.description  # SSID 等
     if link.type == "wan-circuit":
         circuit = next((c for c in doc.circuits if c.id == link.circuit), None)
         label = _circuit_label(circuit) if circuit else (link.circuit or "")
@@ -116,7 +137,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
 
     selected = [l for l in doc.links if l.type in view.layers]
 
-    graph = RenderGraph(title=view.title, order=view.order,
+    graph = RenderGraph(title=view.title, note=view.note, order=view.order,
                        site_order={s.id: i for i, s in enumerate(doc.sites)})
     nodes: dict[str, RenderNode] = {}
     used_sites: list[str] = []
@@ -187,7 +208,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     dev = device_by_id[node_id]
                     if dev.site in in_scope:
                         add_node(RenderNode(id=node_id, label=_device_label(doc, node_id),
-                                            kind="device", role=dev.role, site=dev.site))
+                                            kind="device", role=dev.role, site=dev.site,
+                                            group=dev.redundancy_group))
                     else:
                         # 範囲外の対向機器は拠点名を添えた境界ノードとして表示
                         site_name = site_by_id[dev.site].name if dev.site in site_by_id else dev.site
@@ -209,7 +231,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             else:
                 edge = RenderEdge(ep_nodes[0], ep_nodes[1], link.type, label,
                                   circuit=link.circuit, domain=link.domain)
+                if link.status == "down":
+                    edge.emphasis = "failed"
                 if link.type == "lan-cable":
+                    edge.lag = link.lag
+                if link.type in ("lan-cable", "wireless"):
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
                     edge.src_label = ifnames.get(ep_nodes[0])
@@ -220,7 +246,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
         # 純粋なL3ビュー (logicalを含む、または物理レイヤ抜きのtunnelのみ) か
         pure_l3 = ("logical" in view.layers
                    or ("tunnel" in view.layers
-                       and not {"lan-cable", "wan-circuit"} & set(view.layers)))
+                       and not {"lan-cable", "wireless", "wan-circuit"} & set(view.layers)))
 
         # 機器ごとの参照セグメント集合 (末端機器判定に使う。孤立機器補完・
         # セグメント処理の両方で参照するためここで1回だけ計算する)
@@ -233,6 +259,30 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
         def _is_segment_member(dev) -> bool:
             return dev.role == "server" and len(dev_segments[dev.id]) == 1
 
+        def _is_gateway(dev) -> bool:
+            return (dev.role in ("router", "l3switch", "firewall", "loadbalancer")
+                    or len(dev_segments[dev.id]) >= 2)
+
+        raw_l3 = view.show_l3
+        if raw_l3 is None:
+            l3_mode = "view" if pure_l3 else None
+        elif raw_l3 is True:
+            l3_mode = "view"
+        elif raw_l3 is False:
+            l3_mode = None
+        else:
+            l3_mode = raw_l3
+        # 純L3ビューでは、セグメントに属する機器はセグメント線で到達が示されるため
+        # 物理配線での補完は行わない (論理図に物理リンクを混ぜない)
+        l3_attached = ({d.id for d in doc.devices
+                        if dev_segments[d.id] and not _is_gateway(d)}
+                       if (pure_l3 and l3_mode) else set())
+
+        def _intf_segment(dev, ifname) -> Optional[str]:
+            if dev is None or ifname is None:
+                return None
+            return next((i.segment for i in dev.interfaces if i.name == ifname), None)
+
         # 接続を持たない範囲内の機器も孤立ノードとして表示する。
         # ただし純L3ビューでは、L3情報を持たない機器 (L2アクセスSW等) は省く
         for dev in doc.devices:
@@ -240,7 +290,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 if pure_l3 and not any(i.ipv4 or i.segment for i in dev.interfaces):
                     continue
                 add_node(RenderNode(id=dev.id, label=_device_label(doc, dev.id),
-                                    kind="device", role=dev.role, site=dev.site))
+                                    kind="device", role=dev.role, site=dev.site,
+                                    group=dev.redundancy_group))
 
         # ---- 孤立機器を実在のlan-cableで補完接続 ----
         # 上のループで追加された機器 (例: L3スイッチ) が現ビューのlayersでは
@@ -251,7 +302,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
         # 到達経路が示されるため対象外にする (重複配線防止)
         connected = {n for e in graph.edges for n in (e.src, e.dst)}
         for dev in doc.devices:
-            if dev.id not in nodes or dev.id in connected or _is_segment_member(dev):
+            if (dev.id not in nodes or dev.id in connected or _is_segment_member(dev)
+                    or dev.id in l3_attached):
                 continue
             for link in doc.links:
                 if link.type != "lan-cable":
@@ -263,12 +315,19 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 if other is None or other not in nodes:
                     continue
                 other_dev = device_by_id.get(other)
-                if other_dev is not None and _is_segment_member(other_dev):
+                if other_dev is not None and (_is_segment_member(other_dev)
+                                              or other in l3_attached):
                     continue
                 ifnames = {parse_endpoint(ep)[0]: parse_endpoint(ep)[1]
                           for ep in link.endpoints}
-                edge = RenderEdge(ep_ids[0], ep_ids[1], link.type,
-                                  _edge_label(doc, link, ifnames))
+                if pure_l3 and l3_mode and all(
+                        _intf_segment(device_by_id.get(n), i)
+                        for n, i in ifnames.items()):
+                    continue  # 両端がセグメント所属IF = セグメント線で表現済み
+                # 論理図での補完配線には物理情報 (速度・媒体) を載せない
+                label = (link.description if pure_l3
+                         else _edge_label(doc, link, ifnames))
+                edge = RenderEdge(ep_ids[0], ep_ids[1], link.type, label)
                 edge.src_label = ifnames.get(ep_ids[0])
                 edge.dst_label = ifnames.get(ep_ids[1])
                 graph.edges.append(edge)
@@ -276,15 +335,6 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 connected.add(other)
 
         # ---- L3情報の表示 (論理ビューでは自動有効、show_l3 で表示範囲を制御) ----
-        raw_l3 = view.show_l3
-        if raw_l3 is None:
-            l3_mode = "view" if pure_l3 else None
-        elif raw_l3 is True:
-            l3_mode = "view"
-        elif raw_l3 is False:
-            l3_mode = None
-        else:
-            l3_mode = raw_l3
         if l3_mode:
             used_ifs: set[tuple[str, str]] = set()
             for link in doc.links:
@@ -333,9 +383,14 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                             if _is_segment_member(dev):
                                 graph.segment_members.setdefault(
                                     seg_node_id, []).append(dev.id)
-                            else:
+                                graph.member_ifs[(seg_node_id, dev.id)] = intf.name
+                            elif _is_gateway(dev):
                                 graph.edges.append(RenderEdge(
                                     dev.id, seg_node_id, "segment", src_label=intf.name))
+                            else:
+                                # 末端機器はセグメントの下にぶら下げる (GW→セグメント→端末の3段)
+                                graph.edges.append(RenderEdge(
+                                    seg_node_id, dev.id, "segment", dst_label=intf.name))
 
     graph.nodes = list(nodes.values())
     if view.order == "declared":
@@ -383,11 +438,24 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
     seen: dict[frozenset[str], RenderEdge] = {}
     bundled: list[RenderEdge] = []
     counts: dict[frozenset[str], int] = {}
+    ports: dict[frozenset[str], dict[str, list[Optional[str]]]] = {}
     for edge in graph.edges:
         if edge.type != "lan-cable":
             bundled.append(edge)
             continue
+        if edge.lag:
+            # LAG メンバーは束ねずに本数分描く (中央ラベルは代表1本のみ)
+            edge.lag_note = edge.label
+            edge.label = None  # 速度・媒体は LAG 表記 (楕円の横) にまとめる
+            bundled.append(edge)
+            continue
         key = frozenset((edge.src, edge.dst))
+        if key in seen and seen[key].label != edge.label:
+            bundled.append(edge)  # 説明の異なる平行配線は別々の線として描く
+            continue
+        ports.setdefault(key, {edge.src: [], edge.dst: []})
+        ports[key][edge.src].append(edge.src_label)
+        ports[key][edge.dst].append(edge.dst_label)
         if key in seen:
             counts[key] = counts.get(key, 1) + 1
         else:
@@ -396,9 +464,22 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
     for key, n in counts.items():  # n は束ねた総本数
         edge = seen[key]
         edge.label = f"×{n}" + (f" {edge.label}" if edge.label else "")
-        edge.src_label = None  # 束ねた場合、端点IFは1組に定まらないため表に委ねる
-        edge.dst_label = None
+        # 束ねたメンバーのIF名は端点ごとに列挙する (例: Gi0/23,24)。欠けがあれば表に委ねる
+        edge.src_label = _join_ports(ports[key][edge.src])
+        edge.dst_label = _join_ports(ports[key][edge.dst])
     graph.edges = bundled
+
+
+def _join_ports(names: list[Optional[str]]) -> Optional[str]:
+    """['Gi0/23', 'Gi0/24'] -> 'Gi0/23,24' のように共通接頭辞を省いて列挙する。"""
+    if not names or any(n is None for n in names):
+        return None
+    first = names[0]
+    head = first.rsplit("/", 1)[0] + "/" if "/" in first else None
+    out = [first]
+    for n in names[1:]:
+        out.append(n[len(head):] if head and n.startswith(head) else n)
+    return ",".join(out)
 
 
 def _orient_edges(doc: Document, graph: RenderGraph) -> None:
@@ -476,7 +557,7 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
 
     base_view = View(
         id=view.id, title=view.title,
-        layers=["lan-cable", "wan-circuit", "logical", "tunnel"],
+        layers=["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"],
         include_sites=sorted(involved_sites) or None)
     graph = _resolve_topology_view(doc, base_view)
     graph.title = view.title

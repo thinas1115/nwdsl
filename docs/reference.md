@@ -36,10 +36,10 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 |---|---|---|---|
 | `id` | string | ✓ | 機器ID (clouds と合わせて一意) |
 | `site` | string | ✓ | 設置拠点ID (sites を参照) |
-| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `other` (default)。図の配色と表の分類に使う |
+| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `client`(PC等の利用者端末) / `other` (default)。図の配色と表の分類に使う |
 | `platform` | string | - | 機種・型番 (図のノードの2行目に表示) |
 | `mgmt_ipv4` | string | - | 管理IP (CIDR形式) |
-| `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定 |
+| `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定。内蔵SVGエンジンでは同じ段に横並びで配置され、メンバ間の接続は水平線で直結される |
 | `interfaces` | list | - | インターフェース定義 (下記) |
 | `description` | string | - | 補足 |
 
@@ -89,6 +89,10 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `circuit` | string | - | 経由する回線契約ID (**wan-circuit では必須、他typeでは指定不可**) |
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
 | `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
+| `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
+| `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2 1G UTP Cat6` のように LAG 名・本数・速度を添える |
+| `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
+| `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
 | `description` | string | - | 補足 (logical/tunnel では図の線ラベルになる) |
 
 ### endpoints の記法
@@ -104,6 +108,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | type | 意味 | 図での線 | 制約 |
 |---|---|---|---|
 | `lan-cable` | 構内の物理結線 | 黒細線 + IF名 | 同一拠点の機器IF同士。circuit不可 |
+| `wireless` | 無線LANの接続 (AP⇔端末) | 灰点線 + IF名 + 説明 (SSID等) | 同一拠点の機器IF同士。circuit不可。1つのAP無線IFに複数端末を繋げられる (ポート二重使用の検査対象外) |
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
 | `logical` | L3論理隣接 (ルーティングピア等) | 緑破線 | circuit不可。cloud端点不可 |
 | `tunnel` | オーバーレイ (IPsec/GRE等) | 紫破線 | circuit不可。cloud端点不可 |
@@ -119,7 +124,9 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `ipv4` | string | - | ネットワークアドレス (例: `10.1.10.0/24`。ホストビットが立っていると構文エラー) |
 | `description` | string | - | 補足 |
 
-**論理図でのセグメント内包表示 (D2のみ)**: `role: server` の機器が、そのセグメントだけを参照し(他のセグメント・回線に属さない)場合、セグメントの箱の外側にGW接続として描く代わりに、セグメントの箱の中に入れ子で描画する。複数セグメントに跨る機器(L3スイッチ等)やルーターは今まで通り拠点レベルに置き、箱へはGW接続の線で繋ぐ。内蔵SVGエンジンは今のところ対象外(単一ノードとして描画される)。
+**論理図での端末の配置**: ルーター・L3スイッチ・FW・LB、または2つ以上のセグメントに属する機器を「GW」とみなし、GW→セグメント→端末の3段で描く (端末はセグメントの下にぶら下がる)。純粋なL3ビューでは、セグメントに属する端末を物理配線 (lan-cable) で補完接続しない (論理図に物理リンクを混ぜない)。
+
+**論理図でのセグメント内包表示 (D2のみ)**: `role: server` の機器が、そのセグメントだけを参照し(他のセグメント・回線に属さない)場合、セグメントの箱の外側にGW接続として描く代わりに、セグメントの箱の中に入れ子で描画する。複数セグメントに跨る機器(L3スイッチ等)やルーターは今まで通り拠点レベルに置き、箱へはGW接続の線で繋ぐ。内蔵SVGエンジンと Mermaid では、内包対象の端末をセグメント→端末の線で繋いで描く (他の線で既に繋がっている場合を除く)。
 
 ## domains (ルーティングドメイン)
 
@@ -172,10 +179,11 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 | `exclude_sites` | list | - | 除外する拠点 |
 | `collapse_sites` | bool | - | true で拠点を1ノードに畳む。拠点内で閉じる接続は消え、拠点間接続だけが残る (全社概要図向け) |
 | `show_l3` | bool / enum | - | L3表示 (IF IPv4一覧+セグメントノード)。`view`=このビューに現れる接続のIFのみ (`true` と同義・既定挙動) / `used`=いずれかのlinkで使用中のIF / `all`=IPv4を持つ全IF / `false`=非表示。**省略時は純粋なL3ビュー (logical を含む、または物理レイヤ抜きの tunnel のみ) で view モードが自動有効**。セグメントGWのIFは常に表示対象 |
+| `note` | string | - | タイトル下に「※ …」で表示する注記。描画範囲の断り書き (例: `他フロア・サーバ室は省略`) 向け。内蔵SVGエンジンで表示 |
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。**内蔵SVGエンジンのみ有効。D2(ELK)は外部エンジンのため順序を保証できず`auto`と同じ挙動になる** |
 | `description` | string | - | 補足 |
 
-典型的なビュー: 物理図=`[lan-cable, wan-circuit]` / 論理図=`[logical, tunnel]` / 全社概要図=`[wan-circuit, tunnel]` + `collapse_sites` / 拠点詳細図=`include_sites`。
+典型的なビュー: 物理図=`[lan-cable, wireless, wan-circuit]` / 論理図=`[logical, tunnel]` / 全社概要図=`[wan-circuit, tunnel]` + `collapse_sites` / 拠点詳細図=`include_sites`。
 
 物理図・論理図など複数のビューで同じ拠点を同じ左右位置に揃えたい場合は、両方のビューに `order: declared` を付けて内蔵SVGエンジンで描画する(`examples/sample-corp`で実演)。
 
@@ -205,6 +213,8 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 | `endpoint.cloud-interface` | error | cloud端点にIF指定 |
 | `link.lan-endpoint` / `link.lan-cross-site` | error | lan-cable の端点・拠点制約違反 |
 | `link.circuit-required` / `link.circuit-forbidden` | error | circuit の必須/禁止違反 |
+| `link.phys-attr-forbidden` | error | speed / media / lag を lan-cable 以外に指定した |
+| `link.wireless-endpoint` / `link.wireless-cross-site` | error | wireless の端点・拠点制約違反 |
 | `link.wan-endpoint` / `link.wan-same-site` | error | wan-circuit の端点制約違反 |
 | `link.overlay-endpoint` | error | logical/tunnel の端点に cloud |
 | `link.via-forbidden` | error | via を logical/tunnel 以外で指定 |

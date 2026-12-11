@@ -106,12 +106,30 @@ class _Sub:
     # ---- ランク割当 (最長路。向きは graph 側で WAN→LAN に揃っている) ----
     def _ranks(self) -> dict[str, int]:
         rank = {nid: 0 for nid in self.nodes}
+
+        def grp(nid: str) -> Optional[str]:
+            n = self.nodes.get(nid)
+            return n.group if n is not None else None
+
+        # 冗長グループ (HSRP/VRRPペア・スタック) 内の接続はランク差を生まない (同一段に並べる)
+        edges = [e for e in self.edges
+                 if not (grp(e.src) and grp(e.src) == grp(e.dst))]
+        groups: dict[str, list[str]] = defaultdict(list)
+        for nid in self.nodes:
+            if grp(nid):
+                groups[grp(nid)].append(nid)
         for _ in range(len(self.nodes) + 1):
             changed = False
-            for e in self.edges:
+            for e in edges:
                 if e.src in rank and e.dst in rank and rank[e.dst] < rank[e.src] + 1:
                     rank[e.dst] = rank[e.src] + 1
                     changed = True
+            for members in groups.values():
+                top = max(rank[m] for m in members)
+                for m in members:
+                    if rank[m] != top:
+                        rank[m] = top
+                        changed = True
             if not changed:
                 break
         # 閉路 (向き付けの同点タイ等) ではランクが不連続になりうるため正規化する
@@ -176,6 +194,20 @@ class _Sub:
             sweep(True)
             sweep(False)
 
+        # 冗長グループのメンバは同一段で隣り合わせにする (ペアを横並びで読めるように)
+        for r in order:
+            row = order[r]
+            seen: list[str] = []
+            for nid in row:
+                if nid in seen:
+                    continue
+                g = self.nodes[nid].group if nid in self.nodes else None
+                seen.append(nid)
+                if g:
+                    seen.extend(m for m in row if m not in seen and m in self.nodes
+                                and self.nodes[m].group == g)
+            order[r] = seen
+
         # ---- 座標: スロット割当 (I1) + 親子の重心整列 ----
         widths: dict[str, float] = {}
         for r in rows:
@@ -187,14 +219,34 @@ class _Sub:
                     w, _ = node_size(node)
                     n_out = sum(1 for e in self.edges if e.src == nid)
                     n_in = sum(1 for e in self.edges if e.dst == nid)
-                    widths[nid] = max(w, PORT_MIN * max(n_out, n_in, 1))
+                    # 端点IF名ラベルが隣同士で重ならないよう、ポート間隔をラベル幅以上にする
+                    lbls = [e.src_label for e in self.edges if e.src == nid and e.src_label]
+                    lbls += [e.dst_label for e in self.edges if e.dst == nid and e.dst_label]
+                    pitch = max([PORT_MIN] + [text_w(t, 10.5) + 14 for t in lbls])
+                    widths[nid] = max(w, pitch * max(n_out, n_in, 1))
+        # 同ランク辺で直結される隣接ペアは、IF名ラベルが収まるよう間隔を広げる
+        pair_gap: dict[frozenset, float] = {}
+        for e in same_rank:
+            labels = [t for t in (e.src_label, e.dst_label) if t]
+            need = sum(text_w(t, 10.5) + 12 for t in labels) + 24
+            pair_gap[frozenset((e.src, e.dst))] = max(X_GAP, need)
+
+        def gap(a: Optional[str], b: str) -> float:
+            if a is None:
+                return 0.0
+            return pair_gap.get(frozenset((a, b)), X_GAP)
+
         xs: dict[str, float] = {}
         for r in rows:
-            row_w = sum(widths[n] for n in order[r]) + X_GAP * (len(order[r]) - 1)
+            row_w = sum(widths[n] for n in order[r]) + sum(
+                gap(a, b) for a, b in zip(order[r], order[r][1:]))
             x = -row_w / 2
+            prev_n: Optional[str] = None
             for nid in order[r]:
+                x += gap(prev_n, nid)
                 xs[nid] = x
-                x += widths[nid] + X_GAP
+                x += widths[nid]
+                prev_n = nid
 
         def _cx(nid: str) -> float:
             return xs[nid] + widths[nid] / 2
@@ -205,16 +257,21 @@ class _Sub:
                         if ref[nid] else _cx(nid)) for nid in order[r]]
             pos: list[float] = []
             prev = -1e18
+            prev_n: Optional[str] = None
             for nid, d in zip(order[r], desired):
-                x = max(prev + X_GAP, d - widths[nid] / 2)
+                x = max(prev + (gap(prev_n, nid) if prev_n else X_GAP), d - widths[nid] / 2)
                 pos.append(x)
                 prev = x + widths[nid]
+                prev_n = nid
             nxt = 1e18
+            next_n: Optional[str] = None
             for k in range(len(order[r]) - 1, -1, -1):
                 nid, d = order[r][k], desired[k]
-                pos[k] = min(nxt - X_GAP - widths[nid],
+                g = gap(nid, next_n) if next_n else X_GAP
+                pos[k] = min(nxt - g - widths[nid],
                              max(pos[k], d - widths[nid] / 2))
                 nxt = pos[k]
+                next_n = nid
             for nid, x in zip(order[r], pos):
                 xs[nid] = x
 
@@ -292,12 +349,20 @@ class _Sub:
         row_h = {r: max([max(node_size(self.nodes[n])[1], NODE_H)
                          for n in order[r] if not n.startswith("__d")] or [NODE_H])
                  for r in rows}
+        # 中央ラベル付きの構内配線は、下側ノード直上の脚にラベルを置くため
+        # その直上チャネルにラベル1行分の高さを足す (ポート名との重なり防止)
+        labeled_ch: set[int] = set()
+        for e, chain in chains:
+            if e.type == "lan-cable" and (e.label or e.lag):
+                labeled_ch.add(max(rank[chain[0]], rank[chain[-1]]) - 1)
         row_y: dict[int, float] = {}
         y = 0.0
         for r in range(max_rank + 1):
             row_y[r] = y
             lanes = len(channel_lanes.get(r, []))
-            y += row_h.get(r, NODE_H) + max(CHANNEL_BASE, 30 + lanes * LANE_H + 16)
+            extra = 26 if r in labeled_ch else 0
+            y += row_h.get(r, NODE_H) + max(CHANNEL_BASE + extra,
+                                            30 + lanes * LANE_H + 16 + extra)
         ys = {nid: row_y[rank[nid]] for nid in list(self.nodes) + [n for r in rows
               for n in order[r] if n.startswith("__d")]}
         self.w = total_w
@@ -330,14 +395,29 @@ class _Sub:
             lines = routed.edge.label.split("\n")
             w = max(text_w(s, 12.5) for s in lines) + 12
             h = 18 * len(lines) + 4
-            for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
-                rect = (mx - w / 2, my + dy - h / 2, w, h)
-                if _clear(rect):
-                    my += dy
+            if len(pts) == 2 and abs(pts[0][1] - pts[1][1]) < 1:
+                # 水平直結 (冗長ペア間) はポート名が線の下に付くため、ラベルは線の上に置く
+                my = pts[0][1] - 4 - h / 2
+            elif (routed.edge.type == "lan-cable" and len(pts) >= 2
+                    and abs(pts[0][1] - pts[-1][1]) > 1):
+                # 構内配線の速度・媒体ラベルは下側ノード直上の縦脚 (ポート名の上) に置く
+                low = pts[0] if pts[0][1] > pts[-1][1] else pts[-1]
+                mx, my = low[0], low[1] - 18 - h / 2
+            placed = False
+            for dx in (0.0, -(w / 2 + 6), w / 2 + 6):
+                for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
+                    rect = (mx + dx - w / 2, my + dy - h / 2, w, h)
+                    if _clear(rect):
+                        mx += dx
+                        my += dy
+                        placed = True
+                        break
+                if placed:
                     break
             label_rects.append((mx - w / 2, my - h / 2, w, h))
             routed.label_box = (mx - w / 2, my - h / 2, w, h)
 
+        pending: list[RoutedEdge] = []
         for e, chain in chains:
             seq = chain_seq(chain)
             pts: list[tuple[float, float]] = []
@@ -361,14 +441,53 @@ class _Sub:
             routed = RoutedEdge(e, pts)
             if e.src_label:
                 routed.src_port_label = (pts[0][0], pts[0][1], e.src_label)
+                label_rects.append((pts[0][0] + 2, pts[0][1] + 2,
+                                    text_w(e.src_label, 10.5) + 4, 13))
             if e.dst_label:
                 routed.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
+                label_rects.append((pts[-1][0] + 2, pts[-1][1] - 15,
+                                    text_w(e.dst_label, 10.5) + 4, 13))
+            pending.append(routed)
+        for routed in pending:  # ポート名を全て登録してから中央ラベルを置く
             place_label(routed)
             self.routed.append(routed)
 
         # ---- 同ランク辺: 直下チャネルの予約レーンをU字経由 (I3) ----
+        pair_members: dict[frozenset, list[int]] = defaultdict(list)
+        for si, e in enumerate(same_rank):
+            pair_members[frozenset((e.src, e.dst))].append(si)
         for si, e in enumerate(same_rank):
             sp, dp = self.placed[e.src], self.placed[e.dst]
+            row = order[rank[e.src]]
+            i1, i2 = sorted((row.index(e.src), row.index(e.dst)))
+            if i2 - i1 == 1:
+                # 隣接する同ランクノード (冗長ペア等) は向かい合う辺を水平線で直結する
+                left, right = (sp, dp) if sp.x < dp.x else (dp, sp)
+                # 同じペア間の平行線 (LAGメンバー等) は上下にずらして並べる
+                mem = pair_members[frozenset((e.src, e.dst))]
+                k = mem.index(si)
+                cy = left.y + left.h / 2 + (k - (len(mem) - 1) / 2) * 20
+                pts = [(left.x + left.w, cy), (right.x, cy)]
+                if left is dp:
+                    pts = list(reversed(pts))
+                routed = RoutedEdge(e, pts)
+                lab_l = e.src_label if left is sp else e.dst_label
+                lab_r = e.dst_label if left is sp else e.src_label
+                if lab_l:
+                    lp = (left.x + left.w, cy - 2, lab_l)
+                    if left is sp:
+                        routed.src_port_label = lp
+                    else:
+                        routed.dst_port_label = (lp[0], lp[1] + 15, lab_l)
+                if lab_r:
+                    rp = (right.x - text_w(lab_r, 10.5) - 8, cy - 2, lab_r)
+                    if right is dp:
+                        routed.dst_port_label = (rp[0], rp[1] + 15, lab_r)
+                    else:
+                        routed.src_port_label = rp
+                place_label(routed)
+                self.routed.append(routed)
+                continue
             ly = lane_y(rank[e.src], sr_lane[si])
             pts = [(sp.cx, sp.y + sp.h), (sp.cx, ly),
                    (dp.cx, ly), (dp.cx, dp.y + dp.h)]

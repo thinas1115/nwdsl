@@ -12,13 +12,14 @@ from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-LinkType = Literal["lan-cable", "wan-circuit", "logical", "tunnel"]
+LinkType = Literal["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"]
 DeviceRole = Literal[
     "router", "l3switch", "l2switch", "firewall", "loadbalancer",
-    "wlc", "ap", "server", "other",
+    "wlc", "ap", "server", "client", "other",
 ]
 CloudKind = Literal["wan", "internet", "other"]
 CircuitStatus = Literal["planned", "active", "decommissioned"]
+LinkStatus = Literal["up", "down"]
 
 PHYSICAL_LINK_TYPES: tuple[str, ...] = ("lan-cable", "wan-circuit")
 
@@ -134,6 +135,18 @@ class Link(StrictModel):
         default=None,
         description="経由する網のID (clouds を参照。logical/tunnel のみ)。"
                     "論理図で『網の雲を通るピアリング』として描かれる")
+    status: LinkStatus = Field(
+        default="up",
+        description="接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる")
+    lag: Optional[str] = Field(
+        default=None,
+        description="所属する LAG (Port-channel) 名 (lan-cable のみ。例: Po1)。同じ値を持つ同一機器ペア間の配線を"
+                    "1つの LAG として、メンバー線を本数分描き楕円で束ねて表示する")
+    speed: Optional[str] = Field(
+        default=None, description="リンク速度 (lan-cable のみ。例: 1G, 10G)。物理図の線ラベルに表示")
+    media: Optional[str] = Field(
+        default=None,
+        description="ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示")
     description: Optional[str] = Field(default=None, description="補足 (logical/tunnel では図のラベルになる)")
 
 
@@ -197,7 +210,7 @@ class View(StrictModel):
     path: Optional[str] = Field(
         default=None, description="type: path のとき対象の経路ID (paths を参照)")
     layers: list[LinkType] = Field(
-        default_factory=lambda: ["lan-cable", "wan-circuit", "logical", "tunnel"],
+        default_factory=lambda: ["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"],
         description="図に含める接続種別")
     include_sites: Optional[list[str]] = Field(
         default=None, description="この拠点のみ描画 (省略時は全拠点)")
@@ -210,6 +223,9 @@ class View(StrictModel):
                     "view=このビューに現れる接続のIFのみ (true と同義) / "
                     "used=いずれかのlinkで使用中のIF / all=IPv4を持つ全IF / false=非表示。"
                     "省略時は layers に logical を含むビューで view モードが自動有効")
+    note: Optional[str] = Field(
+        default=None,
+        description="図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け")
     description: Optional[str] = Field(default=None, description="補足")
     order: Literal["auto", "declared"] = Field(
         default="auto",
