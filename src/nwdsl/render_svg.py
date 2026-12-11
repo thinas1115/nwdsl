@@ -243,8 +243,15 @@ def render_svg(graph: RenderGraph) -> str:
         f'<path d="M 0 0 L 10 5 L 0 10 z" fill="#{c}"/></marker>'
         for c in sorted(m.removeprefix("arrow-") for m in marker_ids))
     font = "'Segoe UI','Hiragino Sans','Noto Sans JP',Meiryo,sans-serif"
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" '
-            f'viewBox="0 0 {w:.0f} {h:.0f}" font-family="{font}">'
+    # 長い線ラベルが図の外にはみ出す場合は、描画範囲をラベルまで広げる (切れ防止)
+    x0, x1 = 0.0, w
+    for r in layout.routed:
+        if r.label_box and r.edge.label:
+            bx, _, bw, _ = r.label_box
+            x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
+    vw = x1 - x0
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{vw:.0f}" height="{h:.0f}" '
+            f'viewBox="{x0:.0f} 0 {vw:.0f} {h:.0f}" font-family="{font}">'
             f'<defs>{markers}</defs>'
-            f'<rect width="100%" height="100%" fill="#ffffff"/>'
+            f'<rect x="{x0:.0f}" width="{vw:.0f}" height="{h:.0f}" fill="#ffffff"/>'
             + "".join(parts) + "</svg>")

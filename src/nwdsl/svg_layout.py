@@ -219,7 +219,11 @@ class _Sub:
                     w, _ = node_size(node)
                     n_out = sum(1 for e in self.edges if e.src == nid)
                     n_in = sum(1 for e in self.edges if e.dst == nid)
-                    widths[nid] = max(w, PORT_MIN * max(n_out, n_in, 1))
+                    # 端点IF名ラベルが隣同士で重ならないよう、ポート間隔をラベル幅以上にする
+                    lbls = [e.src_label for e in self.edges if e.src == nid and e.src_label]
+                    lbls += [e.dst_label for e in self.edges if e.dst == nid and e.dst_label]
+                    pitch = max([PORT_MIN] + [text_w(t, 10.5) + 14 for t in lbls])
+                    widths[nid] = max(w, pitch * max(n_out, n_in, 1))
         # 同ランク辺で直結される隣接ペアは、IF名ラベルが収まるよう間隔を広げる
         pair_gap: dict[frozenset, float] = {}
         for e in same_rank:
