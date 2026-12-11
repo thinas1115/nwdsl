@@ -43,7 +43,6 @@ class RenderEdge:
     seq: Optional[int] = None        # 経路上のホップ番号 (1始まり)
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
-    lag_note: Optional[str] = None   # LAG 表記に添える速度・媒体・説明 (メンバー線自体には出さない)
 
 
 @dataclass
@@ -439,14 +438,18 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
     bundled: list[RenderEdge] = []
     counts: dict[frozenset[str], int] = {}
     ports: dict[frozenset[str], dict[str, list[Optional[str]]]] = {}
+    lag_first: dict[tuple, RenderEdge] = {}
     for edge in graph.edges:
         if edge.type != "lan-cable":
             bundled.append(edge)
             continue
         if edge.lag:
-            # LAG メンバーは束ねずに本数分描く (中央ラベルは代表1本のみ)
-            edge.lag_note = edge.label
-            edge.label = None  # 速度・媒体は LAG 表記 (楕円の横) にまとめる
+            # LAG メンバーは束ねずに本数分描く。LAG 表記 (楕円) は Po 名と本数だけを持ち、
+            # 速度・媒体は通常の線ラベルとして代表1本にだけ付ける (同じ内容の繰り返しを避ける)
+            lkey = (frozenset((edge.src, edge.dst)), edge.lag)
+            first = lag_first.setdefault(lkey, edge)
+            if first is not edge and first.label == edge.label:
+                edge.label = None
             bundled.append(edge)
             continue
         key = frozenset((edge.src, edge.dst))
