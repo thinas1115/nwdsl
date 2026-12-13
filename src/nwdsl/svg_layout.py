@@ -672,6 +672,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     label_rows: list[list[tuple[float, float]]] = []
     label_row_of: dict[int, int] = {}
     label_anchor: dict[int, float] = {}
+    label_plan: list[tuple[int, RenderEdge, float, Optional[float], float]] = []
     sky: list[tuple[int, RenderEdge]] = []
     for i in routable:
         e = cross[i]
@@ -708,31 +709,37 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 # 経路図の線 (経路・障害・薄く描く線) は番号札にしない。
                 # 経路のラベルはホップ番号 (①②…) を持つので、番号札と紛れる
                 center = anchor
-            label_anchor[i] = anchor if center is None else center
-            llo, lhi = label_anchor[i] - w / 2 - 6, label_anchor[i] + w / 2 + 6
-            if center is None:
-                # ラベルが他の回線の縦線を跨ぐと、どの線のラベルか読めなくなる。
-                # 線の上には番号札だけを置き、ラベル本文は図の下の対応表に回す
-                blo, bhi = anchor - BADGE_R - 3, anchor + BADGE_R + 3
-                for ri, intervals in enumerate(badge_rows):
-                    if all(bhi < a or blo > b for a, b in intervals):
-                        intervals.append((blo, bhi))
-                        badge_row_of[i] = ri
-                        break
-                else:
-                    badge_rows.append([(blo, bhi)])
-                    badge_row_of[i] = len(badge_rows) - 1
-                continue
-            # ラベル同士の重なりのみ禁止。他エッジの縦線を跨ぐのは白背景で許容
-            # (禁止すると多拠点でラベル行が際限なく増えることを実測して緩和)
-            for ri, intervals in enumerate(label_rows):
-                if all(lhi < a or llo > b for a, b in intervals):
-                    intervals.append((llo, lhi))
-                    label_row_of[i] = ri
+            # 番号札は必ず縦線の上に置く。機器同士の線は中間点に縦線が無いので src 側の縦線に付ける
+            badge_x = anchor if (e.src in cloud_ids or e.dst in cloud_ids) else xa
+            label_plan.append((i, e, badge_x, center, w))
+
+    # 1つの図の中で「線の横に文字」と「番号札 + 対応表」を混ぜると読みにくいので、
+    # 番号札が要る回線が1本でもあれば、その図の (経路図の線以外の) 回線ラベルは全部番号札にする
+    use_badges = any(c is None for _, _, _, c, _ in label_plan)
+    for i, e, anchor, center, w in label_plan:
+        if use_badges and e.emphasis is None:
+            label_anchor[i] = anchor
+            blo, bhi = anchor - BADGE_R - 3, anchor + BADGE_R + 3
+            for ri, intervals in enumerate(badge_rows):
+                if all(bhi < a or blo > b for a, b in intervals):
+                    intervals.append((blo, bhi))
+                    badge_row_of[i] = ri
                     break
             else:
-                label_rows.append([(llo, lhi)])
-                label_row_of[i] = len(label_rows) - 1
+                badge_rows.append([(blo, bhi)])
+                badge_row_of[i] = len(badge_rows) - 1
+            continue
+        label_anchor[i] = center
+        llo, lhi = center - w / 2 - 6, center + w / 2 + 6
+        # ラベル同士の重なりは禁止 (他の縦線を跨がない位置は上で選んである)
+        for ri, intervals in enumerate(label_rows):
+            if all(lhi < a or llo > b for a, b in intervals):
+                intervals.append((llo, lhi))
+                label_row_of[i] = ri
+                break
+        else:
+            label_rows.append([(llo, lhi)])
+            label_row_of[i] = len(label_rows) - 1
 
     sky_top = cloud_y + (CLOUD_H + 18 if clouds else 0)
     label_top = sky_top + len(lanes) * SKY_LANE_H + 10

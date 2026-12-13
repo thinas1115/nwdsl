@@ -142,3 +142,13 @@ def test_band_labels_do_not_straddle_other_lines(doc, view):
             assert _crossing_lines(layout, r) == 0, f"{r.edge.label} が他の線を跨いでいる ({view.id})"
     assert [n for n, _ in layout.notes] == list(range(1, len(layout.notes) + 1))
     assert all(r.badge and r.badge[2] == n and r.label_box is None for n, r in layout.notes)
+    for _, r in layout.notes:
+        # 番号札は自分の線の縦区間の上にある
+        bx, by, _ = r.badge
+        assert any(abs(ax - bx) < 0.5 and abs(cx - bx) < 0.5 and min(ay, cy) <= by <= max(ay, cy)
+                   for (ax, ay), (cx, cy) in zip(r.points, r.points[1:])), f"番号札が線から外れている ({view.id})"
+    if layout.notes:
+        # 1つの図で「線の横に文字」と「番号札」を混ぜない (経路図の線は番号札にしないので除く)
+        assert not any(r.label_box and r.edge.emphasis is None
+                       and r.label_box[1] + r.label_box[3] <= band_bottom
+                       for r in layout.routed), f"ラベルと番号札が混在 ({view.id})"
