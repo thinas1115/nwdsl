@@ -1,6 +1,6 @@
 """playground サーバーの描画APIロジックのテスト (HTTPを介さず直接呼ぶ)。"""
 
-from nwdsl.webapp import _MINIMAL_SAMPLE, handle_render
+from nwdsl.webapp import _MINIMAL_SAMPLE, handle_get, handle_render
 
 
 def test_render_minimal_sample_without_d2():
@@ -54,3 +54,38 @@ def test_render_view_selection():
     r = handle_render({"yaml": src, "view": "second"}, d2_bin=None)
     assert r["view"] == "second"
     assert len(r["views"]) == 2
+
+
+def test_render_client_d2_leaves_svg_to_browser():
+    # Pages 版: D2 の SVG 化はブラウザ側 (D2 WASM 版) に任せ、d2 ソースだけ返す
+    r = handle_render({"yaml": _MINIMAL_SAMPLE}, d2_bin=None, client_d2=True)
+    assert r["d2_available"] is True
+    assert r["engine"] == "d2"
+    assert r["svg"] is None
+    assert "direction: down" in r["d2"]
+
+
+def test_render_client_d2_still_honors_builtin_svg():
+    r = handle_render({"yaml": _MINIMAL_SAMPLE, "engine": "svg"}, d2_bin=None, client_d2=True)
+    assert r["engine"] == "svg"
+    assert r["svg"].startswith("<svg")
+
+
+def test_handle_get_samples_and_docs():
+    status, obj = handle_get("/api/samples", {})
+    assert status == 200 and obj["samples"][0] == "minimal"
+    assert "sample-corp" in obj["samples"]
+
+    status, obj = handle_get("/api/sample", {"name": "no-such"})
+    assert status == 200 and obj["yaml"] == _MINIMAL_SAMPLE
+
+    status, obj = handle_get("/api/docs", {})
+    assert status == 200 and any(d["name"] == "reference.md" for d in obj["docs"])
+
+    status, obj = handle_get("/api/doc", {"name": "reference.md"})
+    assert status == 200 and obj["markdown"].startswith("#")
+
+    status, _ = handle_get("/api/doc", {"name": "../pyproject.toml"})
+    assert status == 404
+    status, _ = handle_get("/api/unknown", {})
+    assert status == 404
