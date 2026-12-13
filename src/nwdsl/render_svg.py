@@ -125,6 +125,8 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
         parts.append(f'<path d="M{mx - 4.5:.1f},{my - 4.5:.1f} L{mx + 4.5:.1f},{my + 4.5:.1f} '
                      f'M{mx + 4.5:.1f},{my - 4.5:.1f} L{mx - 4.5:.1f},{my + 4.5:.1f}" '
                      f'stroke="#c5221f" stroke-width="2.4" stroke-linecap="round"/>')
+    if r.badge:
+        parts.extend(_badge_svg(r.badge[0], r.badge[1], r.badge[2], color, opacity))
     if r.label_box and r.edge.label:
         x, y, w, h = r.label_box
         lines = r.edge.label.split("\n")
@@ -343,6 +345,44 @@ def _lag_marks(layout) -> list[str]:
     return parts
 
 
+def _badge_svg(cx: float, cy: float, n: int, color: str, opacity: float = 1.0) -> list[str]:
+    """回線の番号札。線の上に置き、図の下の対応表と番号で結ぶ。"""
+    return [f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="9" fill="#ffffff" stroke="{color}" '
+            f'stroke-width="2" opacity="{opacity}"/>',
+            f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-size="11" font-weight="700" fill="#1e293b" opacity="{opacity}">{n}</text>']
+
+
+def _note_text(layout, r: RoutedEdge) -> str:
+    def name(nid: str) -> str:
+        p = layout.placed.get(nid)
+        return p.node.label.split("\n")[0] if p else nid
+    label = " ".join((r.edge.label or "").split("\n"))
+    return f"{name(r.edge.src)} – {name(r.edge.dst)}：{label}"
+
+
+def _notes_width(layout) -> float:
+    if not layout.notes:
+        return 0.0
+    return max(text_w(_note_text(layout, r), 12.5) for _, r in layout.notes) + 72
+
+
+def _notes(layout, dmap: dict[str, str]) -> list[str]:
+    """番号札の対応表 (番号・線種の見本・両端・回線名)。"""
+    parts: list[str] = []
+    x, y = layout.notes_xy
+    for k, (n, r) in enumerate(layout.notes):
+        cy = y + k * 22 + 11
+        color, width, dash, _, _ = _edge_attrs(r.edge, dmap)
+        dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+        parts.extend(_badge_svg(x + 9, cy, n, color))
+        parts.append(f'<line x1="{x + 24:.1f}" y1="{cy:.1f}" x2="{x + 52:.1f}" y2="{cy:.1f}" '
+                     f'stroke="{color}" stroke-width="{min(width, 3.0)}"{dash_attr}/>')
+        parts.append(f'<text x="{x + 60:.1f}" y="{cy:.1f}" dominant-baseline="central" '
+                     f'font-size="12.5" fill="#1e293b">{_esc(_note_text(layout, r))}</text>')
+    return parts
+
+
 def _hull_top(graph: RenderGraph, layout) -> float:
     """ドメイン面塗りのラベルを含む最上端のy (面塗りが無ければ inf)。"""
     tops = [layout.placed[n].y - 20.0 - 22.0
@@ -413,6 +453,7 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(edge_parts)
     parts.extend(_lag_marks(layout))
     parts.extend(_legend(graph, layout, dmap))
+    parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))
     markers = "".join(
@@ -431,6 +472,8 @@ def render_svg(graph: RenderGraph) -> str:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
     if graph.domains:
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
+    if layout.notes:
+        x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
     shift = note_h + hull_shift
     vw = x1 - x0
     h += shift

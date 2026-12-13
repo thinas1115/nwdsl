@@ -29,6 +29,9 @@ SITE_TITLE_H = 30
 SITE_GAP = 56
 SKY_LANE_H = 18
 LABEL_ROW_H = 36
+BADGE_R = 9          # 番号札 (ラベルを置くと他の線を跨ぐ回線に付ける) の半径
+BADGE_ROW_H = 24
+NOTE_LINE_H = 22     # 番号札の対応表の行高
 CLOUD_H = 76
 
 
@@ -69,6 +72,7 @@ class RoutedEdge:
     label_box: Optional[tuple[float, float, float, float]] = None  # x,y,w,h (中央配置済み)
     src_port_label: Optional[tuple[float, float, str]] = None
     dst_port_label: Optional[tuple[float, float, str]] = None
+    badge: Optional[tuple[float, float, int]] = None  # 番号札 (cx, cy, 番号)。ラベルは対応表へ
 
 
 @dataclass
@@ -89,6 +93,9 @@ class SvgLayout:
     placed: dict[str, Placed] = field(default_factory=dict)
     site_boxes: list[SiteBox] = field(default_factory=list)
     routed: list[RoutedEdge] = field(default_factory=list)
+    # 番号札を付けた回線の対応表: 左上座標と (番号, 回線) の並び
+    notes_xy: tuple[float, float] = (0.0, 0.0)
+    notes: list[tuple[int, RoutedEdge]] = field(default_factory=list)
 
 
 class _Sub:
@@ -654,11 +661,18 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         for k, (_, i, end) in enumerate(items):
             end_x[(i, end)] = x0 + w0 * (k + 1) / (len(items) + 1)
 
+    # ラベル帯を縦に貫く線 (拠点側の端点から下りる縦線) の x 座標
+    band_xs = [(i, end_x[(i, end)]) for i in routable for end in ("src", "dst")
+               if (i, end) in end_x and getattr(cross[i], end) not in cloud_ids]
+
     lanes: list[list[tuple[float, float]]] = []
     lane_of: dict[int, int] = {}
+    badge_rows: list[list[tuple[float, float]]] = []
+    badge_row_of: dict[int, int] = {}
     label_rows: list[list[tuple[float, float]]] = []
     label_row_of: dict[int, int] = {}
     label_anchor: dict[int, float] = {}
+    label_plan: list[tuple[int, RenderEdge, float, Optional[float], float]] = []
     sky: list[tuple[int, RenderEdge]] = []
     for i in routable:
         e = cross[i]
@@ -683,25 +697,56 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 anchor = xa
             else:
                 anchor = (xa + xb) / 2
-            label_anchor[i] = anchor
             w = max(text_w(s, 12.5) for s in e.label.split("\n")) + 12
-            llo, lhi = anchor - w / 2 - 6, anchor + w / 2 + 6
-            # ラベル同士の重なりのみ禁止。他エッジの縦線を跨ぐのは白背景で許容
-            # (禁止すると多拠点でラベル行が際限なく増えることを実測して緩和)
-            for ri, intervals in enumerate(label_rows):
-                if all(lhi < a or llo > b for a, b in intervals):
-                    intervals.append((llo, lhi))
-                    label_row_of[i] = ri
+            others = [bx for j, bx in band_xs if j != i]
+            # 線の上に中央寄せ → 線の左に寄せる → 右に寄せる、の順で他の縦線を跨がない位置を探す。
+            # 横に寄せるときは、反対側の近くに別の線があると取り違えるので余白も空ける
+            cands = [(anchor, 0.0), (anchor - w / 2 - 4, 24.0), (anchor + w / 2 + 4, 24.0)]
+            center = next((c for c, margin in cands
+                           if not any(c - w / 2 - 6 - margin < bx < c + w / 2 + 6 + margin
+                                      for bx in others)), None)
+            if center is None and e.emphasis is not None:
+                # 経路図の線 (経路・障害・薄く描く線) は番号札にしない。
+                # 経路のラベルはホップ番号 (①②…) を持つので、番号札と紛れる
+                center = anchor
+            # 番号札は必ず縦線の上に置く。機器同士の線は中間点に縦線が無いので src 側の縦線に付ける
+            badge_x = anchor if (e.src in cloud_ids or e.dst in cloud_ids) else xa
+            label_plan.append((i, e, badge_x, center, w))
+
+    # 1つの図の中で「線の横に文字」と「番号札 + 対応表」を混ぜると読みにくいので、
+    # 番号札が要る回線が1本でもあれば、その図の (経路図の線以外の) 回線ラベルは全部番号札にする
+    use_badges = any(c is None for _, _, _, c, _ in label_plan)
+    for i, e, anchor, center, w in label_plan:
+        if use_badges and e.emphasis is None:
+            label_anchor[i] = anchor
+            blo, bhi = anchor - BADGE_R - 3, anchor + BADGE_R + 3
+            for ri, intervals in enumerate(badge_rows):
+                if all(bhi < a or blo > b for a, b in intervals):
+                    intervals.append((blo, bhi))
+                    badge_row_of[i] = ri
                     break
             else:
-                label_rows.append([(llo, lhi)])
-                label_row_of[i] = len(label_rows) - 1
+                badge_rows.append([(blo, bhi)])
+                badge_row_of[i] = len(badge_rows) - 1
+            continue
+        label_anchor[i] = center
+        llo, lhi = center - w / 2 - 6, center + w / 2 + 6
+        # ラベル同士の重なりは禁止 (他の縦線を跨がない位置は上で選んである)
+        for ri, intervals in enumerate(label_rows):
+            if all(lhi < a or llo > b for a, b in intervals):
+                intervals.append((llo, lhi))
+                label_row_of[i] = ri
+                break
+        else:
+            label_rows.append([(llo, lhi)])
+            label_row_of[i] = len(label_rows) - 1
 
     sky_top = cloud_y + (CLOUD_H + 18 if clouds else 0)
     label_top = sky_top + len(lanes) * SKY_LANE_H + 10
+    badge_top = label_top + len(label_rows) * LABEL_ROW_H + (6 if badge_rows else 0)
     # 空域 (雲・拠点間配線・回線ラベル帯) を使う場合はそのぶん拠点行を下げる
     if clouds or lanes or label_rows:
-        units_y = label_top + len(label_rows) * LABEL_ROW_H + 24
+        units_y = badge_top + len(badge_rows) * BADGE_ROW_H + 24
     else:
         units_y = top + 10
 
@@ -744,10 +789,20 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             h = 18 * len(e.label.split("\n")) + 6
             r.label_box = (label_anchor[i] - w / 2,
                            label_top + label_row_of[i] * LABEL_ROW_H, w, h)
+        if i in badge_row_of:
+            r.badge = (label_anchor[i], badge_top + badge_row_of[i] * BADGE_ROW_H + BADGE_ROW_H / 2, 0)
         out.routed.append(r)
 
     out.width = max(row_w, cx_cursor + 40)
     out.height = units_y + row_h + 40
+    badged = sorted((r for r in out.routed if r.badge), key=lambda r: (r.badge[0], r.badge[1]))
+    if badged:
+        # 番号は左から順に振る。対応表は拠点行の下に置く
+        for n, r in enumerate(badged, 1):
+            r.badge = (r.badge[0], r.badge[1], n)
+            out.notes.append((n, r))
+        out.notes_xy = (40.0, units_y + row_h + 28)
+        out.height = out.notes_xy[1] + NOTE_LINE_H * len(badged) + 24
     out.title = graph.title
     return out
 
