@@ -111,7 +111,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `wireless` | 無線LANの接続 (AP⇔端末) | 灰点線 + IF名 + 説明 (SSID等) | 同一拠点の機器IF同士。circuit不可。1つのAP無線IFに複数端末を繋げられる (ポート二重使用の検査対象外) |
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
 | `logical` | L3論理隣接 (ルーティングピア等) | 緑破線 | circuit不可。cloud端点不可 |
-| `tunnel` | オーバーレイ (IPsec/GRE等) | 紫破線 | circuit不可。cloud端点不可 |
+| `tunnel` | オーバーレイ (IPsec/GRE等) | 紫の管 (縁取りした太い帯)。回線と同じ図では別の線にせず、通っている wan-circuit を管で包み、トンネル名と両端は凡例に出す。回線の無い側の区間は論理図に任せる (経路図では管だけを残す)。D2/Mermaid は縁取りできないため淡紫の太線 | circuit不可。cloud端点不可 |
 
 ## segments (L3セグメント)
 

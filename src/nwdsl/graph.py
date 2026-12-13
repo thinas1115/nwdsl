@@ -43,6 +43,7 @@ class RenderEdge:
     seq: Optional[int] = None        # 経路上のホップ番号 (1始まり)
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
+    tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
 
 
 @dataclass
@@ -57,6 +58,7 @@ class RenderGraph:
     order: str = "auto"  # "auto" (クロス最小化) | "declared" (site_order優先、内蔵SVGのみ)
     segment_members: dict[str, list[str]] = field(default_factory=dict)  # segment_node_id -> 内包する端末device_id列
     member_ifs: dict[tuple[str, str], str] = field(default_factory=dict)  # (segment_node_id, device_id) -> IF名
+    tunnels: list[str] = field(default_factory=list)  # 回線に重ねて描いたトンネル名 (凡例用、出現順)
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
@@ -123,7 +125,8 @@ def resolve_view(doc: Document, view: View) -> RenderGraph:
     return _resolve_topology_view(doc, view)
 
 
-def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
+def _resolve_topology_view(doc: Document, view: View,
+                           keep_lone_tunnels: bool = False) -> RenderGraph:
     site_by_id = {s.id: s for s in doc.sites}
     device_by_id = {d.id: d for d in doc.devices}
     cloud_by_id = {c.id: c for c in doc.clouds}
@@ -400,10 +403,62 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     graph.groups = [(sid, site_by_id[sid].name) for sid in site_ids]
     used_domains = {e.domain for e in graph.edges if e.domain}
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
+    _ride_tunnels_on_circuits(graph, keep_lone_tunnels)
     _bundle_parallel_cables(graph)
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
     return graph
+
+
+def _ride_tunnels_on_circuits(graph: RenderGraph, keep_lone: bool = False) -> None:
+    """回線と同じ図に出るトンネルは、別の線にせず回線を包む「管」として描く。
+
+    トンネルは回線の上を通る論理的な通り道で、別の物理経路ではない。via で
+    雲に分割したトンネルの片側 (機器/拠点 – 雲) と同じ2点を結ぶ wan-circuit が
+    あれば、その回線エッジに tunnels として載せ、トンネル側のエッジは消す。
+    対応する回線が図に無い側 (例: クラウド事業者側の終端) は描かない。拠点どうしを
+    結ぶトンネルそのものは論理構成図で見せる。ただし消すと機器が孤立する場合と、
+    経路図 (keep_lone) では管だけを単独で残す。
+    トンネル名は線の横に書かず、両端の名前を添えて凡例にまとめる (回線ラベルとの
+    混在を避ける)。回線が1本も無い図 (論理構成図) では何もしない。
+    """
+    circuits: dict[frozenset[str], list[RenderEdge]] = {}
+    for edge in graph.edges:
+        if edge.type == "wan-circuit":
+            circuits.setdefault(frozenset((edge.src, edge.dst)), []).append(edge)
+    if not circuits:
+        return
+    node_by_id = {n.id: n for n in graph.nodes}
+    cloud_ids = {n.id for n in graph.nodes if n.kind == "cloud"}
+    ends: dict[str, list[str]] = {}
+    lone: list[RenderEdge] = []
+    kept: list[RenderEdge] = []
+    for edge in graph.edges:
+        if edge.type != "tunnel":
+            kept.append(edge)
+            continue
+        name = edge.label or "トンネル"
+        for nid in (edge.src, edge.dst):
+            if nid not in cloud_ids and nid in node_by_id:
+                label = node_by_id[nid].label.split("\n")[0]
+                if label not in ends.setdefault(name, []):
+                    ends[name].append(label)
+        carrier = circuits.get(frozenset((edge.src, edge.dst)))
+        if carrier:
+            if name not in carrier[0].tunnels:
+                carrier[0].tunnels.append(name)
+            continue
+        edge.label = None  # 名前は凡例で示す
+        edge.tunnels = [name]
+        lone.append(edge)
+    connected = {n for e in kept for n in (e.src, e.dst)}
+    for edge in lone:
+        if keep_lone or not {edge.src, edge.dst} <= connected:
+            kept.append(edge)
+            connected |= {edge.src, edge.dst}
+    graph.edges = kept
+    for name, names in ends.items():
+        graph.tunnels.append(f"{name}：{' ⇄ '.join(names)}" if len(names) >= 2 else name)
 
 
 def _dedupe_duplicate_edges(graph: RenderGraph) -> None:
@@ -562,7 +617,8 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
         id=view.id, title=view.title,
         layers=["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"],
         include_sites=sorted(involved_sites) or None)
-    graph = _resolve_topology_view(doc, base_view)
+    # 経路がトンネルの片側 (回線の無い側) を通ることがあるため、管を単独でも残す
+    graph = _resolve_topology_view(doc, base_view, keep_lone_tunnels=True)
     graph.title = view.title
 
     # --- ノードの強調/淡色化 ---

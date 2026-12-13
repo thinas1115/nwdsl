@@ -27,7 +27,7 @@ classes: {
   edge-lan-cable: {style.stroke: "#4a4a4a"; style.stroke-width: 2}
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
-  edge-tunnel: {style.stroke: "#7b1fa2"; style.stroke-width: 2; style.stroke-dash: 5}
+  edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
@@ -184,7 +184,9 @@ def render_d2(graph: RenderGraph) -> str:
         dst = node_path.get(edge.dst)
         if src is None or dst is None:
             continue
-        attrs = [f"class: edge-{edge.type}"]
+        # トンネルが通る回線は、内蔵SVGの「管」に相当する太い淡紫の帯で描く
+        # (D2 は線の縁取り・重ね描きができないため回線の青線は帯に置き換える)
+        attrs = [f"class: edge-{'tunnel' if edge.tunnels else edge.type}"]
         if edge.src_label:
             attrs.append(f'source-arrowhead.label: "{_label(edge.src_label)}"')
         if edge.dst_label:
@@ -222,7 +224,7 @@ def render_d2(graph: RenderGraph) -> str:
         connector = "->" if edge.directed else "--"
         lines.append(f"{src} {connector} {dst}{label} {{{'; '.join(attrs)}}}")
 
-    if graph.domains:
+    if graph.domains or graph.tunnels:
         lines.append("")
         lines.append('_legend: "凡例" {')
         lines.append("  near: bottom-center")
@@ -231,6 +233,9 @@ def render_d2(graph: RenderGraph) -> str:
             lines.append(f'  d{i}: "━━ {_label(graph.domains[dom])}" '
                          f'{{shape: text; style.font-color: "{dmap[dom]}"; '
                          f"style.bold: true}}")
+        for j, name in enumerate(graph.tunnels):
+            lines.append(f'  t{j}: "▬▬ {_label(name)}" '
+                         '{shape: text; style.font-color: "#7b1fa2"; style.bold: true}')
         lines.append("}")
 
     return "\n".join(lines) + "\n"

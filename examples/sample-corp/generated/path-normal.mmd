@@ -27,14 +27,15 @@ flowchart TB
   ipvpn -->|"③"| osk_rt01
   internet ---|"NTT東日本 フレッツ光ネクスト + OCN 1G<br>(Gi0/0/0)"| hq_rt02
   internet ---|"NTT西日本 フレッツ光ネクスト + OCN 1G<br>(Gi0/0/1)"| osk_rt01
-  internet ---|"IPsec バックアップVPN"| hq_rt02
-  internet ---|"IPsec バックアップVPN"| osk_rt01
   ipvpn ---|"BGP"| hq_rt01
   ipvpn ---|"BGP"| osk_rt01
   ipvpn ---|"BGP"| ngy_rt01
   hq_sw01 --- seg__hq_server
   hq_sw01 --- seg__hq_client
   osk_rt01 --- seg__osk_lan
+  subgraph legend["凡例"]
+    lt0(["▬▬ IPsec バックアップVPN：hq-rt02 ⇄ osk-rt01"])
+  end
 
   classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
   classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
@@ -54,4 +55,6 @@ flowchart TB
   class osk_sw01 role_l2switch
   class ipvpn node_cloud
   linkStyle 0,2,6,7 stroke:#c5221f,stroke-width:4px
-  linkStyle 1,3,4,5,8,9,10,11,12,13,14,15,16,17 stroke:#e8eaed,stroke-width:1px
+  linkStyle 1,3,4,5,8,9,10,11,12,13,14,15 stroke:#e8eaed,stroke-width:1px
+  classDef tun fill:#ffffff,stroke:#c79be0,color:#7b1fa2
+  class lt0 tun

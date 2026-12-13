@@ -87,10 +87,25 @@ def _node_svg(p: Placed) -> list[str]:
     return parts
 
 
+TUBE_COLOR = "#7b1fa2"   # 管の縁
+TUBE_FILL = "#f1e4f7"    # 管の中
+TUBE_W = 13.0
+
+
+def _tube_svg(points: list[tuple[float, float]], opacity: float) -> list[str]:
+    """トンネルの「管」: 縁取りした太い帯。回線の上を通るときは回線の線を中に通す。"""
+    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+    return [f'<polyline points="{pts}" fill="none" stroke="{TUBE_COLOR}" '
+            f'stroke-width="{TUBE_W}" stroke-linejoin="round" opacity="{opacity}"/>',
+            f'<polyline points="{pts}" fill="none" stroke="{TUBE_FILL}" '
+            f'stroke-width="{TUBE_W - 3.2}" stroke-linejoin="round" opacity="{opacity}"/>']
+
+
 def _edge_svg(r: RoutedEdge, marker_ids: set[str],
-              dmap: dict[str, str] | None = None) -> list[str]:
+              dmap: dict[str, str] | None = None, skip_tube: bool = False) -> list[str]:
     color, width, dash, opacity, animated = _edge_attrs(r.edge, dmap)
     pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in r.points)
+    tube = r.edge.type == "tunnel" or bool(r.edge.tunnels)
     dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
     marker = ""
     if r.edge.directed:
@@ -99,8 +114,12 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
         marker = f' marker-end="url(#{mid})"'
     anim = ('<animate attributeName="stroke-dashoffset" from="32" to="0" '
             'dur="1.2s" repeatCount="indefinite"/>') if animated else ""
-    parts = [f'<polyline points="{pts}" fill="none" stroke="{color}" '
-             f'stroke-width="{width}" opacity="{opacity}"{dash_attr}{marker}>{anim}</polyline>']
+    parts: list[str] = []
+    if tube and not skip_tube:
+        parts.extend(_tube_svg(r.points, opacity))
+    if r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "disabled"):
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="{color}" '
+                     f'stroke-width="{width}" opacity="{opacity}"{dash_attr}{marker}>{anim}</polyline>')
     for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
         if plabel:
             x, y, text = plabel
@@ -376,6 +395,8 @@ def _notes(layout, dmap: dict[str, str]) -> list[str]:
         color, width, dash, _, _ = _edge_attrs(r.edge, dmap)
         dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
         parts.extend(_badge_svg(x + 9, cy, n, color))
+        if r.edge.tunnels:
+            parts.extend(_tube_svg([(x + 24, cy), (x + 52, cy)], 1.0))
         parts.append(f'<line x1="{x + 24:.1f}" y1="{cy:.1f}" x2="{x + 52:.1f}" y2="{cy:.1f}" '
                      f'stroke="{color}" stroke-width="{min(width, 3.0)}"{dash_attr}/>')
         parts.append(f'<text x="{x + 60:.1f}" y="{cy:.1f}" dominant-baseline="central" '
@@ -392,16 +413,21 @@ def _hull_top(graph: RenderGraph, layout) -> float:
     return min(tops) if tops else float("inf")
 
 
+def _legend_names(graph: RenderGraph) -> list[str]:
+    return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels)
+
+
 def _legend_width(graph: RenderGraph) -> float:
-    if not graph.domains:
+    names = _legend_names(graph)
+    if not names:
         return 0.0
-    return max(text_w(graph.domains[d], 13) for d in graph.domains) + 64
+    return max(text_w(n, 13) for n in names) + 64
 
 
 def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
-    if not graph.domains:
+    names = _legend_names(graph)
+    if not names:
         return []
-    names = [graph.domains[d] for d in sorted(graph.domains)]
     w = _legend_width(graph)
     h = 20 * len(names) + 30
     # 凡例は図の右外側に置く (面塗り・ノードと重ねない)
@@ -417,6 +443,11 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
                      f'y2="{ly - 4:.1f}" stroke="{dmap[dom]}" stroke-width="3"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.domains[dom])}</text>')
+    for j, name in enumerate(graph.tunnels):
+        ly = y + 38 + (len(graph.domains) + j) * 20
+        parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(name)}</text>')
     return parts
 
 
@@ -448,8 +479,13 @@ def render_svg(graph: RenderGraph) -> str:
     _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
+    # 管はすべての線の下に先に描く (管を横切る他の回線が途切れて見えないように)
+    for r in layout.routed:
+        if r.edge.type == "tunnel" or r.edge.tunnels:
+            _, _, _, opacity, _ = _edge_attrs(r.edge, dmap)
+            edge_parts.extend(_tube_svg(r.points, opacity))
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
-        edge_parts.extend(_edge_svg(r, marker_ids, dmap))
+        edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True))
     parts.extend(edge_parts)
     parts.extend(_lag_marks(layout))
     parts.extend(_legend(graph, layout, dmap))
@@ -470,7 +506,7 @@ def render_svg(graph: RenderGraph) -> str:
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     if graph.note:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
-    if graph.domains:
+    if graph.domains or graph.tunnels:
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)

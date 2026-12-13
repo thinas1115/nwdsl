@@ -14,7 +14,7 @@ _EDGE_STYLES = {
     "lan-cable": "stroke:#4a4a4a,stroke-width:2px",
     "wireless": "stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4",
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
-    "tunnel": "stroke:#7b1fa2,stroke-width:2px,stroke-dasharray:6 4",
+    "tunnel": "stroke:#c79be0,stroke-width:10px",  # 管 (トンネル、またはトンネルが通る回線)
     "logical": "stroke:#188038,stroke-width:2px,stroke-dasharray:3 3",
     "segment": "stroke:#0f766e,stroke-width:1.5px",
 }
@@ -120,12 +120,14 @@ def render_mermaid(graph: RenderGraph) -> str:
         elif edge.domain is not None:
             domain_indices.setdefault(edge.domain, []).append(i)
         else:
-            edge_indices.setdefault(edge.type, []).append(i)
+            edge_indices.setdefault("tunnel" if edge.tunnels else edge.type, []).append(i)
 
-    if graph.domains:  # 凡例 (ドメイン=色の対応)
+    if graph.domains or graph.tunnels:  # 凡例 (ドメイン=色、管=トンネルの対応)
         lines.append('  subgraph legend["凡例"]')
         for k, dom in enumerate(sorted(graph.domains)):
             lines.append(f'    lg{k}(["{_label(graph.domains[dom])}"])')
+        for j, name in enumerate(graph.tunnels):
+            lines.append(f'    lt{j}(["▬▬ {_label(name)}"])')
         lines.append("  end")
 
     lines.append("")
@@ -143,5 +145,8 @@ def render_mermaid(graph: RenderGraph) -> str:
                          f"stroke:{color},stroke-width:2px,stroke-dasharray:3 3")
         lines.append(f"  classDef dom{k} fill:#ffffff,stroke:{color},color:{color}")
         lines.append(f"  class lg{k} dom{k}")
+    if graph.tunnels:
+        lines.append("  classDef tun fill:#ffffff,stroke:#c79be0,color:#7b1fa2")
+        lines.append(f"  class {','.join(f'lt{j}' for j in range(len(graph.tunnels)))} tun")
 
     return "\n".join(lines) + "\n"

@@ -53,7 +53,7 @@ links:
 
 ## 4. インターネットVPNバックアップ (フレッツ + IPsec)
 
-「アクセス回線 = wan-circuit」「拠点間 = tunnel」に分けるのがポイント。
+「アクセス回線 = wan-circuit」「拠点間 = tunnel」に分けるのがポイント。`[wan-circuit, tunnel]` の概要図ではトンネルは別の線にならず、通っているインターネット回線を包む管として描かれる (拠点どうしを結ぶ形は `[logical, tunnel]` の論理図で見せる)。
 
 ```yaml
 clouds:

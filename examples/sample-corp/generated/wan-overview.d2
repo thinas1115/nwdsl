@@ -19,7 +19,7 @@ classes: {
   edge-lan-cable: {style.stroke: "#4a4a4a"; style.stroke-width: 2}
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
-  edge-tunnel: {style.stroke: "#7b1fa2"; style.stroke-width: 2; style.stroke-dash: 5}
+  edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
@@ -40,10 +40,14 @@ lbl_2: "NTTコミュニケーションズ IP-VPN 50M" {class: edge-label}
 n_cloud__ipvpn -- lbl_2 {class: edge-wan-circuit}
 lbl_2 -- n_site__ngy {class: edge-wan-circuit}
 lbl_3: "NTT東日本 フレッツ光ネクスト + OCN 1G" {class: edge-label}
-n_cloud__internet -- lbl_3 {class: edge-wan-circuit}
-lbl_3 -- n_site__hq {class: edge-wan-circuit}
+n_cloud__internet -- lbl_3 {class: edge-tunnel}
+lbl_3 -- n_site__hq {class: edge-tunnel}
 lbl_4: "NTT西日本 フレッツ光ネクスト + OCN 1G" {class: edge-label}
-n_cloud__internet -- lbl_4 {class: edge-wan-circuit}
-lbl_4 -- n_site__osk {class: edge-wan-circuit}
-n_cloud__internet -- n_site__hq: "IPsec バックアップVPN" {class: edge-tunnel}
-n_cloud__internet -- n_site__osk: "IPsec バックアップVPN" {class: edge-tunnel}
+n_cloud__internet -- lbl_4 {class: edge-tunnel}
+lbl_4 -- n_site__osk {class: edge-tunnel}
+
+_legend: "凡例" {
+  near: bottom-center
+  style.fill: "#ffffff"; style.stroke: "#c3ccd6"
+  t0: "▬▬ IPsec バックアップVPN：本社 ⇄ 大阪支店" {shape: text; style.font-color: "#7b1fa2"; style.bold: true}
+}

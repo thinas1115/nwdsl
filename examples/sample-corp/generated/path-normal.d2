@@ -19,7 +19,7 @@ classes: {
   edge-lan-cable: {style.stroke: "#4a4a4a"; style.stroke-width: 2}
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
-  edge-tunnel: {style.stroke: "#7b1fa2"; style.stroke-width: 2; style.stroke-dash: 5}
+  edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
@@ -65,16 +65,20 @@ lbl_7: "③" {class: edge-label; style.font-color: "#c5221f"; style.bold: true}
 n_ipvpn -- lbl_7 {class: edge-wan-circuit; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_7 -> s_osk.n_osk_rt01 {class: edge-wan-circuit; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_8: "NTT東日本 フレッツ光ネクスト + OCN 1G\n(Gi0/0/0)" {class: edge-label; style.opacity: 0.15}
-n_internet -- lbl_8 {class: edge-wan-circuit; style.opacity: 0.15}
-lbl_8 -- s_hq.n_hq_rt02 {class: edge-wan-circuit; style.opacity: 0.15}
+n_internet -- lbl_8 {class: edge-tunnel; style.opacity: 0.15}
+lbl_8 -- s_hq.n_hq_rt02 {class: edge-tunnel; style.opacity: 0.15}
 lbl_9: "NTT西日本 フレッツ光ネクスト + OCN 1G\n(Gi0/0/1)" {class: edge-label; style.opacity: 0.15}
-n_internet -- lbl_9 {class: edge-wan-circuit; style.opacity: 0.15}
-lbl_9 -- s_osk.n_osk_rt01 {class: edge-wan-circuit; style.opacity: 0.15}
-n_internet -- s_hq.n_hq_rt02: "IPsec バックアップVPN" {class: edge-tunnel; style.opacity: 0.15}
-n_internet -- s_osk.n_osk_rt01: "IPsec バックアップVPN" {class: edge-tunnel; style.opacity: 0.15}
+n_internet -- lbl_9 {class: edge-tunnel; style.opacity: 0.15}
+lbl_9 -- s_osk.n_osk_rt01 {class: edge-tunnel; style.opacity: 0.15}
 n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-logical; style.opacity: 0.15}
 n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-logical; style.opacity: 0.15}
 n_ipvpn -- n_ngy_rt01: "BGP" {class: edge-logical; style.opacity: 0.15}
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_server {class: edge-segment; source-arrowhead.label: "Vlan10"; style.opacity: 0.15}
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_client {class: edge-segment; source-arrowhead.label: "Vlan20"; style.opacity: 0.15}
 s_osk.n_osk_rt01 -- s_osk.n_seg__osk_lan {class: edge-segment; source-arrowhead.label: "Gi0/1/0"; style.opacity: 0.15}
+
+_legend: "凡例" {
+  near: bottom-center
+  style.fill: "#ffffff"; style.stroke: "#c3ccd6"
+  t0: "▬▬ IPsec バックアップVPN：hq-rt02 ⇄ osk-rt01" {shape: text; style.font-color: "#7b1fa2"; style.bold: true}
+}
