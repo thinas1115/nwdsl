@@ -123,6 +123,10 @@ nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用
 
 ![playground: 左ペインのYAMLを編集すると右ペインで検証+描画がリアルタイムに更新される](docs/images/nwdsl-ui.png)
 
+インストールせずに試すなら、同じ playground を GitHub Pages に置いてある: https://thinas1115.github.io/nwdsl/
+
+Pages 版はサーバーを持たないので、nwdsl 自体を [Pyodide](https://pyodide.org/)(ブラウザ内の Python)で動かし、D2 は公式の WebAssembly 版([@terrastruct/d2](https://www.npmjs.com/package/@terrastruct/d2) 0.1.33)で描く。0.1.33 に入っている D2 は v0.7.0 系で、ローカルの D2 v0.7.1 と同じ図になる(examples の全ビューで確認)。初回は Python と D2 の読み込みに数秒かかる。サイトは `scripts/build_pages.py` で書き出し、main への push で `.github/workflows/pages.yml` が公開する。
+
 SVG 化には [D2](https://github.com/terrastruct/d2/releases)(単一バイナリ)を使う。`.\scripts\install_d2.ps1` 済みなら `.tools\` から自動検出される(`nwdsl serve` 経由)ので、CLIから直接呼ぶ場合だけ以下のようにパスを指定する:
 
 ```powershell
@@ -222,12 +226,13 @@ src/nwdsl/
   render_d2.py / render_mermaid.py / render_svg.py  # 3系統の描画エンジン
   svg_layout.py       # 内蔵SVGのレイアウトエンジン (Sugiyama法 + 不変条件保証)
   tables.py           # Markdown表生成
-  webapp.py + static/playground.html  # ローカルplayground (`nwdsl serve`)
+  webapp.py + static/playground.html  # ローカルplayground (`nwdsl serve`)。Pages 版も同じ HTML を使う
   cli.py
 tests/              # pytest (サンプル正常系 + 異常系 + レイアウト不変条件 + examples鮮度検証)
 examples/           # 7サンプル(2〜50台規模) + stress/(描画エンジン限界検証)
 scripts/regen_examples.py  # examples配下の全成果物 (d2/mmd/tables/内蔵SVG/D2コンパイル済みSVG) を一括再生成
 scripts/install_d2.ps1     # D2バイナリを .tools/ に取得 (Windows、任意)
+scripts/build_pages.py     # playground を GitHub Pages 用の静的サイトに書き出す (pages/backend.js を差し込む)
 schema/nwdsl.schema.json
 docs/               # チュートリアル・リファレンス・パターン集・FAQ・ADR
 ```

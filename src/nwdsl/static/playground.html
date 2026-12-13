@@ -225,7 +225,12 @@ let last = null;          // 直近の /api/render 結果
 let currentTab = "diagram";
 let timer = null;
 
+// GitHub Pages 版では pages-backend.js が window.nwdslBackend を用意し、
+// /api/* をブラウザ内の Python (Pyodide) で処理する。ローカルの `nwdsl serve` ではサーバーに投げる
+const backend = window.nwdslBackend || null;
+
 async function api(path, opts) {
+  if (backend) return backend.api(path, opts);
   const res = await fetch(path, opts);
   return res.json();
 }
@@ -487,7 +492,9 @@ async function render() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body) });
   } catch (e) {
-    setStatus("サーバーに接続できません", false);
+    setStatus(backend ? "読み込みに失敗しました (ネットワークを確認してください)"
+                      : "サーバーに接続できません", false);
+    console.error(e);
     return;
   }
   const sel = $("view-select");
@@ -599,7 +606,16 @@ $("docs-overlay").addEventListener("click", (e) => {
 $("sample-select").addEventListener("change", (e) => loadSample(e.target.value));
 
 (async () => {
-  const names = (await api("/api/samples")).samples;
+  if (backend) backend.onProgress = (text) => setStatus(text, true);
+  let names;
+  try {
+    names = (await api("/api/samples")).samples;
+  } catch (e) {
+    setStatus(backend ? "読み込みに失敗しました (ネットワークを確認してください)"
+                      : "サーバーに接続できません", false);
+    console.error(e);
+    return;
+  }
   $("sample-select").innerHTML =
     names.map((n) => `<option value="${n}">${n}</option>`).join("");
   loadSample(names[0] || "minimal");

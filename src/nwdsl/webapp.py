@@ -151,8 +151,35 @@ def _render_svg(d2_source: str, d2_bin: Path) -> str:
         return out.read_text(encoding="utf-8")
 
 
-def handle_render(payload: dict, d2_bin: Path | None) -> dict:
-    """POST /api/render の本体。テストから直接呼べるよう分離してある。"""
+def handle_get(path: str, query: dict[str, str]) -> tuple[int, dict]:
+    """GET /api/* の本体。(HTTPステータス, JSON) を返す。
+
+    ローカルサーバーと、ブラウザ内 (Pyodide) で動く Pages 版の両方から呼ぶ。
+    """
+    if path == "/api/samples":
+        return 200, {"samples": list(_samples().keys())}
+    if path == "/api/sample":
+        name = query.get("name") or "minimal"
+        sample = _samples().get(name)
+        text = sample.read_text(encoding="utf-8") if sample else _MINIMAL_SAMPLE
+        return 200, {"name": name, "yaml": text}
+    if path == "/api/docs":
+        return 200, {"docs": _doc_list()}
+    if path == "/api/doc":
+        name = query.get("name", "")
+        if name not in {d["name"] for d in _doc_list()}:
+            return 404, {"error": f"unknown doc: {name}"}
+        docs = _repo_dir("docs")
+        return 200, {"name": name, "markdown": (docs / name).read_text(encoding="utf-8")}
+    return 404, {"error": "not found"}
+
+
+def handle_render(payload: dict, d2_bin: Path | None, client_d2: bool = False) -> dict:
+    """POST /api/render の本体。テストから直接呼べるよう分離してある。
+
+    client_d2=True のときは D2 の SVG 化を呼び出し側 (ブラウザの D2 WASM 版) に任せる。
+    engine が "d2" になり、svg は None のまま d2 ソースだけを返す。
+    """
     source = payload.get("yaml", "")
     if not isinstance(source, str):
         return {"ok": False, "errors": ["yaml フィールドは文字列で指定してください"]}
@@ -175,7 +202,7 @@ def handle_render(payload: dict, d2_bin: Path | None) -> dict:
         "issues": issues,
         "views": [{"id": v.id, "title": v.title, "type": v.type} for v in doc.views],
         "svg": None, "d2": None, "mermaid": None, "tables": None, "view": None,
-        "d2_available": d2_bin is not None,
+        "d2_available": d2_bin is not None or client_d2,
     }
     if any(i["level"] == "error" for i in issues):
         return result
@@ -195,8 +222,10 @@ def handle_render(payload: dict, d2_bin: Path | None) -> dict:
     if engine == "mermaid":
         result["engine"] = "mermaid"  # 描画はクライアント側 (mermaid.js)
         return result
-    use_d2 = d2_bin is not None and engine in ("auto", "d2")
-    if use_d2:
+    use_d2 = (d2_bin is not None or client_d2) and engine in ("auto", "d2")
+    if use_d2 and client_d2:
+        result["engine"] = "d2"  # SVG 化はクライアント側 (D2 WASM 版)
+    elif use_d2:
         try:
             result["svg"] = _render_svg(result["d2"], d2_bin)
             result["engine"] = "d2"
@@ -231,25 +260,9 @@ class PlaygroundHandler(BaseHTTPRequestHandler):
         if url.path in ("/", "/index.html"):
             page = (Path(__file__).parent / "static" / "playground.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
-        elif url.path == "/api/samples":
-            self._send_json({"samples": list(_samples().keys())})
-        elif url.path == "/api/sample":
-            name = parse_qs(url.query).get("name", ["minimal"])[0]
-            path = _samples().get(name)
-            text = path.read_text(encoding="utf-8") if path else _MINIMAL_SAMPLE
-            self._send_json({"name": name, "yaml": text})
-        elif url.path == "/api/docs":
-            self._send_json({"docs": _doc_list()})
-        elif url.path == "/api/doc":
-            name = parse_qs(url.query).get("name", [""])[0]
-            if name not in {d["name"] for d in _doc_list()}:
-                self._send_json({"error": f"unknown doc: {name}"}, 404)
-                return
-            docs = _repo_dir("docs")
-            text = (docs / name).read_text(encoding="utf-8")
-            self._send_json({"name": name, "markdown": text})
         else:
-            self._send_json({"error": "not found"}, 404)
+            status, obj = handle_get(url.path, {k: v[0] for k, v in parse_qs(url.query).items()})
+            self._send_json(obj, status)
 
     def do_POST(self) -> None:  # noqa: N802
         if urlparse(self.path).path != "/api/render":
