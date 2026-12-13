@@ -704,8 +704,10 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             center = next((c for c, margin in cands
                            if not any(c - w / 2 - 6 - margin < bx < c + w / 2 + 6 + margin
                                       for bx in others)), None)
-            if center is None and e.emphasis == "dim":
-                center = anchor  # 経路図で薄く描く線は番号札にせず、従来どおり薄いラベルで置く
+            if center is None and e.emphasis is not None:
+                # 経路図の線 (経路・障害・薄く描く線) は番号札にしない。
+                # 経路のラベルはホップ番号 (①②…) を持つので、番号札と紛れる
+                center = anchor
             label_anchor[i] = anchor if center is None else center
             llo, lhi = label_anchor[i] - w / 2 - 6, label_anchor[i] + w / 2 + 6
             if center is None:

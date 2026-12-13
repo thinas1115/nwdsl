@@ -137,7 +137,7 @@ def test_band_labels_do_not_straddle_other_lines(doc, view):
         pytest.skip("拠点枠を使わないビュー")
     band_bottom = min(b.y for b in layout.site_boxes)
     for r in layout.routed:
-        if (r.label_box and r.edge.label and r.edge.emphasis != "dim"
+        if (r.label_box and r.edge.label and r.edge.emphasis is None
                 and r.label_box[1] + r.label_box[3] <= band_bottom):
             assert _crossing_lines(layout, r) == 0, f"{r.edge.label} が他の線を跨いでいる ({view.id})"
     assert [n for n, _ in layout.notes] == list(range(1, len(layout.notes) + 1))
