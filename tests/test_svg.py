@@ -113,3 +113,32 @@ def test_ring_detected():
     # 円環配置: 全ノードのy座標が一列 (層状) ではなく分散している
     ys = sorted({round(p.y) for p in layout.placed.values()})
     assert len(ys) >= 4, "リングが層状に潰れている"
+
+
+def _crossing_lines(layout, r):
+    """ラベル枠を縦に貫く、ほかの線の縦区間の数。"""
+    x, y, w, h = r.label_box
+    hits = 0
+    for o in layout.routed:
+        if o is r:
+            continue
+        for (ax, ay), (bx, by) in zip(o.points, o.points[1:]):
+            if abs(ax - bx) < 0.5 and x + 2 < ax < x + w - 2 and min(ay, by) < y + h and max(ay, by) > y:
+                hits += 1
+    return hits
+
+
+@pytest.mark.parametrize("doc,view", list(_views()))
+def test_band_labels_do_not_straddle_other_lines(doc, view):
+    """拠点の上の帯に置く回線ラベルは他の線を跨がない (どの線のラベルか読めなくなるため)。
+    置けない回線は線の上に番号札を付け、図の下の対応表にラベルを書く。"""
+    layout = layout_view(resolve_view(doc, view))
+    if not layout.site_boxes:
+        pytest.skip("拠点枠を使わないビュー")
+    band_bottom = min(b.y for b in layout.site_boxes)
+    for r in layout.routed:
+        if (r.label_box and r.edge.label and r.edge.emphasis != "dim"
+                and r.label_box[1] + r.label_box[3] <= band_bottom):
+            assert _crossing_lines(layout, r) == 0, f"{r.edge.label} が他の線を跨いでいる ({view.id})"
+    assert [n for n, _ in layout.notes] == list(range(1, len(layout.notes) + 1))
+    assert all(r.badge and r.badge[2] == n and r.label_box is None for n, r in layout.notes)
