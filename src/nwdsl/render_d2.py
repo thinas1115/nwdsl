@@ -28,7 +28,7 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 """
@@ -47,6 +47,9 @@ def _label(text: str) -> str:
 
 def _node_label(node: RenderNode) -> str:
     label = node.label
+    if node.tags:
+        # D2 は箱に札を掛けられないため、プロトコル名を最終行に〔〕で添える
+        label += "\n" + " ".join(f"〔{t}〕" for t in node.tags)
     if node.emphasis == "failed":
         label = f"✕障害\n{label}"
     # cloud 形状はCJKラベルの幅を詰めすぎて文字がはみ出すため余白を足す

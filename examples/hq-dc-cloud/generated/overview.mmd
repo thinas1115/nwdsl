@@ -9,6 +9,7 @@ flowchart TB
   cloud__wide_ether ---|"キャリアA 広域Ethernet 10G"| site__dc
   site__dc ---|"エクイニクス経由 AWS Direct Connect 専用線 1G"| site__aws
   cloud__internet ---|"キャリアB DC IXインターネット 1G"| site__dc
+  cloud__internet --- site__aws
   subgraph legend["凡例"]
     lt0(["▬▬ Site-to-Site VPN (DX障害時のバックアップ)：DCコロケーション ⇄ AWS ap-northeast-1"])
   end
@@ -28,6 +29,6 @@ flowchart TB
   class site__hq,site__dc,site__aws node_site
   class cloud__wide_ether,cloud__internet node_cloud
   linkStyle 0,1,2,3 stroke:#1a73e8,stroke-width:4px
-  linkStyle 4 stroke:#c79be0,stroke-width:10px
+  linkStyle 4,5 stroke:#c79be0,stroke-width:10px
   classDef tun fill:#ffffff,stroke:#c79be0,color:#7b1fa2
   class lt0 tun

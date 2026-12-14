@@ -45,13 +45,13 @@ def test_collapse_sites_folds_devices(doc):
     assert g.tunnels == ["IPsec バックアップVPN：本社 ⇄ 大阪支店"]
 
 
-def test_tunnel_without_carrier_circuit_is_left_to_logical_view():
-    """回線の無い側 (AWS) のトンネル区間は WAN 概要図に描かず、論理構成図に任せる。
-    経路図では経路がその区間を通るため管を単独で残す。"""
+def test_tunnel_without_carrier_circuit_reaches_end_through_cloud():
+    """終端側 (AWS) に自社契約の回線が無くても、管は雲を通って終端まで描く。"""
     d = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
     g = resolve_view(d, _view(d, "overview"))
-    assert not [e for e in g.edges if e.type == "tunnel"]
-    assert [frozenset((e.src, e.dst)) for e in g.edges if e.tunnels] == [
+    assert [frozenset((e.src, e.dst)) for e in g.edges if e.type == "tunnel"] == [
+        frozenset(("cloud__internet", "site__aws"))]
+    assert [frozenset((e.src, e.dst)) for e in g.edges if e.tunnels and e.type != "tunnel"] == [
         frozenset(("cloud__internet", "site__dc"))]
     p = resolve_view(d, _view(d, "path-dx-fail"))
     lone = [e for e in p.edges if e.type == "tunnel"]
@@ -230,7 +230,13 @@ def test_via_routes_logical_through_cloud(doc):
     pairs = {frozenset((e.src, e.dst)) for e in logical}
     assert frozenset(("hq-rt01", "ipvpn")) in pairs
     assert frozenset(("ipvpn", "osk-rt01")) in pairs
-    assert any(e.continuation for e in logical)      # 後半はラベル抑止フラグ付き
+    # プロトコル名は線のラベルではなく両端の機器の札になる
+    assert all(e.label is None for e in logical)
+    nodes = {n.id: n for n in g.nodes}
+    assert nodes["hq-rt01"].tags == ["BGP"] and nodes["osk-rt01"].tags == ["BGP"]
+    assert nodes["ipvpn"].tags == []
+    # 同じ雲へ向かう同一機器の線は1本にまとまる (hq-rt01 は大阪・名古屋の2ピア)
+    assert len([e for e in logical if frozenset((e.src, e.dst)) == frozenset(("hq-rt01", "ipvpn"))]) == 1
 
 
 def test_domains_coloring_and_legend():
@@ -313,3 +319,15 @@ def test_path_view_d2_output(doc):
     assert " -> " in out          # 経路は矢印付き
     assert "✕障害" in out          # 障害ラベル
     assert "style.opacity: 0.3" in out  # 淡色化ノード
+
+
+def test_protocol_tags_drawn_on_devices(doc):
+    """プロトコル名は線のラベルではなく機器の札 (内蔵SVG) / 機器名の下の〔〕(D2) になる。"""
+    from nwdsl.render_svg import render_svg, TAG_COLOR
+    g = resolve_view(doc, _view(doc, "logical-all"))
+    svg = render_svg(g)
+    assert svg.count(f'fill="{TAG_COLOR}"') == 3  # hq-rt01 / osk-rt01 / ngy-rt01
+    assert 'stroke-dasharray="3 3"' not in svg      # 緑の点線 (回線のような線) は無い
+    d2 = render_d2(g)
+    assert "〔BGP〕" in d2
+    assert ': "BGP"' not in d2

@@ -1,6 +1,6 @@
 flowchart TB
   subgraph sg_hq["本社"]
-    hq_rt01["hq-rt01<br>Cisco ISR4331<br>Gi0/0/0: 172.16.255.1/30<br>Gi0/0/1: 10.1.0.2/24"]
+    hq_rt01["hq-rt01<br>Cisco ISR4331<br>Gi0/0/0: 172.16.255.1/30<br>Gi0/0/1: 10.1.0.2/24<br>〔BGP〕"]
     hq_sw01["hq-sw01<br>Cisco Catalyst 9300<br>Vlan10: 10.1.10.1/24<br>Vlan20: 10.1.20.1/24"]
     hq_rt02["hq-rt02<br>Cisco ISR4331<br>Gi0/0/0: 203.0.113.10/29<br>Gi0/0/1: 10.1.0.3/24<br>Tunnel0: 172.31.0.1/30"]
     hq_srv01["hq-srv01<br>PowerEdge R760<br>eno1: 10.1.10.5/24"]
@@ -10,13 +10,13 @@ flowchart TB
     seg__hq_client(["本社クライアント<br>VLAN 20 / 10.1.20.0/24"])
   end
   subgraph sg_osk["大阪支店"]
-    osk_rt01["osk-rt01<br>Cisco ISR1100<br>Gi0/0/0: 172.16.255.5/30<br>Gi0/0/1: 198.51.100.10/30<br>Gi0/1/0: 10.2.10.1/24<br>Tunnel0: 172.31.0.2/30"]
+    osk_rt01["osk-rt01<br>Cisco ISR1100<br>Gi0/0/0: 172.16.255.5/30<br>Gi0/0/1: 198.51.100.10/30<br>Gi0/1/0: 10.2.10.1/24<br>Tunnel0: 172.31.0.2/30<br>〔BGP〕"]
     osk_sw01["osk-sw01<br>Cisco Catalyst 1000"]
     seg__osk_lan(["大阪LAN<br>VLAN 1 / 10.2.10.0/24"])
   end
   ipvpn(("✕障害<br>NTT Com IP-VPN網"))
   internet(("インターネット"))
-  ngy_rt01["ngy-rt01<br>(名古屋営業所)"]
+  ngy_rt01["ngy-rt01<br>(名古屋営業所)<br>〔BGP〕"]
   hq_rt01 --- hq_sw01
   hq_rt02 -->|"① HSRP standbyがactive昇格"| hq_sw01
   osk_rt01 -->|"④"| osk_sw01
@@ -27,9 +27,7 @@ flowchart TB
   ipvpn ---|"NTTコミュニケーションズ IP-VPN 50M<br>(Gi0/0/0)"| osk_rt01
   internet -->|"② IPsec インターネット網経由"| hq_rt02
   internet -->|"③ BGP IPsecトンネルへ経路切替"| osk_rt01
-  ipvpn ---|"BGP"| hq_rt01
-  ipvpn ---|"BGP"| osk_rt01
-  ipvpn ---|"BGP"| ngy_rt01
+  ipvpn --- ngy_rt01
   hq_sw01 --- seg__hq_server
   hq_sw01 --- seg__hq_client
   osk_rt01 --- seg__osk_lan
@@ -57,7 +55,7 @@ flowchart TB
   class internet node_cloud
   linkStyle 0 stroke:#9aa0a6,stroke-width:2px,stroke-dasharray:4 4
   linkStyle 1,2,8,9 stroke:#c5221f,stroke-width:4px
-  linkStyle 3,4,5,13,14,15 stroke:#e8eaed,stroke-width:1px
-  linkStyle 6,7,10,11,12 stroke:#c5221f,stroke-width:2px,stroke-dasharray:4 4
+  linkStyle 3,4,5,11,12,13 stroke:#e8eaed,stroke-width:1px
+  linkStyle 6,7,10 stroke:#c5221f,stroke-width:2px,stroke-dasharray:4 4
   classDef tun fill:#ffffff,stroke:#c79be0,color:#7b1fa2
   class lt0 tun

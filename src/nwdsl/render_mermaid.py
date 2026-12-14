@@ -15,7 +15,7 @@ _EDGE_STYLES = {
     "wireless": "stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4",
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
     "tunnel": "stroke:#c79be0,stroke-width:10px",  # 管 (トンネル、またはトンネルが通る回線)
-    "logical": "stroke:#188038,stroke-width:2px,stroke-dasharray:3 3",
+    "logical": "stroke:#80868b,stroke-width:2px",
     "segment": "stroke:#0f766e,stroke-width:1.5px",
 }
 
@@ -71,6 +71,8 @@ def _node_class(node: RenderNode) -> str:
 def _node_decl(node: RenderNode) -> str:
     key = _key(node.id)
     raw = f"✕障害\n{node.label}" if node.emphasis == "failed" else node.label
+    if node.tags:  # 機器で動くルーティングプロトコル (線ではなく機器に添える)
+        raw += "\n" + " ".join(f"〔{t}〕" for t in node.tags)
     label = _label(raw)
     if node.kind == "cloud":
         return f'{key}(("{label}"))'
@@ -142,7 +144,7 @@ def render_mermaid(graph: RenderGraph) -> str:
         color = dmap[dom]
         if dom in domain_indices:
             lines.append(f"  linkStyle {','.join(map(str, domain_indices[dom]))} "
-                         f"stroke:{color},stroke-width:2px,stroke-dasharray:3 3")
+                         f"stroke:{color},stroke-width:2px")
         lines.append(f"  classDef dom{k} fill:#ffffff,stroke:{color},color:{color}")
         lines.append(f"  class lg{k} dom{k}")
     if graph.tunnels:

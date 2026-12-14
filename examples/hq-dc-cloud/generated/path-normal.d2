@@ -20,23 +20,23 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
 s_hq: "本社" {
   class: group-site
   label.near: outside-top-left
-  n_hq_rt01: "hq-rt01\nCisco C8300\nGi0/0/0: 10.255.0.1/29\nGi0/0/1: 10.10.0.2/24" {class: role-router}
+  n_hq_rt01: "hq-rt01\nCisco C8300\nGi0/0/0: 10.255.0.1/29\nGi0/0/1: 10.10.0.2/24\n〔OSPF〕" {class: role-router}
   n_hq_sw01: "hq-sw01\nCatalyst 9300\nVlan100: 10.10.100.1/24" {class: role-l3switch; width: 180}
-  n_hq_rt02: "hq-rt02\nCisco C8300\nGi0/0/0: 10.255.0.2/29\nGi0/0/1: 10.10.0.3/24" {class: role-router; style.opacity: 0.3}
+  n_hq_rt02: "hq-rt02\nCisco C8300\nGi0/0/0: 10.255.0.2/29\nGi0/0/1: 10.10.0.3/24\n〔OSPF〕" {class: role-router; style.opacity: 0.3}
   n_seg__hq_users: "本社ユーザ\nVLAN 100 / 10.10.100.0/24" {class: node-segment; style.opacity: 0.3}
 }
 
 s_dc: "DCコロケーション" {
   class: group-site
   label.near: outside-top-left
-  n_dc_rt01: "dc-rt01\nCisco C8500\nTe0/0/0: 10.255.0.3/29\nTe0/0/3: 169.254.100.1/30" {class: role-router}
+  n_dc_rt01: "dc-rt01\nCisco C8500\nTe0/0/0: 10.255.0.3/29\nTe0/0/3: 169.254.100.1/30\n〔OSPF〕 〔BGP (DX上)〕" {class: role-router}
   n_dc_core01: "dc-core01\nNexus 93180" {class: role-l3switch; width: 180; style.opacity: 0.3}
   n_dc_fw01: "dc-fw01\nFortiGate 600F\nwan1: 198.51.100.20/29\ntunnel.aws: 169.254.200.1/30" {class: role-firewall; style.opacity: 0.3}
   n_dc_srvsw01: "dc-srvsw01\nCatalyst 9200" {class: role-l2switch; width: 180; style.opacity: 0.3}
@@ -51,7 +51,7 @@ s_dc: "DCコロケーション" {
 s_aws: "AWS ap-northeast-1" {
   class: group-site
   label.near: outside-top-left
-  n_aws_vgw01: "aws-vgw01\nAWS VGW/TGW\ndx1: 169.254.100.2/30\nvpn1: 169.254.200.2/30\nvpc1: 10.100.0.1/16" {class: role-router}
+  n_aws_vgw01: "aws-vgw01\nAWS VGW/TGW\ndx1: 169.254.100.2/30\nvpn1: 169.254.200.2/30\nvpc1: 10.100.0.1/16\n〔BGP (DX上)〕" {class: role-router}
   n_seg__aws_vpc_app: "VPC アプリ用\n10.100.0.0/16" {class: node-segment; style.opacity: 0.3}
 }
 
@@ -80,10 +80,6 @@ lbl_10 -> s_aws.n_aws_vgw01 {class: edge-wan-circuit; style.stroke: "#c5221f"; s
 lbl_11: "キャリアB DC IXインターネット 1G\n(wan1)" {class: edge-label; style.opacity: 0.15}
 n_internet -- lbl_11 {class: edge-tunnel; style.opacity: 0.15}
 lbl_11 -- s_dc.n_dc_fw01 {class: edge-tunnel; style.opacity: 0.15}
-n_wide_ether -- s_hq.n_hq_rt01: "OSPF" {class: edge-logical; style.opacity: 0.15}
-n_wide_ether -- s_dc.n_dc_rt01: "OSPF" {class: edge-logical; style.opacity: 0.15}
-n_wide_ether -- s_hq.n_hq_rt02: "OSPF" {class: edge-logical; style.opacity: 0.15}
-s_dc.n_dc_rt01 -- s_aws.n_aws_vgw01: "BGP (DX上)" {class: edge-logical; style.opacity: 0.15}
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_users {class: edge-segment; source-arrowhead.label: "Vlan100"; style.opacity: 0.15}
 s_aws.n_aws_vgw01 -- s_aws.n_seg__aws_vpc_app {class: edge-segment; source-arrowhead.label: "vpc1"; style.opacity: 0.15}
 n_internet -- s_aws.n_aws_vgw01 {class: edge-tunnel; style.opacity: 0.15}

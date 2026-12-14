@@ -770,6 +770,19 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 return [(x, cloud_y + CLOUD_H)]
             p = out.placed[nid]
             box = box_of_site.get(p.node.site or "")
+            if box is None and p.y > units_y + 4:
+                # 拠点枠の無い深い段のノード (拠点を畳んだ図の、別の拠点の先にある拠点など)。
+                # 真上に抜けると上段のノードと、そこから下りる線を貫くため、
+                # 横から出て上段のノードの外側を回って空域へ上がる
+                above = [q for q in out.placed.values()
+                         if q.node.id not in cloud_ids and q.y + q.h <= p.y
+                         and q.x < p.x + p.w + 40 and q.x + q.w > p.x - 40]
+                cy = p.y + p.h / 2
+                right = max([q.x + q.w for q in above] + [p.x + p.w]) + 18
+                left = min([q.x for q in above] + [p.x]) - 18
+                if right - x <= x - left:
+                    return [(p.x + p.w, cy), (right, cy)]
+                return [(p.x, cy), (left, cy)]
             first_row_y = (box.y + SITE_TITLE_H + SITE_PAD + 4) if box else None
             if box is None or p.y <= first_row_y:
                 return [(x, p.y)]  # 最上段: 真上に抜けて良い

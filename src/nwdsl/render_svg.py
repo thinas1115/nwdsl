@@ -18,7 +18,7 @@ _EDGE_STYLE = {
     "wireless": ("#5f6368", 1.6, "2 4"),
     "wan-circuit": ("#1a73e8", 3.5, None),
     "tunnel": ("#7b1fa2", 2.0, "7 4"),
-    "logical": ("#188038", 2.0, "3 3"),
+    "logical": ("#80868b", 1.6, None),  # L3 でのつながり。プロトコル名は機器の札で示す
     "segment": ("#0f766e", 1.5, None),
 }
 
@@ -84,6 +84,25 @@ def _node_svg(p: Placed) -> list[str]:
             f'<text x="{p.cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
             f'fill="#1e293b"{opacity}>{_esc(line)}</text>')
+    parts.extend(_tags_svg(p, opacity))
+    return parts
+
+
+TAG_COLOR = "#188038"
+
+
+def _tags_svg(p: Placed, opacity: str) -> list[str]:
+    """機器で動くルーティングプロトコルの札。箱の左上の枠に掛けて並べる。"""
+    parts: list[str] = []
+    x = p.x + 8
+    for tag in p.node.tags:
+        w = text_w(tag, 10.5) + 12
+        parts.append(f'<rect x="{x:.1f}" y="{p.y - 8:.1f}" width="{w:.1f}" height="16" rx="8" '
+                     f'fill="#ffffff" stroke="{TAG_COLOR}" stroke-width="1.2"{opacity}/>')
+        parts.append(f'<text x="{x + w / 2:.1f}" y="{p.y:.1f}" text-anchor="middle" '
+                     f'dominant-baseline="central" font-size="10.5" font-weight="700" '
+                     f'fill="{TAG_COLOR}"{opacity}>{_esc(tag)}</text>')
+        x += w + 4
     return parts
 
 
