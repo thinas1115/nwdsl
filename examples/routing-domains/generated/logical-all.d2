@@ -22,6 +22,7 @@ classes: {
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
   edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
@@ -59,19 +60,14 @@ s_lab: "検証ラボ" {
 
 n_ipvpn: "　IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud; width: 360}
 
-bus_hq_rt01_0: "" {shape: circle; width: 12; height: 12; style.fill: "#188038"; style.stroke: "#188038"}
-s_hq.n_hq_rt01 <-> bus_hq_rt01_0: "BGP" {class: edge-peering}
-bus_hq_rt01_0 -> s_br.n_br_rt01 {class: edge-peering}
-bus_hq_rt01_0 -> s_dc.n_dc_rt01 {class: edge-peering}
-bus_hq_rt01_0 -> s_lab.n_lab_rt01 {class: edge-peering}
 s_hq.n_hq_rt01 -- s_hq.n_hq_core01: "OSPF Area 0" {class: edge-logical; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Te1/0/1"; style.stroke: "#00838f"}
 s_br.n_br_rt01 -- s_br.n_br_l3sw01: "EIGRP AS 100" {class: edge-logical; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Gi1/0/1"; style.stroke: "#0b8043"}
 s_dc.n_dc_rt01 -- s_dc.n_dc_spine01: "IS-IS Level-2" {class: edge-logical; source-arrowhead.label: "xe-0/0/1"; target-arrowhead.label: "xe-0/0/1"; style.stroke: "#8430ce"}
 s_dc.n_dc_spine01 -- s_dc.n_dc_rt02: "IS-IS Level-2" {class: edge-logical; source-arrowhead.label: "xe-0/0/2"; target-arrowhead.label: "xe-0/0/1"; style.stroke: "#8430ce"}
-n_ipvpn -- s_hq.n_hq_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
-n_ipvpn -- s_br.n_br_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
-n_ipvpn -- s_dc.n_dc_rt01 {class: edge-logical; target-arrowhead.label: "xe-0/0/0"}
-n_ipvpn -- s_lab.n_lab_rt01 {class: edge-logical; target-arrowhead.label: "lan2"}
+n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
+n_ipvpn -- s_br.n_br_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
+n_ipvpn -- s_dc.n_dc_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "xe-0/0/0"}
+n_ipvpn -- s_lab.n_lab_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "lan2"}
 s_hq.n_hq_core01 -- s_hq.n_seg__hq_lan {class: edge-segment; source-arrowhead.label: "Vlan10"}
 s_br.n_br_l3sw01 -- s_br.n_seg__br_lan {class: edge-segment; source-arrowhead.label: "Vlan20"}
 s_dc.n_dc_spine01 -- s_dc.n_seg__dc_srv {class: edge-segment; source-arrowhead.label: "irb.30"}

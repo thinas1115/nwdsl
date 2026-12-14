@@ -19,7 +19,8 @@ _EDGE_STYLE = {
     "wan-circuit": ("#1a73e8", 3.5, None),
     "tunnel": ("#7b1fa2", 2.0, "7 4"),
     "logical": ("#80868b", 1.6, None),  # L3 でのつながり (IF 付き)
-    "peering": ("#188038", 1.4, "5 3"),  # ネイバー関係 (両矢印 + プロトコル名)
+    "peering": ("#188038", 1.4, "5 3"),
+    "peer-via": ("#188038", 1.4, "5 3"),  # 網経由のネイバー (機器→網、矢印なし)  # ネイバー関係 (両矢印 + プロトコル名)
     "segment": ("#0f766e", 1.5, None),
 }
 
@@ -176,7 +177,7 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
         for i, line in enumerate(lines):
             bold = "600" if r.edge.emphasis == "path" else "400"
             fill = ("#c5221f" if r.edge.emphasis == "path"
-                    else "#188038" if r.edge.type == "peering" else "#5f6368")
+                    else "#188038" if r.edge.type in ("peering", "peer-via") else "#5f6368")
             parts.append(
                 f'<text x="{x + w / 2:.1f}" y="{y + 13 + i * 17:.1f}" text-anchor="middle" '
                 f'font-size="12" font-style="italic" font-weight="{bold}" fill="{fill}" '

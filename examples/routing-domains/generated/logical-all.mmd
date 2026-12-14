@@ -24,13 +24,10 @@ flowchart TB
   br_rt01 ---|"EIGRP AS 100"| br_l3sw01
   dc_rt01 ---|"IS-IS Level-2"| dc_spine01
   dc_spine01 ---|"IS-IS Level-2"| dc_rt02
-  ipvpn --- hq_rt01
-  ipvpn --- br_rt01
-  hq_rt01 <-->|"BGP"| br_rt01
-  ipvpn --- dc_rt01
-  hq_rt01 <-->|"BGP"| dc_rt01
-  ipvpn --- lab_rt01
-  hq_rt01 <-->|"BGP"| lab_rt01
+  ipvpn ---|"BGP"| hq_rt01
+  ipvpn ---|"BGP"| br_rt01
+  ipvpn ---|"BGP"| dc_rt01
+  ipvpn ---|"BGP"| lab_rt01
   hq_core01 --- seg__hq_lan
   br_l3sw01 --- seg__br_lan
   dc_spine01 --- seg__dc_srv
@@ -59,9 +56,8 @@ flowchart TB
   class hq_core01,br_l3sw01,dc_spine01 role_l3switch
   class ipvpn node_cloud
   class seg__hq_lan,seg__br_lan,seg__dc_srv,seg__lab_lan node_segment
-  linkStyle 4,5,7,9 stroke:#80868b,stroke-width:2px
-  linkStyle 6,8,10 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
-  linkStyle 11,12,13,14 stroke:#0f766e,stroke-width:1.5px
+  linkStyle 4,5,6,7 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
+  linkStyle 8,9,10,11 stroke:#0f766e,stroke-width:1.5px
   classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
   class lg0 dom0
   linkStyle 1 stroke:#0b8043,stroke-width:2px

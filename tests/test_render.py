@@ -226,15 +226,15 @@ def test_via_routes_logical_through_cloud(doc):
     """via指定のBGPピアは網の雲を通して2分割で描かれる。"""
     g = resolve_view(doc, _view(doc, "logical-all"))
     assert "ipvpn" in {n.id for n in g.nodes}       # 論理図にも網が現れる
-    logical = [e for e in g.edges if e.type == "logical"]
+    logical = [e for e in g.edges if e.type == "peer-via"]
     pairs = {frozenset((e.src, e.dst)) for e in logical}
     assert frozenset(("hq-rt01", "ipvpn")) in pairs
     assert frozenset(("ipvpn", "osk-rt01")) in pairs
-    # L3 の線はラベルを持たず WAN 側 IF を端に添える。ネイバー関係は別のピアリングの線
-    assert all(e.label is None for e in logical)
+    # 論理だけの図では、各機器から網へ緑の破線を1本ずつ (プロトコル名と WAN 側 IF 付き)。
+    # 拠点同士を直接結ぶ線は足さない
+    assert all(e.label == "BGP" for e in logical)
     assert {e.src_label or e.dst_label for e in logical} >= {"Gi0/0/0"}
-    peers = {frozenset((e.src, e.dst)) for e in g.edges if e.type == "peering"}
-    assert peers == {frozenset(("hq-rt01", "osk-rt01")), frozenset(("hq-rt01", "ngy-rt01"))}
+    assert not [e for e in g.edges if e.type == "peering"]
     nodes = {n.id: n for n in g.nodes}
     assert nodes["hq-rt01"].tags == ["BGP"] and nodes["osk-rt01"].tags == ["BGP"]
     assert nodes["ipvpn"].tags == []
@@ -333,7 +333,10 @@ def test_protocol_tags_drawn_on_devices(doc):
     assert 'stroke-dasharray="3 3"' not in svg      # 緑の点線 (回線のような線) は無い
     d2 = render_d2(g)
     assert "〔BGP AS 65002〕" in d2 and "〔BGP〕" not in d2  # AS の表示があれば〔BGP〕は重ねない
-    assert '<-> s_ngy.n_ngy_rt01: "BGP"' in d2  # ネイバー関係は両矢印の線
+    assert '-- ngy.n_ngy_rt01: "BGP"' in d2 or 'n_ngy_rt01 -- ' in d2  # 網から機器へのネイバーの線
+    # 回線と同じ図では、網経由のネイバーは拠点同士の両矢印で描く (回線の線と区別する)
+    go = resolve_view(doc, _view(doc, "path-normal"))
+    assert {frozenset((e.src, e.dst)) for e in go.edges if e.type == "peering"}
 
 
 def test_domain_members_are_enclosed_in_logical_views_only():
@@ -361,8 +364,8 @@ def test_protocol_domains_tag_members():
     # IF 単位の所属 ("機器:IF") は、その IF の線に沿って塗る
     assert g.domain_ifs["rip-lab"] == [("lab-rt01", "lan1")]
     # ネイバー関係は L3 の線とは別のピアリングの線 (プロトコル名付き) で示す
-    peers = {frozenset((e.src, e.dst)): e.label for e in g.edges if e.type == "peering"}
-    assert peers[frozenset(("hq-rt01", "lab-rt01"))] == "BGP"
+    peers = {frozenset((e.src, e.dst)): e.label for e in g.edges if e.type == "peer-via"}
+    assert peers[frozenset(("lab-rt01", "ipvpn"))] == "BGP"
     assert set(g.domains) == {"ospf-hq", "eigrp-br", "isis-dc", "rip-lab", "as-carrier"}
     h = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
     gh = resolve_view(h, _view(h, "logical-all"))
@@ -371,14 +374,14 @@ def test_protocol_domains_tag_members():
     assert "Gi0/0/0: 10.255.0.1/29" in {n.id: n.label for n in gh.nodes}["hq-rt01"]
 
 
-def test_peering_bus_bundles_hub_and_spoke():
-    """同じラベルで3台以上とピアを張るハブは、幹1本+枝に束ねる (ラベルはハブごとに1つ)"""
+def test_peering_via_cloud_one_line_per_device():
+    """論理だけの図では、網経由のネイバーは各機器から網へ1本ずつ (ハブ&スポークでも交差しない)"""
     import re
     from nwdsl.render_svg import render_svg
     d = load_document(SAMPLE.parent.parent / "branch-20" / "network.yaml")
     g = resolve_view(d, _view(d, "logical-overview"))
+    assert not [e for e in g.edges if e.type in ("peering", "logical")]
+    via = [e for e in g.edges if e.type == "peer-via"]
+    assert len(via) == 20  # 20 拠点 → 網へ 1 本ずつ
     svg = render_svg(g)
-    assert len(re.findall(r'fill="#188038"[^>]*>BGP</text>', svg)) == 2
-    d2 = render_d2(resolve_view(d, _view(d, "logical-overview")))
-    assert d2.count('shape: circle') == 2
-    assert d2.count(': "BGP"') == 2
+    assert len(re.findall(r'fill="#188038"[^>]*>BGP</text>', svg)) == 20

@@ -21,11 +21,9 @@ flowchart TB
   ipvpn(("NTT Com IP-VPN網<br>〔事業者 AS (IP-VPN)〕"))
   internet ---|"IPsec バックアップVPN"| hq_rt02
   internet ---|"IPsec バックアップVPN"| osk_rt01
-  ipvpn --- hq_rt01
-  ipvpn --- osk_rt01
-  hq_rt01 <-->|"BGP"| osk_rt01
-  ipvpn --- ngy_rt01
-  hq_rt01 <-->|"BGP"| ngy_rt01
+  ipvpn ---|"BGP"| hq_rt01
+  ipvpn ---|"BGP"| osk_rt01
+  ipvpn ---|"BGP"| ngy_rt01
   hq_rt01 --- hq_sw01
   hq_rt02 --- hq_sw01
   hq_sw01 --- seg__hq_server
@@ -60,10 +58,9 @@ flowchart TB
   class hq_srv01,hq_srv02,hq_srv03 role_other
   class seg__hq_server,seg__hq_client,seg__osk_lan,seg__ngy_lan node_segment
   linkStyle 0,1 stroke:#c79be0,stroke-width:10px
-  linkStyle 2,3,5 stroke:#80868b,stroke-width:2px
-  linkStyle 4,6 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
-  linkStyle 7,8 stroke:#4a4a4a,stroke-width:2px
-  linkStyle 9,10,11,12,13,14,15 stroke:#0f766e,stroke-width:1.5px
+  linkStyle 2,3,4 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
+  linkStyle 5,6 stroke:#4a4a4a,stroke-width:2px
+  linkStyle 7,8,9,10,11,12,13 stroke:#0f766e,stroke-width:1.5px
   classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
   class lg0 dom0
   classDef dom1 fill:#ffffff,stroke:#0b8043,color:#0b8043

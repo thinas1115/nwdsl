@@ -140,6 +140,9 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
         in_scope -= set(view.exclude_sites)
 
     selected = [l for l in doc.links if l.type in view.layers]
+    # 回線と同じ図では、網経由のネイバーを拠点同士の両矢印で描く (回線の線と区別するため)。
+    # 論理だけの図では、各機器から網へ緑の破線を1本ずつ引く (ハブ&スポークでも線が交差しない)
+    circuits_shown = "wan-circuit" in view.layers
 
     graph = RenderGraph(title=view.title, note=view.note, order=view.order,
                        site_order={s.id: i for i, s in enumerate(doc.sites)})
@@ -184,14 +187,21 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 via_id = f"cloud__{via_cloud.id}"
                 add_node(RenderNode(id=via_id, label=via_cloud.name, kind="cloud",
                                     role=via_cloud.kind))
-                if link.type == "logical":
+                if link.type == "logical" and link.domain is None and circuits_shown:
+                    graph.edges.append(RenderEdge(mapped[0], via_id, "logical", None))
+                    graph.edges.append(RenderEdge(via_id, mapped[1], "logical", None))
+                    graph.edges.append(RenderEdge(mapped[0], mapped[1], "peering",
+                                                  link.description))
+                elif link.type == "logical" and link.domain is None:
+                    # 網経由のネイバー: 各機器から網へ緑の破線を1本ずつ (同じ線は1本に統合)。
+                    # 拠点同士を直接結ぶ線を足すと、ハブ&スポークで線が交差して読めなくなる
+                    graph.edges.append(RenderEdge(mapped[0], via_id, "peer-via", link.description))
+                    graph.edges.append(RenderEdge(via_id, mapped[1], "peer-via", link.description))
+                elif link.type == "logical":
                     graph.edges.append(RenderEdge(mapped[0], via_id, "logical", None,
                                                   domain=link.domain))
                     graph.edges.append(RenderEdge(via_id, mapped[1], "logical", None,
                                                   domain=link.domain))
-                    if link.domain is None:
-                        graph.edges.append(RenderEdge(mapped[0], mapped[1], "peering",
-                                                      link.description))
                 else:
                     graph.edges.append(RenderEdge(mapped[0], via_id, link.type, label,
                                                   domain=link.domain))
@@ -250,11 +260,14 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     cloud = cloud_by_id[link.via]
                     add_node(RenderNode(id=cloud.id, label=cloud.name, kind="cloud",
                                         role=cloud.kind))
-                    graph.edges.append(RenderEdge(a, cloud.id, "logical", None, domain=link.domain,
+                    via_line = link.domain is None and not circuits_shown
+                    etype = "peer-via" if via_line else "logical"
+                    elabel = link.description if via_line else None
+                    graph.edges.append(RenderEdge(a, cloud.id, etype, elabel, domain=link.domain,
                                                   src_label=ifnames.get(a)))
-                    graph.edges.append(RenderEdge(cloud.id, b, "logical", None, domain=link.domain,
+                    graph.edges.append(RenderEdge(cloud.id, b, etype, elabel, domain=link.domain,
                                                   dst_label=ifnames.get(b)))
-                    if link.domain is None:
+                    if link.domain is None and circuits_shown:
                         graph.edges.append(RenderEdge(a, b, "peering", link.description))
                 elif link.domain is not None:
                     graph.edges.append(RenderEdge(a, b, "logical", None, domain=link.domain,

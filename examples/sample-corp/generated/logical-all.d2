@@ -22,6 +22,7 @@ classes: {
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
   edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
@@ -60,11 +61,9 @@ n_ipvpn: "　NTT Com IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-clo
 
 n_internet -- s_hq.n_hq_rt02: "IPsec バックアップVPN" {class: edge-tunnel}
 n_internet -- s_osk.n_osk_rt01: "IPsec バックアップVPN" {class: edge-tunnel}
-n_ipvpn -- s_hq.n_hq_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
-n_ipvpn -- s_osk.n_osk_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
-s_hq.n_hq_rt01 <-> s_osk.n_osk_rt01: "BGP" {class: edge-peering}
-n_ipvpn -- s_ngy.n_ngy_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
-s_hq.n_hq_rt01 <-> s_ngy.n_ngy_rt01: "BGP" {class: edge-peering}
+n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
+n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
+n_ipvpn -- s_ngy.n_ngy_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
 s_hq.n_hq_rt01 -- s_hq.n_hq_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Gi1/0/1"}
 s_hq.n_hq_rt02 -- s_hq.n_hq_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Gi1/0/2"}
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_server {class: edge-segment; source-arrowhead.label: "Vlan10"}

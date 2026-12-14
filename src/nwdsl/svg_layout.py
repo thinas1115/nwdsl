@@ -871,7 +871,10 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if i in label_row_of and e.label:
             w = max(text_w(s, 12.5) for s in e.label.split("\n")) + 12
             h = 18 * len(e.label.split("\n")) + 6
-            r.label_box = (label_anchor[i] - w / 2,
+            # 深い段の機器は横から回り込んで空域へ上がるので、ラベルも実際に上がる縦線に合わせる
+            shift = (xb_eff - xb if e.src in cloud_ids
+                     else xa_eff - xa if e.dst in cloud_ids else 0.0)
+            r.label_box = (label_anchor[i] + shift - w / 2,
                            label_top + label_row_of[i] * LABEL_ROW_H, w, h)
         if i in badge_row_of:
             r.badge = (label_anchor[i], badge_top + badge_row_of[i] * BADGE_ROW_H + BADGE_ROW_H / 2, 0)
