@@ -19,7 +19,7 @@ classes: {
   edge-lan-cable: {style.stroke: "#4a4a4a"; style.stroke-width: 2}
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
-  edge-tunnel: {style.stroke: "#7b1fa2"; style.stroke-width: 2; style.stroke-dash: 5}
+  edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
@@ -78,13 +78,18 @@ lbl_10: "④ BGP Direct Connect経由" {class: edge-label; style.font-color: "#c
 s_dc.n_dc_rt01 -- lbl_10 {class: edge-wan-circuit; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_10 -> s_aws.n_aws_vgw01 {class: edge-wan-circuit; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_11: "キャリアB DC IXインターネット 1G\n(wan1)" {class: edge-label; style.opacity: 0.15}
-n_internet -- lbl_11 {class: edge-wan-circuit; style.opacity: 0.15}
-lbl_11 -- s_dc.n_dc_fw01 {class: edge-wan-circuit; style.opacity: 0.15}
-n_internet -- s_dc.n_dc_fw01: "Site-to-Site VPN (DX障害時のバックアップ)" {class: edge-tunnel; style.opacity: 0.15}
-n_internet -- s_aws.n_aws_vgw01: "Site-to-Site VPN (DX障害時のバックアップ)" {class: edge-tunnel; style.opacity: 0.15}
+n_internet -- lbl_11 {class: edge-tunnel; style.opacity: 0.15}
+lbl_11 -- s_dc.n_dc_fw01 {class: edge-tunnel; style.opacity: 0.15}
 n_wide_ether -- s_hq.n_hq_rt01: "OSPF" {class: edge-logical; style.opacity: 0.15}
 n_wide_ether -- s_dc.n_dc_rt01: "OSPF" {class: edge-logical; style.opacity: 0.15}
 n_wide_ether -- s_hq.n_hq_rt02: "OSPF" {class: edge-logical; style.opacity: 0.15}
 s_dc.n_dc_rt01 -- s_aws.n_aws_vgw01: "BGP (DX上)" {class: edge-logical; style.opacity: 0.15}
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_users {class: edge-segment; source-arrowhead.label: "Vlan100"; style.opacity: 0.15}
 s_aws.n_aws_vgw01 -- s_aws.n_seg__aws_vpc_app {class: edge-segment; source-arrowhead.label: "vpc1"; style.opacity: 0.15}
+n_internet -- s_aws.n_aws_vgw01 {class: edge-tunnel; style.opacity: 0.15}
+
+_legend: "凡例" {
+  near: bottom-center
+  style.fill: "#ffffff"; style.stroke: "#c3ccd6"
+  t0: "▬▬ Site-to-Site VPN (DX障害時のバックアップ)：dc-fw01 ⇄ aws-vgw01" {shape: text; style.font-color: "#7b1fa2"; style.bold: true}
+}

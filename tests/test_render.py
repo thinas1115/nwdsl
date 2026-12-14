@@ -37,8 +37,37 @@ def test_collapse_sites_folds_devices(doc):
     assert kinds == {"site", "cloud"}
     # 拠点内で閉じる lan-cable 由来のエッジは存在しない (layersにも含まれない)
     assert len([e for e in g.edges if e.type == "wan-circuit"]) == 5
-    # 本社-大阪の IPsec トンネルは via: internet で2区間 (拠点-クラウド) に分割される
-    assert len([e for e in g.edges if e.type == "tunnel"]) == 2
+    # 本社-大阪の IPsec トンネルは別の線にせず、通っているインターネット回線に載せる
+    assert not [e for e in g.edges if e.type == "tunnel"]
+    carriers = {frozenset((e.src, e.dst)) for e in g.edges if e.tunnels}
+    assert carriers == {frozenset(("cloud__internet", "site__hq")),
+                        frozenset(("cloud__internet", "site__osk"))}
+    assert g.tunnels == ["IPsec バックアップVPN：本社 ⇄ 大阪支店"]
+
+
+def test_tunnel_without_carrier_circuit_is_left_to_logical_view():
+    """回線の無い側 (AWS) のトンネル区間は WAN 概要図に描かず、論理構成図に任せる。
+    経路図では経路がその区間を通るため管を単独で残す。"""
+    d = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
+    g = resolve_view(d, _view(d, "overview"))
+    assert not [e for e in g.edges if e.type == "tunnel"]
+    assert [frozenset((e.src, e.dst)) for e in g.edges if e.tunnels] == [
+        frozenset(("cloud__internet", "site__dc"))]
+    p = resolve_view(d, _view(d, "path-dx-fail"))
+    lone = [e for e in p.edges if e.type == "tunnel"]
+    assert [frozenset((e.src, e.dst)) for e in lone] == [frozenset(("internet", "aws-vgw01"))]
+    assert lone[0].emphasis == "path"
+
+
+def test_tube_drawn_in_builtin_svg_and_d2(doc):
+    from nwdsl.render_svg import render_svg, TUBE_FILL
+    g = resolve_view(doc, _view(doc, "wan-overview"))
+    svg = render_svg(g)
+    assert svg.count(f'stroke="{TUBE_FILL}"') >= 3  # 回線2本 + 凡例
+    assert "IPsec バックアップVPN：本社 ⇄ 大阪支店" in svg
+    d2 = render_d2(g)
+    assert d2.count("class: edge-tunnel") == 4  # 回線2本 × (雲–ラベル, ラベル–拠点)
+    assert "▬▬ IPsec バックアップVPN：本社 ⇄ 大阪支店" in d2
 
 
 def test_include_sites_filters_and_keeps_clouds(doc):
