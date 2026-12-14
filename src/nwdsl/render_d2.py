@@ -206,7 +206,33 @@ def render_d2(graph: RenderGraph) -> str:
     if ungrouped:
         lines.append("")
 
+    # ネイバー関係の束: 1台が同じプロトコルで3台以上と張るピアリングは、ハブ → 分岐点 →
+    # 各ピアの形で描く (内蔵SVGの幹と枝に相当。1本ずつ引くと ELK の段組みが崩れる)
+    bus_of: dict[int, str] = {}
+    by_end: dict[tuple[str, str | None], list[int]] = {}
     for i, edge in enumerate(graph.edges):
+        if edge.type == "peering":
+            by_end.setdefault((edge.src, edge.label), []).append(i)
+            by_end.setdefault((edge.dst, edge.label), []).append(i)
+    for (hub, label), idxs in sorted(by_end.items(), key=lambda kv: (-len(kv[1]), kv[0][0])):
+        free = [i for i in idxs if i not in bus_of]
+        if len(free) < 3 or hub not in node_path:
+            continue
+        jkey = f"bus_{_key(hub)}_{len(set(bus_of.values()))}"
+        lines.append(f'{jkey}: "" {{shape: circle; width: 12; height: 12; '
+                     f'style.fill: "#188038"; style.stroke: "#188038"}}')
+        tail = f': "{_label(label)}"' if label else ""
+        lines.append(f"{node_path[hub]} <-> {jkey}{tail} {{class: edge-peering}}")
+        for i in free:
+            bus_of[i] = jkey
+            e = graph.edges[i]
+            peer = e.dst if e.src == hub else e.src
+            if peer in node_path:
+                lines.append(f"{jkey} -> {node_path[peer]} {{class: edge-peering}}")
+
+    for i, edge in enumerate(graph.edges):
+        if i in bus_of:
+            continue
         src = node_path.get(edge.src)
         dst = node_path.get(edge.dst)
         if src is None or dst is None:

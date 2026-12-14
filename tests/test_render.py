@@ -369,3 +369,16 @@ def test_protocol_domains_tag_members():
     assert {n.id: n.tags for n in gh.nodes}["aws-vgw01"] == ["BGP"]
     # WAN 側 IF は回線から補い、IF 名と IP を消さない
     assert "Gi0/0/0: 10.255.0.1/29" in {n.id: n.label for n in gh.nodes}["hq-rt01"]
+
+
+def test_peering_bus_bundles_hub_and_spoke():
+    """同じラベルで3台以上とピアを張るハブは、幹1本+枝に束ねる (ラベルはハブごとに1つ)"""
+    import re
+    from nwdsl.render_svg import render_svg
+    d = load_document(SAMPLE.parent.parent / "branch-20" / "network.yaml")
+    g = resolve_view(d, _view(d, "logical-overview"))
+    svg = render_svg(g)
+    assert len(re.findall(r'fill="#188038"[^>]*>BGP</text>', svg)) == 2
+    d2 = render_d2(resolve_view(d, _view(d, "logical-overview")))
+    assert d2.count('shape: circle') == 2
+    assert d2.count(': "BGP"') == 2

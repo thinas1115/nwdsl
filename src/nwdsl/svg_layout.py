@@ -651,8 +651,31 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if not ((e.src in gp or e.src in cloud_ids) and (e.dst in gp or e.dst in cloud_ids)):
             continue
         routable.append(i)
-        attach[e.src].append((_want_x(e.dst), i, "src"))
-        attach[e.dst].append((_want_x(e.src), i, "dst"))
+
+    # ---- ネイバー関係の束: 1台が同じプロトコルで3台以上と張るピアリング (ハブ&スポーク等) は、
+    #      ハブから出る1本の幹と各ピアへの枝で描く。1本ずつ引くと線と番号札が対向数ぶん増えて読めない
+    bus_of: dict[int, tuple[str, int]] = {}  # edge index -> (ハブ node_id, 代表 edge index)
+    by_end: dict[tuple[str, Optional[str]], list[int]] = defaultdict(list)
+    for i in routable:
+        e = cross[i]
+        if e.type == "peering":
+            by_end[(e.src, e.label)].append(i)
+            by_end[(e.dst, e.label)].append(i)
+    for (hub, _), idxs in sorted(by_end.items(), key=lambda kv: (-len(kv[1]), kv[0][0])):
+        free = [i for i in idxs if i not in bus_of]
+        if len(free) >= 3:
+            for i in free:
+                bus_of[i] = (hub, free[0])
+
+    def _hub_end(i: int) -> str:
+        return "src" if cross[i].src == bus_of[i][0] else "dst"
+
+    for i in routable:
+        e = cross[i]
+        for end, other in (("src", e.dst), ("dst", e.src)):
+            if i in bus_of and end == _hub_end(i) and bus_of[i][1] != i:
+                continue  # 幹はハブから1本だけ出す (代表のポートを共有する)
+            attach[getattr(e, end)].append((_want_x(other), i, end))
     end_x: dict[tuple[int, str], float] = {}
     for nid, items in attach.items():
         items.sort()
@@ -665,6 +688,9 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             x0, _, w0, _ = gp[nid]
         for k, (_, i, end) in enumerate(items):
             end_x[(i, end)] = x0 + w0 * (k + 1) / (len(items) + 1)
+    for i, (hub, rep) in bus_of.items():
+        if (rep, _hub_end(rep)) in end_x:
+            end_x[(i, _hub_end(i))] = end_x[(rep, _hub_end(rep))]
 
     # ラベル帯を縦に貫く線 (拠点側の端点から下りる縦線) の x 座標
     band_xs = [(i, end_x[(i, end)]) for i in routable for end in ("src", "dst")
@@ -685,6 +711,15 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             continue
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
         lo, hi = min(xa, xb) - 6, max(xa, xb) + 6
+        if i in bus_of:
+            rep = bus_of[i][1]
+            if rep != i and rep in lane_of:
+                lane_of[i] = lane_of[rep]  # 束の枝は幹と同じ横線を共有する
+                sky.append((i, e))
+                continue
+            members = [j for j, (_, r) in bus_of.items() if r == rep]
+            xs = [end_x[(j, end)] for j in members for end in ("src", "dst") if (j, end) in end_x]
+            lo, hi = min(xs) - 6, max(xs) + 6
         for li, intervals in enumerate(lanes):
             if all(hi < a or lo > b for a, b in intervals):
                 intervals.append((lo, hi))
@@ -694,7 +729,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             lanes.append([(lo, hi)])
             lane_of[i] = len(lanes) - 1
         sky.append((i, e))
-        if e.label:
+        if e.label and (i not in bus_of or bus_of[i][1] == i):  # 束の名前は幹に1つだけ
             # ラベルは機器側端点の縦線上に置く。機器同士のエッジなら中間点
             if e.src in cloud_ids:
                 anchor = xb
@@ -815,6 +850,15 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             w = text_w(e.label, 12.5) + 12
             lo, hi = min(xa_eff, xb_eff), max(xa_eff, xb_eff)
             cx = (lo + hi) / 2
+            if i in bus_of:
+                if bus_of[i][1] != i:
+                    out.routed.append(r)
+                    continue  # 束の枝には名前を付けない
+                members = [j for j, (_, rr) in bus_of.items() if rr == i]
+                hx = end_x[(i, _hub_end(i))]
+                far = [end_x[(j, "dst" if _hub_end(j) == "src" else "src")] for j in members]
+                lo, hi = min(far + [hx]), max(far + [hx])
+                cx = hx + (w / 2 + 10 if sum(far) / len(far) >= hx else -(w / 2 + 10))
             for _ in range(8):
                 if not any(abs(lane_y - py) < 18 and abs(cx - px) < (w + pw) / 2 + 6
                            for px, py, pw in peer_labels):
