@@ -1,22 +1,22 @@
 flowchart TB
   subgraph sg_hq["本社"]
-    hq_rt01["hq-rt01<br>Cisco C8300<br>〔BGP〕 〔OSPF〕"]
-    hq_core01["hq-core01<br>Catalyst 9500<br>Vlan10: 10.1.10.1/24<br>〔OSPF〕"]
+    hq_rt01["hq-rt01<br>Cisco C8300<br>Gi0/0/0: 172.16.0.1/30<br>Gi0/0/1: 10.1.0.1/30<br>〔OSPF〕"]
+    hq_core01["hq-core01<br>Catalyst 9500<br>Te1/0/1: 10.1.0.2/30<br>Vlan10: 10.1.10.1/24<br>〔OSPF〕"]
     seg__hq_lan(["本社LAN<br>VLAN 10 / 10.1.10.0/24"])
   end
   subgraph sg_br["支店 (旧Cisco網)"]
-    br_rt01["br-rt01<br>Cisco ISR1100<br>〔BGP〕 〔EIGRP〕"]
-    br_l3sw01["br-l3sw01<br>Catalyst 9300<br>Vlan20: 10.2.20.1/24<br>〔EIGRP〕"]
+    br_rt01["br-rt01<br>Cisco ISR1100<br>Gi0/0/0: 172.16.0.5/30<br>Gi0/0/1: 10.2.0.1/30<br>〔EIGRP〕"]
+    br_l3sw01["br-l3sw01<br>Catalyst 9300<br>Gi1/0/1: 10.2.0.2/30<br>Vlan20: 10.2.20.1/24<br>〔EIGRP〕"]
     seg__br_lan(["支店LAN<br>VLAN 20 / 10.2.20.0/24"])
   end
   subgraph sg_dc["データセンター"]
-    dc_rt01["dc-rt01<br>Juniper MX204<br>〔BGP〕 〔IS-IS〕"]
-    dc_spine01["dc-spine01<br>Juniper QFX5120<br>irb.30: 10.3.30.1/24<br>〔IS-IS〕"]
-    dc_rt02["dc-rt02<br>Juniper MX204<br>〔IS-IS〕"]
+    dc_rt01["dc-rt01<br>Juniper MX204<br>xe-0/0/0: 172.16.0.9/30<br>xe-0/0/1: 10.3.0.1/31<br>〔IS-IS〕"]
+    dc_spine01["dc-spine01<br>Juniper QFX5120<br>xe-0/0/1: 10.3.0.0/31<br>xe-0/0/2: 10.3.0.2/31<br>irb.30: 10.3.30.1/24<br>〔IS-IS〕"]
+    dc_rt02["dc-rt02<br>Juniper MX204<br>xe-0/0/1: 10.3.0.3/31<br>〔IS-IS〕"]
     seg__dc_srv(["DCサーバ<br>VLAN 30 / 10.3.30.0/24"])
   end
   subgraph sg_lab["検証ラボ"]
-    lab_rt01["lab-rt01<br>Yamaha RTX1300<br>lan1: 10.4.40.1/24<br>〔RIPv2〕<br>〔BGP〕"]
+    lab_rt01["lab-rt01<br>Yamaha RTX1300<br>lan2: 172.16.0.13/30<br>lan1: 10.4.40.1/24<br>〔RIPv2 (lan1)〕"]
     seg__lab_lan(["ラボLAN<br>VLAN 40 / 10.4.40.0/24"])
   end
   ipvpn(("IP-VPN網<br>〔事業者 AS (IP-VPN)〕"))
@@ -26,8 +26,11 @@ flowchart TB
   dc_spine01 ---|"IS-IS Level-2"| dc_rt02
   ipvpn --- hq_rt01
   ipvpn --- br_rt01
+  hq_rt01 <-->|"BGP"| br_rt01
   ipvpn --- dc_rt01
+  hq_rt01 <-->|"BGP"| dc_rt01
   ipvpn --- lab_rt01
+  hq_rt01 <-->|"BGP"| lab_rt01
   hq_core01 --- seg__hq_lan
   br_l3sw01 --- seg__br_lan
   dc_spine01 --- seg__dc_srv
@@ -56,8 +59,9 @@ flowchart TB
   class hq_core01,br_l3sw01,dc_spine01 role_l3switch
   class ipvpn node_cloud
   class seg__hq_lan,seg__br_lan,seg__dc_srv,seg__lab_lan node_segment
-  linkStyle 4,5,6,7 stroke:#80868b,stroke-width:2px
-  linkStyle 8,9,10,11 stroke:#0f766e,stroke-width:1.5px
+  linkStyle 4,5,7,9 stroke:#80868b,stroke-width:2px
+  linkStyle 6,8,10 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
+  linkStyle 11,12,13,14 stroke:#0f766e,stroke-width:1.5px
   classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
   class lg0 dom0
   linkStyle 1 stroke:#0b8043,stroke-width:2px

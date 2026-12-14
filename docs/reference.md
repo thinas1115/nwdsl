@@ -93,7 +93,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2` のように LAG 名と本数を添える。速度・媒体 (`speed` / `media`) は LAG 表記には書かず、メンバーのうち1本の線ラベルとして1回だけ表示する (メンバーごとに `description` が異なる場合はそれぞれに表示) |
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
-| `description` | string | - | 補足 (tunnel では図の線ラベル、logical では両端の機器の札になる) |
+| `description` | string | - | 補足 (tunnel では図の線ラベル、logical ではネイバー関係の両矢印のラベルになる) |
 
 ### endpoints の記法
 
@@ -110,7 +110,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `lan-cable` | 構内の物理結線 | 黒細線 + IF名 | 同一拠点の機器IF同士。circuit不可 |
 | `wireless` | 無線LANの接続 (AP⇔端末) | 灰点線 + IF名 + 説明 (SSID等) | 同一拠点の機器IF同士。circuit不可。1つのAP無線IFに複数端末を繋げられる (ポート二重使用の検査対象外) |
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
-| `logical` | L3論理隣接 (ルーティングピア等) | 灰色の細い実線 (L3 のつながり)。description は両端の機器の札。同じ2点を結ぶ回線が同じ図にあれば線は描かない | circuit不可。cloud端点不可 |
+| `logical` | L3論理隣接 (ルーティングピア等) | 灰色の細い実線 (L3 のつながり、端に IF 名) と、ネイバー関係を示す緑の破線の両矢印 (description がプロトコル名のラベル) に分けて描く。domain 付きは L3 の線をドメイン色で描き、両矢印は足さない。端点の IF を省略すると回線・配線から補う | circuit不可。cloud端点不可 |
 | `tunnel` | オーバーレイ (IPsec/GRE等) | 紫の管 (縁取りした太い帯)。回線と同じ図では別の線にせず、通っている wan-circuit を管で包み、トンネル名と両端は凡例に出す。回線の無い側の区間は論理図に任せる (経路図では管だけを残す)。D2/Mermaid は縁取りできないため淡紫の太線 | circuit不可。cloud端点不可 |
 
 ## segments (L3セグメント)
@@ -137,19 +137,22 @@ OSPFエリア・BGP AS・EIGRP AS・IS-IS エリア/レベル・RIP・VRFなど�
 | `id` | string | ✓ | ドメインID (一意) |
 | `name` | string | ✓ | 表示名 (例: `OSPF Area 0`, `BGP AS 65001`, `EIGRP AS 100`)。凡例・面塗りラベルに使用 |
 | `protocol` | enum | - | `ospf` / `ospfv3` / `bgp` / `eigrp` / `isis` / `rip` / `ripng` / `other`。指定すると所属機器にプロトコル名の札 (OSPF, BGP, EIGRP, IS-IS, RIP…) が付く |
-| `members` | list | - | 所属する機器・網のID。BGP の AS や RIP のように、隣接の線ではなく機器ごとに所属が決まるドメインで使う |
+| `members` | list | - | 所属する機器・網のID (BGP の AS など機器単位)、または `"機器ID:IF名"` (OSPF エリアや RIP など IF 単位) |
 | `description` | string | - | 補足 |
 
 所属の書き方は2通りで、併用できる:
 
-- **link 側の `domain: <id>`** (OSPF エリアなど隣接単位): そのエッジがドメイン色で描かれ、両端の機器が囲まれる
-- **domain 側の `members`** (BGP AS など機器単位): 線は無く、所属機器・網が囲まれる。`logical` を含むビューでのみ描き、物理図・回線図・経路図には出さない
+- **link 側の `domain: <id>`** (OSPF エリアなど隣接単位): そのエッジがドメイン色で描かれ、**その線に沿った帯**で塗られる (機器全体は囲まない。WAN 側・LAN 側のどの IF までエリアかを読み取れるようにするため)
+- **domain 側の `members` の `"機器ID:IF名"`** (IF 単位): その IF の線に沿った帯で塗る
+- **domain 側の `members` の機器ID・網ID** (BGP AS など機器単位): 所属機器・網を面で囲む
+- `members` の囲み・帯は `logical` を含むビューでのみ描き、物理図・回線図・経路図には出さない
 
 例:
 
 ```yaml
 domains:
-  - {id: area0,  name: OSPF Area 0,  protocol: ospf}                     # links[].domain で参照
+  - {id: area0,  name: OSPF Area 0,  protocol: ospf}                     # links[].domain で参照 (線に沿って塗る)
+  - {id: rip,    name: RIPv2,        protocol: rip, members: ["lab-rt01:lan1"]}   # IF 単位
   - {id: as-hq,  name: BGP AS 65001, protocol: bgp, members: [hq-rt01, hq-rt02]}
   - {id: eigrp,  name: EIGRP AS 100, protocol: eigrp, members: [br-rt01, br-l3sw01]}
   - {id: carrier, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}   # 網も囲める
@@ -158,10 +161,10 @@ domains:
 link 側は `domain: <id>` で参照する。指定したエッジは:
 
 - **全エンジン**: ドメイン色で描画され、図に凡例が自動追加される。`description` が無ければエッジ個別ラベルは出ない
-- **内蔵SVGのみ**: 所属機器を囲む**半透明の面塗り(凸包)**も描かれ、複数エリアに属するABRは領域の重なり部分に立つ。拠点をまたぐドメインは拠点ごとに囲む (間にある無関係な機器を囲まないため)
+- **内蔵SVGのみ**: 帯・面塗りとドメイン名が描かれる。機器単位の囲みは拠点ごと (間にある無関係な機器を囲まないため)
 - **D2/Mermaid**: 面塗りができないため、`members` のドメインは機器名の下に〔BGP AS 65001〕のように添える
 
-`logical` の線はプロトコルの隣接ではなく「L3 でつながっている」ことを示す灰色の実線で描き、`description` (例: `BGP`) は線のラベルではなく両端の機器の札になる。
+`logical` は「L3 でつながっている」ことを示す灰色の実線 (端に IF 名) と、ネイバー関係を示す緑の破線の両矢印 (`description` がラベル、例: `BGP`) に分けて描く。
 
 ## paths (通信経路)
 

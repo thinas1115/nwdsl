@@ -17,6 +17,7 @@ _EDGE_STYLES = {
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
     "tunnel": "stroke:#c79be0,stroke-width:10px",  # 管 (トンネル、またはトンネルが通る回線)
     "logical": "stroke:#80868b,stroke-width:2px",
+    "peering": "stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3",
     "segment": "stroke:#0f766e,stroke-width:1.5px",
 }
 
@@ -117,7 +118,7 @@ def render_mermaid(graph: RenderGraph) -> str:
         if not label_text and edge.domain and not edge.continuation:
             label_text = graph.domains.get(edge.domain)
         label = f'|"{_label(label_text)}"|' if label_text else ""
-        connector = "-->" if edge.directed else "---"
+        connector = "-->" if edge.directed else ("<-->" if edge.type == "peering" else "---")
         lines.append(f"  {_key(edge.src)} {connector}{label} {_key(edge.dst)}")
         if edge.emphasis is not None:
             emphasis_indices.setdefault(edge.emphasis, []).append(i)

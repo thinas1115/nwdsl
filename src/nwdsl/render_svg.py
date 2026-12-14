@@ -18,7 +18,8 @@ _EDGE_STYLE = {
     "wireless": ("#5f6368", 1.6, "2 4"),
     "wan-circuit": ("#1a73e8", 3.5, None),
     "tunnel": ("#7b1fa2", 2.0, "7 4"),
-    "logical": ("#80868b", 1.6, None),  # L3 でのつながり。プロトコル名は機器の札で示す
+    "logical": ("#80868b", 1.6, None),  # L3 でのつながり (IF 付き)
+    "peering": ("#188038", 1.4, "5 3"),  # ネイバー関係 (両矢印 + プロトコル名)
     "segment": ("#0f766e", 1.5, None),
 }
 
@@ -127,10 +128,12 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     tube = r.edge.type == "tunnel" or bool(r.edge.tunnels)
     dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
     marker = ""
-    if r.edge.directed:
+    if r.edge.directed or r.edge.type == "peering":
         mid = f"arrow-{color.lstrip('#')}"
         marker_ids.add(mid)
         marker = f' marker-end="url(#{mid})"'
+        if r.edge.type == "peering" and not r.edge.directed:
+            marker += f' marker-start="url(#{mid})"'
     anim = ('<animate attributeName="stroke-dashoffset" from="32" to="0" '
             'dur="1.2s" repeatCount="indefinite"/>') if animated else ""
     parts: list[str] = []
@@ -172,7 +175,8 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
                      f'rx="4" fill="#ffffff" fill-opacity="0.92" opacity="{opacity}"/>')
         for i, line in enumerate(lines):
             bold = "600" if r.edge.emphasis == "path" else "400"
-            fill = "#c5221f" if r.edge.emphasis == "path" else "#5f6368"
+            fill = ("#c5221f" if r.edge.emphasis == "path"
+                    else "#188038" if r.edge.type == "peering" else "#5f6368")
             parts.append(
                 f'<text x="{x + w / 2:.1f}" y="{y + 13 + i * 17:.1f}" text-anchor="middle" '
                 f'font-size="12" font-style="italic" font-weight="{bold}" fill="{fill}" '
@@ -202,14 +206,46 @@ def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
     return lower[:-1] + upper[:-1]
 
 
+BAND_W = 18.0
+
+
+def _domain_band_routes(graph: RenderGraph, layout, dom: str) -> list[list[tuple[float, float]]]:
+    """ドメインに入る線 (link の domain、members の "機器:IF") の経路。"""
+    ifs = set(graph.domain_ifs.get(dom, []))
+    routes = []
+    for r in layout.routed:
+        e = r.edge
+        if len(r.points) < 2:
+            continue
+        if (e.domain == dom or (e.src, e.src_label) in ifs or (e.dst, e.dst_label) in ifs):
+            routes.append(r.points)
+    return routes
+
+
 def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
-    """ドメインの所属機器を囲む半透明の面塗り (I2の対象外: 背面レイヤ)。"""
+    """ドメインの範囲 (I2の対象外: 背面レイヤ)。
+
+    - IF 単位で決まるドメイン (OSPF エリア等: link の domain、members の "機器:IF") は、
+      その線に沿った太い帯で塗る。機器全体を囲むと、WAN 側・LAN 側のどの IF まで
+      エリアに入るのか読み取れないため
+    - 機器単位で決まるドメイン (BGP AS 等: members の機器ID) は、機器を面で囲む
+    """
     parts: list[str] = []
+    band_labels: list[list[str]] = []
     used_labels: list[tuple[float, float, float]] = []
     for dom in sorted(graph.domains):
-        members = {e.src for e in graph.edges if e.domain == dom}
-        members |= {e.dst for e in graph.edges if e.domain == dom}
-        members |= set(graph.domain_members.get(dom, []))
+        color = dmap[dom]
+        routes = _domain_band_routes(graph, layout, dom)
+        if routes:
+            polylines = "".join(
+                f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}"/>'
+                for pts in routes)
+            # 重なりで濃くならないよう、不透明の帯をまとめてから群ごと薄くする
+            parts.append(f'<g class="domain-band" opacity="0.16" fill="none" stroke="{color}" '
+                         f'stroke-width="{BAND_W}" stroke-linecap="round" '
+                         f'stroke-linejoin="round">{polylines}</g>')
+            band_labels.append(_band_label(graph, layout, dom, color, routes, used_labels))
+        members = set(graph.domain_members.get(dom, []))
         # 拠点 (雲は単独) ごとに囲む。拠点をまたぐドメインを1つの凸包で囲むと、
         # 間にある無関係な機器や拠点まで囲んでしまうため
         groups: dict[str, list[tuple[float, float]]] = {}
@@ -224,7 +260,55 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
                  (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)])
         for corners in groups.values():
             parts.extend(_one_hull(graph, dom, corners, dmap, used_labels))
-    return parts
+    return parts, [p for lbl in band_labels for p in lbl]
+
+
+def _band_label(graph: RenderGraph, layout, dom: str, color: str,
+                routes: list[list[tuple[float, float]]],
+                used_labels: list[tuple[float, float, float]]) -> list[str]:
+    """帯のドメイン名。帯の横 (縦の区間) か上 (横の区間) の、機器の箱と重ならない所に置く。"""
+    name = graph.domains[dom]
+    lw, lh = text_w(name, 13) + 8, 18.0
+    boxes = [(p.x, p.y, p.w, p.h) for p in layout.placed.values()]
+    segs = sorted(((a, b) for pts in routes for a, b in zip(pts, pts[1:])),
+                  key=lambda ab: -(abs(ab[1][0] - ab[0][0]) + abs(ab[1][1] - ab[0][1])))
+
+    def free(x: float, y: float) -> bool:
+        if any(x < bx + bw and bx < x + lw and y < by + bh and by < y + lh
+               for bx, by, bw, bh in boxes):
+            return False
+        return not any(abs(y - uy) < lh and x < ux + uw and ux < x + lw
+                       for ux, uy, uw in used_labels)
+
+    spot = None
+    for (ax, ay), (bx, by) in segs:
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        cands = ([(mx + BAND_W / 2 + 2, my - lh / 2), (mx - BAND_W / 2 - 2 - lw, my - lh / 2)]
+                 if abs(ax - bx) < 1 else
+                 [(mx - lw / 2, my - BAND_W / 2 - lh - 1), (mx - lw / 2, my + BAND_W / 2 + 1)])
+        spot = next((c for c in cands if free(*c)), None)
+        if spot:
+            break
+    if spot is None:
+        (ax, ay), _ = segs[0]
+        spot = (ax + BAND_W / 2 + 2, ay - lh / 2)
+    x, y = spot
+    used_labels.append((x, y, lw))
+    return [f'<rect x="{x:.1f}" y="{y:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="4" '
+            f'fill="#ffffff" fill-opacity="0.85"/>',
+            f'<text x="{x + 4:.1f}" y="{y + 13:.1f}" font-size="13" font-weight="600" '
+            f'fill="{color}">{_esc(name)}</text>']
+
+
+def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
+                used_labels: list[tuple[float, float, float]]) -> list[str]:
+    name = graph.domains[dom]
+    lw = text_w(name, 14)
+    while any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw for ux, uy, uw in used_labels):
+        ly += 18
+    used_labels.append((lx, ly, lw))
+    return [f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" font-weight="600" '
+            f'fill="{color}" opacity="0.85">{_esc(name)}</text>']
 
 
 def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
@@ -437,10 +521,8 @@ def _notes(layout, dmap: dict[str, str]) -> list[str]:
 
 def _hull_top(graph: RenderGraph, layout) -> float:
     """ドメイン面塗りのラベルを含む最上端のy (面塗りが無ければ inf)。"""
-    tops = [layout.placed[n].y - 20.0 - 22.0
-            for dom in graph.domains
-            for e in graph.edges if e.domain == dom
-            for n in (e.src, e.dst) if n in layout.placed]
+    tops = [min(p[1] for p in pts) - BAND_W / 2 - 2
+            for dom in graph.domains for pts in _domain_band_routes(graph, layout, dom)]
     tops += [layout.placed[n].y - 20.0 - 22.0
              for members in graph.domain_members.values()
              for n in members if n in layout.placed]
@@ -473,9 +555,13 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
              f'fill="#64748b">凡例</text>']
     for i, dom in enumerate(sorted(graph.domains)):
         ly = y + 38 + i * 20
-        if any(e.domain == dom for e in graph.edges):
+        if any(e.domain == dom for e in graph.edges) or dom in graph.domain_ifs:
+            # 帯で塗るドメイン: 帯の見本 (線付き)
+            parts.append(f'<line x1="{x + 16:.1f}" y1="{ly - 4:.1f}" x2="{x + 36:.1f}" '
+                         f'y2="{ly - 4:.1f}" stroke="{dmap[dom]}" stroke-width="12" '
+                         f'stroke-linecap="round" opacity="0.16"/>')
             parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
-                         f'y2="{ly - 4:.1f}" stroke="{dmap[dom]}" stroke-width="3"/>')
+                         f'y2="{ly - 4:.1f}" stroke="{dmap[dom]}" stroke-width="2"/>')
         else:  # 機器単位の所属 (BGP AS 等) は線を持たないので面塗りの見本
             parts.append(f'<rect x="{x + 12:.1f}" y="{ly - 10:.1f}" width="28" height="12" rx="3" '
                          f'fill="{dmap[dom]}" fill-opacity="0.12" stroke="{dmap[dom]}" '
@@ -514,7 +600,8 @@ def render_svg(graph: RenderGraph) -> str:
         parts.append(
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
             f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
-    parts.extend(_domain_hulls(graph, layout, dmap))  # 面塗りは拠点枠の上・線の下
+    hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
+    parts.extend(hull_parts)  # 面塗りは拠点枠の上・線の下
     _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
@@ -526,6 +613,7 @@ def render_svg(graph: RenderGraph) -> str:
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True))
     parts.extend(edge_parts)
+    parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(_lag_marks(layout))
     parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))

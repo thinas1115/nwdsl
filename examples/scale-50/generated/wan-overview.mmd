@@ -1,14 +1,16 @@
 flowchart TB
-  site__hq["本社<br>〔BGP〕"]
+  site__hq["本社"]
   cloud__ipvpn(("IP-VPN網"))
-  site__osk["大阪支社<br>〔BGP〕"]
-  site__ngy["名古屋営業所<br>〔BGP〕"]
+  site__osk["大阪支社"]
+  site__ngy["名古屋営業所"]
   cloud__internet(("インターネット"))
   cloud__ipvpn ---|"NTT Com IP-VPN 1G"| site__hq
   cloud__ipvpn ---|"NTT Com IP-VPN 200M"| site__osk
   cloud__ipvpn ---|"NTT Com IP-VPN 100M"| site__ngy
   cloud__internet ---|"NTT東 フレッツ光 + OCN 1G"| site__hq
   cloud__internet ---|"NTT西 フレッツ光 + OCN 1G"| site__osk
+  site__hq <-->|"BGP"| site__osk
+  site__hq <-->|"BGP"| site__ngy
 
   classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
   classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
@@ -25,3 +27,4 @@ flowchart TB
   class site__hq,site__osk,site__ngy node_site
   class cloud__ipvpn,cloud__internet node_cloud
   linkStyle 0,1,2,3,4 stroke:#1a73e8,stroke-width:4px
+  linkStyle 5,6 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3

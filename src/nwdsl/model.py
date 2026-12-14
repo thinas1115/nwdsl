@@ -122,9 +122,10 @@ class Domain(StrictModel):
                     "このドメインの link の両端) にプロトコル名の札が付く")
     members: list[str] = Field(
         default_factory=list,
-        description="所属する機器・網のID。BGP の AS のように、線ではなく機器ごとに所属が"
-                    "決まるドメインで使う。内蔵SVGでは所属機器を面塗りで囲み、D2/Mermaid では"
-                    "機器名の下に〔表示名〕を添える")
+        description="所属する機器・網のID、または \"機器ID:IF名\"。BGP の AS のように機器ごとに"
+                    "所属が決まるドメインは機器IDで書き、内蔵SVGでは機器を面塗りで囲む。"
+                    "OSPF エリアのように IF ごとに決まるドメインは \"機器ID:IF名\" で書き、"
+                    "その IF の線に沿って塗る。D2/Mermaid では機器名の下に〔表示名〕を添える")
     description: Optional[str] = Field(default=None, description="補足")
 
 

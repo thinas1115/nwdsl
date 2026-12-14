@@ -230,8 +230,11 @@ def test_via_routes_logical_through_cloud(doc):
     pairs = {frozenset((e.src, e.dst)) for e in logical}
     assert frozenset(("hq-rt01", "ipvpn")) in pairs
     assert frozenset(("ipvpn", "osk-rt01")) in pairs
-    # プロトコル名は線のラベルではなく両端の機器の札になる
+    # L3 の線はラベルを持たず WAN 側 IF を端に添える。ネイバー関係は別のピアリングの線
     assert all(e.label is None for e in logical)
+    assert {e.src_label or e.dst_label for e in logical} >= {"Gi0/0/0"}
+    peers = {frozenset((e.src, e.dst)) for e in g.edges if e.type == "peering"}
+    assert peers == {frozenset(("hq-rt01", "osk-rt01")), frozenset(("hq-rt01", "ngy-rt01"))}
     nodes = {n.id: n for n in g.nodes}
     assert nodes["hq-rt01"].tags == ["BGP"] and nodes["osk-rt01"].tags == ["BGP"]
     assert nodes["ipvpn"].tags == []
@@ -251,7 +254,7 @@ def test_domains_coloring_and_legend():
     d2 = render_d2(g)
     assert "凡例" in d2 and "OSPF Area 1" in d2
     svg_out = __import__("nwdsl.render_svg", fromlist=["render_svg"]).render_svg(g)
-    assert 'class="domain-hull"' in svg_out   # 面塗り (段階2)
+    assert 'class="domain-band"' in svg_out   # エリアに入る線に沿った帯
     assert "凡例" in svg_out
     mmd = render_mermaid(g)
     assert "legend" in mmd and "classDef dom0" in mmd
@@ -326,11 +329,11 @@ def test_protocol_tags_drawn_on_devices(doc):
     from nwdsl.render_svg import render_svg, TAG_COLOR
     g = resolve_view(doc, _view(doc, "logical-all"))
     svg = render_svg(g)
-    assert svg.count(f'fill="{TAG_COLOR}"') == 4  # hq-rt01 / hq-rt02 (AS 65001) / osk-rt01 / ngy-rt01
+    assert svg.count(f'stroke="{TAG_COLOR}" stroke-width="1.2"') == 4  # hq-rt01 / hq-rt02 (AS 65001) / osk-rt01 / ngy-rt01
     assert 'stroke-dasharray="3 3"' not in svg      # 緑の点線 (回線のような線) は無い
     d2 = render_d2(g)
     assert "〔BGP AS 65002〕" in d2 and "〔BGP〕" not in d2  # AS の表示があれば〔BGP〕は重ねない
-    assert ': "BGP"' not in d2
+    assert '<-> s_ngy.n_ngy_rt01: "BGP"' in d2  # ネイバー関係は両矢印の線
 
 
 def test_domain_members_are_enclosed_in_logical_views_only():
@@ -353,9 +356,16 @@ def test_protocol_domains_tag_members():
     tags = {n.id: n.tags for n in g.nodes}
     assert tags["br-l3sw01"] == ["EIGRP"]
     assert tags["dc-spine01"] == ["IS-IS"]
-    assert tags["lab-rt01"] == ["BGP", "RIP"]
-    assert tags["hq-rt01"] == ["BGP", "OSPF"]
+    assert tags["lab-rt01"] == ["RIP"]
+    assert tags["hq-rt01"] == ["OSPF"]
+    # IF 単位の所属 ("機器:IF") は、その IF の線に沿って塗る
+    assert g.domain_ifs["rip-lab"] == [("lab-rt01", "lan1")]
+    # ネイバー関係は L3 の線とは別のピアリングの線 (プロトコル名付き) で示す
+    peers = {frozenset((e.src, e.dst)): e.label for e in g.edges if e.type == "peering"}
+    assert peers[frozenset(("hq-rt01", "lab-rt01"))] == "BGP"
     assert set(g.domains) == {"ospf-hq", "eigrp-br", "isis-dc", "rip-lab", "as-carrier"}
     h = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
     gh = resolve_view(h, _view(h, "logical-all"))
-    assert {n.id: n.tags for n in gh.nodes}["aws-vgw01"] == ["BGP (DX上)"]
+    assert {n.id: n.tags for n in gh.nodes}["aws-vgw01"] == ["BGP"]
+    # WAN 側 IF は回線から補い、IF 名と IP を消さない
+    assert "Gi0/0/0: 10.255.0.1/29" in {n.id: n.label for n in gh.nodes}["hq-rt01"]

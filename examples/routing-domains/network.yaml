@@ -106,8 +106,8 @@ domains:
   - {id: ospf-hq,  name: OSPF Area 0,      protocol: ospf}
   - {id: eigrp-br, name: EIGRP AS 100,     protocol: eigrp}
   - {id: isis-dc,  name: IS-IS Level-2,    protocol: isis}
-  # members で書くドメイン (線を持たない、機器単位の所属)
-  - {id: rip-lab,  name: RIPv2,            protocol: rip, members: [lab-rt01]}
+  # members で書くドメイン (機器単位の所属は機器ID、IF 単位は "機器ID:IF名")
+  - {id: rip-lab,  name: RIPv2,            protocol: rip, members: ["lab-rt01:lan1"]}   # IF 単位
   - {id: as-carrier, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}
 
 segments:

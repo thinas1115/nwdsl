@@ -21,6 +21,7 @@ classes: {
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
@@ -28,7 +29,7 @@ s_hq: "本社" {
   class: group-site
   label.near: outside-top-left
   n_hq_rt02: "hq-rt02\nCisco ISR4331\nTunnel0: 172.31.0.1/30\n〔BGP AS 65001〕" {class: role-router}
-  n_hq_rt01: "hq-rt01\nCisco ISR4331\n〔BGP AS 65001〕" {class: role-router}
+  n_hq_rt01: "hq-rt01\nCisco ISR4331\nGi0/0/0: 172.16.255.1/30\n〔BGP AS 65001〕" {class: role-router}
   n_hq_sw01: "hq-sw01\nCisco Catalyst 9300\nVlan10: 10.1.10.1/24\nVlan20: 10.1.20.1/24" {class: role-l3switch; width: 180}
   n_seg__hq_server: "本社サーバ\nVLAN 10 / 10.1.10.0/24" {
     class: node-segment
@@ -43,25 +44,27 @@ s_hq: "本社" {
 s_osk: "大阪支店" {
   class: group-site
   label.near: outside-top-left
-  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/1/0: 10.2.10.1/24\nTunnel0: 172.31.0.2/30\n〔BGP AS 65002〕" {class: role-router}
+  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/0/0: 172.16.255.5/30\nGi0/1/0: 10.2.10.1/24\nTunnel0: 172.31.0.2/30\n〔BGP AS 65002〕" {class: role-router}
   n_seg__osk_lan: "大阪LAN\nVLAN 1 / 10.2.10.0/24" {class: node-segment}
 }
 
 s_ngy: "名古屋営業所" {
   class: group-site
   label.near: outside-top-left
-  n_ngy_rt01: "ngy-rt01\nCisco ISR1100\nGi0/1/0: 10.3.10.1/24\n〔BGP AS 65003〕" {class: role-router}
+  n_ngy_rt01: "ngy-rt01\nCisco ISR1100\nGi0/0/0: 172.16.255.9/30\nGi0/1/0: 10.3.10.1/24\n〔BGP AS 65003〕" {class: role-router}
   n_seg__ngy_lan: "名古屋LAN\nVLAN 1 / 10.3.10.0/24" {class: node-segment}
 }
 
 n_internet: "　インターネット　" {class: node-cloud}
-n_ipvpn: "　NTT Com IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud}
+n_ipvpn: "　NTT Com IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud; width: 270}
 
 n_internet -- s_hq.n_hq_rt02: "IPsec バックアップVPN" {class: edge-tunnel}
 n_internet -- s_osk.n_osk_rt01: "IPsec バックアップVPN" {class: edge-tunnel}
-n_ipvpn -- s_hq.n_hq_rt01 {class: edge-logical}
-n_ipvpn -- s_osk.n_osk_rt01 {class: edge-logical}
-n_ipvpn -- s_ngy.n_ngy_rt01 {class: edge-logical}
+n_ipvpn -- s_hq.n_hq_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
+n_ipvpn -- s_osk.n_osk_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
+s_hq.n_hq_rt01 <-> s_osk.n_osk_rt01: "BGP" {class: edge-peering}
+n_ipvpn -- s_ngy.n_ngy_rt01 {class: edge-logical; target-arrowhead.label: "Gi0/0/0"}
+s_hq.n_hq_rt01 <-> s_ngy.n_ngy_rt01: "BGP" {class: edge-peering}
 s_hq.n_hq_rt01 -- s_hq.n_hq_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Gi1/0/1"}
 s_hq.n_hq_rt02 -- s_hq.n_hq_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Gi1/0/2"}
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_server {class: edge-segment; source-arrowhead.label: "Vlan10"}

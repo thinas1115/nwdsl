@@ -120,7 +120,7 @@ class _Sub:
 
         # 冗長グループ (HSRP/VRRPペア・スタック) 内の接続はランク差を生まない (同一段に並べる)
         edges = [e for e in self.edges
-                 if not (grp(e.src) and grp(e.src) == grp(e.dst))]
+                 if not (grp(e.src) and grp(e.src) == grp(e.dst)) and e.type != "peering"]
         groups: dict[str, list[str]] = defaultdict(list)
         for nid in self.nodes:
             if grp(nid):
@@ -543,9 +543,12 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
             continue
         (site_members[n.site] if n.site else floor_nodes).append(n)
 
-    def internal(members: list[RenderNode]) -> list[RenderEdge]:
+    def internal(members: list[RenderNode], site: bool = True) -> list[RenderEdge]:
         ids = {m.id for m in members}
-        return [e for e in graph.edges if e.src in ids and e.dst in ids]
+        # 拠点枠の無いノード群 (拠点を畳んだ図の拠点ノード等) どうしのネイバー関係は、
+        # 段組みに混ぜず空域の線として描く
+        return [e for e in graph.edges if e.src in ids and e.dst in ids
+                and (site or e.type != "peering")]
 
     # ---- 領域 (拠点 or 非グループ集合) をサブレイアウト ----
     units: list[tuple[Optional[str], Optional[str], _Sub]] = []  # (site_id, label, sub)
@@ -554,7 +557,7 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
         if members:
             units.append((sid, label, _Sub(members, internal(members))))
     if floor_nodes:
-        units.append((None, None, _Sub(floor_nodes, internal(floor_nodes))))
+        units.append((None, None, _Sub(floor_nodes, internal(floor_nodes, site=False))))
 
     cross = [e for e in graph.edges
              if e not in [r.edge for _, _, s in units for r in s.routed]]
@@ -572,6 +575,8 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
     meta_edges = 0
     ring_cross: list[RenderEdge] = []
     for e in graph.edges:
+        if e.type == "peering":
+            continue
         ui, uj = unit_of.get(e.src), unit_of.get(e.dst)
         if ui is not None and uj is not None and ui != uj:
             meta[ui].add(uj)
@@ -730,6 +735,8 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 badge_row_of[i] = len(badge_rows) - 1
             continue
         label_anchor[i] = center
+        if e.type == "peering":
+            continue  # ピアリングの名前は帯ではなく2台を結ぶ横線の上に置く (下で配置)
         llo, lhi = center - w / 2 - 6, center + w / 2 + 6
         # ラベル同士の重なりは禁止 (他の縦線を跨がない位置は上で選んである)
         for ri, intervals in enumerate(label_rows):
@@ -760,6 +767,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         else:
             _shift(sub, ux, units_y, out)
     box_of_site = {b.site_id: b for b in out.site_boxes}
+    peer_labels: list[tuple[float, float, float]] = []
     for i, e in sky:
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
         lane_y = sky_top + lane_of[i] * SKY_LANE_H
@@ -797,6 +805,25 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         xb_eff = dst_leg[-1][0]
         pts = src_leg + [(xa_eff, lane_y), (xb_eff, lane_y)] + list(reversed(dst_leg))
         r = RoutedEdge(e, pts)
+        # 空域を通る線でも、機器側の端に IF 名を添える (論理図の WAN 側 IF)
+        if e.src_label and e.src not in cloud_ids:
+            r.src_port_label = (pts[0][0], pts[0][1] - 18, e.src_label)
+        if e.dst_label and e.dst not in cloud_ids:
+            r.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
+        if e.type == "peering" and e.label and i not in badge_row_of:
+            # ネイバー関係の名前 (BGP 等) は、2台を結ぶ横線の上に白抜きで置く
+            w = text_w(e.label, 12.5) + 12
+            lo, hi = min(xa_eff, xb_eff), max(xa_eff, xb_eff)
+            cx = (lo + hi) / 2
+            for _ in range(8):
+                if not any(abs(lane_y - py) < 18 and abs(cx - px) < (w + pw) / 2 + 6
+                           for px, py, pw in peer_labels):
+                    break
+                cx += w + 8
+                if cx > hi - w / 2:
+                    cx = lo + w / 2 + 4
+            peer_labels.append((cx, lane_y, w))
+            r.label_box = (cx - w / 2, lane_y - 9, w, 18)
         if i in label_row_of and e.label:
             w = max(text_w(s, 12.5) for s in e.label.split("\n")) + 12
             h = 18 * len(e.label.split("\n")) + 6

@@ -208,6 +208,13 @@ def validate_document(doc: Document) -> list[Issue]:
     member_ids = {d.id for d in doc.devices} | {c.id for c in doc.clouds}
     for dom in doc.domains:
         for m in dom.members:
+            m_node, m_if = parse_endpoint(m)
+            if m_if is not None and m_node in device_by_id:
+                if m_if not in {i.name for i in device_by_id[m_node].interfaces}:
+                    issues.append(Issue("error", "ref.domain-member",
+                                        f"domain '{dom.id}': members の '{m}' の IF が "
+                                        f"{m_node} の interfaces に存在しません"))
+                continue
             if m not in member_ids:
                 issues.append(Issue("error", "ref.domain-member",
                                     f"domain '{dom.id}': members の '{m}' が devices / clouds に"

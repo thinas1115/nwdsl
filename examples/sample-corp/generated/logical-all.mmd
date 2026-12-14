@@ -1,7 +1,7 @@
 flowchart TB
   subgraph sg_hq["本社"]
     hq_rt02["hq-rt02<br>Cisco ISR4331<br>Tunnel0: 172.31.0.1/30<br>〔BGP AS 65001〕"]
-    hq_rt01["hq-rt01<br>Cisco ISR4331<br>〔BGP AS 65001〕"]
+    hq_rt01["hq-rt01<br>Cisco ISR4331<br>Gi0/0/0: 172.16.255.1/30<br>〔BGP AS 65001〕"]
     hq_sw01["hq-sw01<br>Cisco Catalyst 9300<br>Vlan10: 10.1.10.1/24<br>Vlan20: 10.1.20.1/24"]
     hq_srv01["hq-srv01<br>PowerEdge R760<br>eno1: 10.1.10.5/24"]
     hq_srv02["hq-srv02<br>PowerEdge R760<br>eno1: 10.1.10.6/24"]
@@ -10,11 +10,11 @@ flowchart TB
     seg__hq_client(["本社クライアント<br>VLAN 20 / 10.1.20.0/24"])
   end
   subgraph sg_osk["大阪支店"]
-    osk_rt01["osk-rt01<br>Cisco ISR1100<br>Gi0/1/0: 10.2.10.1/24<br>Tunnel0: 172.31.0.2/30<br>〔BGP AS 65002〕"]
+    osk_rt01["osk-rt01<br>Cisco ISR1100<br>Gi0/0/0: 172.16.255.5/30<br>Gi0/1/0: 10.2.10.1/24<br>Tunnel0: 172.31.0.2/30<br>〔BGP AS 65002〕"]
     seg__osk_lan(["大阪LAN<br>VLAN 1 / 10.2.10.0/24"])
   end
   subgraph sg_ngy["名古屋営業所"]
-    ngy_rt01["ngy-rt01<br>Cisco ISR1100<br>Gi0/1/0: 10.3.10.1/24<br>〔BGP AS 65003〕"]
+    ngy_rt01["ngy-rt01<br>Cisco ISR1100<br>Gi0/0/0: 172.16.255.9/30<br>Gi0/1/0: 10.3.10.1/24<br>〔BGP AS 65003〕"]
     seg__ngy_lan(["名古屋LAN<br>VLAN 1 / 10.3.10.0/24"])
   end
   internet(("インターネット"))
@@ -23,7 +23,9 @@ flowchart TB
   internet ---|"IPsec バックアップVPN"| osk_rt01
   ipvpn --- hq_rt01
   ipvpn --- osk_rt01
+  hq_rt01 <-->|"BGP"| osk_rt01
   ipvpn --- ngy_rt01
+  hq_rt01 <-->|"BGP"| ngy_rt01
   hq_rt01 --- hq_sw01
   hq_rt02 --- hq_sw01
   hq_sw01 --- seg__hq_server
@@ -58,9 +60,10 @@ flowchart TB
   class hq_srv01,hq_srv02,hq_srv03 role_other
   class seg__hq_server,seg__hq_client,seg__osk_lan,seg__ngy_lan node_segment
   linkStyle 0,1 stroke:#c79be0,stroke-width:10px
-  linkStyle 2,3,4 stroke:#80868b,stroke-width:2px
-  linkStyle 5,6 stroke:#4a4a4a,stroke-width:2px
-  linkStyle 7,8,9,10,11,12,13 stroke:#0f766e,stroke-width:1.5px
+  linkStyle 2,3,5 stroke:#80868b,stroke-width:2px
+  linkStyle 4,6 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
+  linkStyle 7,8 stroke:#4a4a4a,stroke-width:2px
+  linkStyle 9,10,11,12,13,14,15 stroke:#0f766e,stroke-width:1.5px
   classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
   class lg0 dom0
   classDef dom1 fill:#ffffff,stroke:#0b8043,color:#0b8043

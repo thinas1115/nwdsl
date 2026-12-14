@@ -30,6 +30,7 @@ classes: {
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
   edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 """
@@ -117,12 +118,17 @@ def _min_widths(graph: RenderGraph) -> dict[str, int]:
 def _with_domain_marks(graph: RenderGraph) -> RenderGraph:
     """機器単位のドメイン (BGP AS 等) を、D2/Mermaid では機器名の下の〔表示名〕で示す
     (面塗りで囲めないため)。拠点を畳んだノードや雲にも付ける。"""
-    if not graph.domain_members:
+    if not graph.domain_members and not graph.domain_ifs:
         return graph
     marks: dict[str, list[str]] = {}
     for dom, members in graph.domain_members.items():
         for nid in members:
             marks.setdefault(nid, []).append(graph.domains.get(dom, dom))
+    for dom, ifs in graph.domain_ifs.items():
+        for nid, ifname in ifs:
+            text = f"{graph.domains.get(dom, dom)} ({ifname})"
+            if text not in marks.setdefault(nid, []):
+                marks[nid].append(text)
     # ドメイン名と同じプロトコルの札 (〔BGP AS 65001〕に対する〔BGP〕等) は重ねて出さない
     nodes = [replace(n, label=n.label + "\n" + " ".join(f"〔{m}〕" for m in marks[n.id]),
                      tags=[t for t in n.tags if not any(m.startswith(t) for m in marks[n.id])])
@@ -242,7 +248,7 @@ def render_d2(graph: RenderGraph) -> str:
         if not label_text and edge.domain and not edge.continuation:
             label_text = graph.domains.get(edge.domain)
         label = f': "{_label(label_text)}"' if label_text else ""
-        connector = "->" if edge.directed else "--"
+        connector = "->" if edge.directed else ("<->" if edge.type == "peering" else "--")
         lines.append(f"{src} {connector} {dst}{label} {{{'; '.join(attrs)}}}")
 
     if graph.domains or graph.tunnels:
