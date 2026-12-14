@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from .graph import RenderGraph, RenderNode, domain_colors
 
@@ -113,7 +114,24 @@ def _min_widths(graph: RenderGraph) -> dict[str, int]:
     return widths
 
 
+def _with_domain_marks(graph: RenderGraph) -> RenderGraph:
+    """機器単位のドメイン (BGP AS 等) を、D2/Mermaid では機器名の下の〔表示名〕で示す
+    (面塗りで囲めないため)。拠点を畳んだノードや雲にも付ける。"""
+    if not graph.domain_members:
+        return graph
+    marks: dict[str, list[str]] = {}
+    for dom, members in graph.domain_members.items():
+        for nid in members:
+            marks.setdefault(nid, []).append(graph.domains.get(dom, dom))
+    # ドメイン名と同じプロトコルの札 (〔BGP AS 65001〕に対する〔BGP〕等) は重ねて出さない
+    nodes = [replace(n, label=n.label + "\n" + " ".join(f"〔{m}〕" for m in marks[n.id]),
+                     tags=[t for t in n.tags if not any(m.startswith(t) for m in marks[n.id])])
+             if n.id in marks else n for n in graph.nodes]
+    return replace(graph, nodes=nodes)
+
+
 def render_d2(graph: RenderGraph) -> str:
+    graph = _with_domain_marks(graph)
     lines: list[str] = []
     lines.append(f'title: |md\n  # {graph.title}\n| {{near: top-center}}')
     # WAN(クラウド)を上・LANを下に描く。エッジは graph 側で WAN側→LAN側 に
@@ -233,7 +251,8 @@ def render_d2(graph: RenderGraph) -> str:
         lines.append("  near: bottom-center")
         lines.append('  style.fill: "#ffffff"; style.stroke: "#c3ccd6"')
         for i, dom in enumerate(sorted(graph.domains)):
-            lines.append(f'  d{i}: "━━ {_label(graph.domains[dom])}" '
+            mark = "━━" if any(e.domain == dom for e in graph.edges) else "〔〕"
+            lines.append(f'  d{i}: "{mark} {_label(graph.domains[dom])}" '
                          f'{{shape: text; style.font-color: "{dmap[dom]}"; '
                          f"style.bold: true}}")
         for j, name in enumerate(graph.tunnels):

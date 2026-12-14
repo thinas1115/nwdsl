@@ -219,3 +219,13 @@ def test_bad_cidr_rejected(tmp_path):
         segments:
           - {id: seg1, site: hq, ipv4: 10.0.0.999/24}
         """)
+
+
+def test_domain_member_must_exist(tmp_path):
+    from nwdsl.loader import load_document
+    from nwdsl.validate import validate_document
+    src = (Path(__file__).parent.parent / "examples" / "routing-domains" / "network.yaml").read_text(encoding="utf-8")
+    p = tmp_path / "n.yaml"
+    p.write_text(src.replace("members: [lab-rt01]", "members: [no-such-rt]"), encoding="utf-8")
+    issues = validate_document(load_document(p))
+    assert any(i.code == "ref.domain-member" for i in issues)

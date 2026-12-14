@@ -17,7 +17,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `circuits` | list | - | キャリア回線契約 |
 | `links` | list | - | 接続 |
 | `segments` | list | - | L3セグメント |
-| `domains` | list | - | ルーティングドメイン (OSPFエリア/BGP AS/VRF等) |
+| `domains` | list | - | ルーティングドメイン (OSPFエリア/BGP AS/EIGRP AS/IS-ISエリア/RIP/VRF等) |
 | `paths` | list | - | 通信経路 (正常時/障害時) |
 | `views` | list | - | 図の描き分け定義 |
 
@@ -93,7 +93,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2` のように LAG 名と本数を添える。速度・媒体 (`speed` / `media`) は LAG 表記には書かず、メンバーのうち1本の線ラベルとして1回だけ表示する (メンバーごとに `description` が異なる場合はそれぞれに表示) |
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
-| `description` | string | - | 補足 (logical/tunnel では図の線ラベルになる) |
+| `description` | string | - | 補足 (tunnel では図の線ラベル、logical では両端の機器の札になる) |
 
 ### endpoints の記法
 
@@ -110,7 +110,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `lan-cable` | 構内の物理結線 | 黒細線 + IF名 | 同一拠点の機器IF同士。circuit不可 |
 | `wireless` | 無線LANの接続 (AP⇔端末) | 灰点線 + IF名 + 説明 (SSID等) | 同一拠点の機器IF同士。circuit不可。1つのAP無線IFに複数端末を繋げられる (ポート二重使用の検査対象外) |
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
-| `logical` | L3論理隣接 (ルーティングピア等) | 緑破線 | circuit不可。cloud端点不可 |
+| `logical` | L3論理隣接 (ルーティングピア等) | 灰色の細い実線 (L3 のつながり)。description は両端の機器の札。同じ2点を結ぶ回線が同じ図にあれば線は描かない | circuit不可。cloud端点不可 |
 | `tunnel` | オーバーレイ (IPsec/GRE等) | 紫の管 (縁取りした太い帯)。回線と同じ図では別の線にせず、通っている wan-circuit を管で包み、トンネル名と両端は凡例に出す。回線の無い側の区間は論理図に任せる (経路図では管だけを残す)。D2/Mermaid は縁取りできないため淡紫の太線 | circuit不可。cloud端点不可 |
 
 ## segments (L3セグメント)
@@ -130,18 +130,38 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 
 ## domains (ルーティングドメイン)
 
-OSPFエリア・BGP AS・VRFなどの所属を表す。**エリア名を線1本ずつにラベルせず、色分け+凡例で表す**実務の描き方に対応する(色はレンダラが自動割当。DSLに色は書けない)。
+OSPFエリア・BGP AS・EIGRP AS・IS-IS エリア/レベル・RIP・VRFなどの所属を表す。**プロトコルやエリア名を線1本ずつにラベルせず、範囲(囲み)+凡例で表す**実務の描き方に対応する(色はレンダラが自動割当。DSLに色は書けない)。
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `id` | string | ✓ | ドメインID (一意) |
-| `name` | string | ✓ | 表示名 (例: `OSPF Area 0`)。凡例・面塗りラベルに使用 |
+| `name` | string | ✓ | 表示名 (例: `OSPF Area 0`, `BGP AS 65001`, `EIGRP AS 100`)。凡例・面塗りラベルに使用 |
+| `protocol` | enum | - | `ospf` / `ospfv3` / `bgp` / `eigrp` / `isis` / `rip` / `ripng` / `other`。指定すると所属機器にプロトコル名の札 (OSPF, BGP, EIGRP, IS-IS, RIP…) が付く |
+| `members` | list | - | 所属する機器・網のID。BGP の AS や RIP のように、隣接の線ではなく機器ごとに所属が決まるドメインで使う |
 | `description` | string | - | 補足 |
+
+所属の書き方は2通りで、併用できる:
+
+- **link 側の `domain: <id>`** (OSPF エリアなど隣接単位): そのエッジがドメイン色で描かれ、両端の機器が囲まれる
+- **domain 側の `members`** (BGP AS など機器単位): 線は無く、所属機器・網が囲まれる。`logical` を含むビューでのみ描き、物理図・回線図・経路図には出さない
+
+例:
+
+```yaml
+domains:
+  - {id: area0,  name: OSPF Area 0,  protocol: ospf}                     # links[].domain で参照
+  - {id: as-hq,  name: BGP AS 65001, protocol: bgp, members: [hq-rt01, hq-rt02]}
+  - {id: eigrp,  name: EIGRP AS 100, protocol: eigrp, members: [br-rt01, br-l3sw01]}
+  - {id: carrier, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}   # 網も囲める
+```
 
 link 側は `domain: <id>` で参照する。指定したエッジは:
 
 - **全エンジン**: ドメイン色で描画され、図に凡例が自動追加される。`description` が無ければエッジ個別ラベルは出ない
-- **内蔵SVGのみ**: 所属機器を囲む**半透明の面塗り(凸包)**も描かれ、複数エリアに属するABRは領域の重なり部分に立つ
+- **内蔵SVGのみ**: 所属機器を囲む**半透明の面塗り(凸包)**も描かれ、複数エリアに属するABRは領域の重なり部分に立つ。拠点をまたぐドメインは拠点ごとに囲む (間にある無関係な機器を囲まないため)
+- **D2/Mermaid**: 面塗りができないため、`members` のドメインは機器名の下に〔BGP AS 65001〕のように添える
+
+`logical` の線はプロトコルの隣接ではなく「L3 でつながっている」ことを示す灰色の実線で描き、`description` (例: `BGP`) は線のラベルではなく両端の機器の札になる。
 
 ## paths (通信経路)
 
@@ -221,6 +241,7 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 | `ref.via` | error | via の参照先が clouds に存在しない |
 | `link.port-reuse` | error | 同一物理ポートを複数の物理linkが使用 |
 | `ref.domain` | error | link の domain 参照先が domains に存在しない |
+| `ref.domain-member` | error | domains[].members の ID が devices / clouds に存在しない |
 | `ref.path-node` / `ref.path-failure` / `ref.path-fallback` | error | 経路の参照先が存在しない |
 | `path.hop-not-adjacent` / `path.hop-duplicate` | error | 隣接ホップを結ぶ link が無い / 連続ホップが同一 |
 | `view.path-required` / `view.path-forbidden` / `ref.view-path` | error | view の type と path 指定の不整合 |

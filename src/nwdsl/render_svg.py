@@ -209,38 +209,49 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
     for dom in sorted(graph.domains):
         members = {e.src for e in graph.edges if e.domain == dom}
         members |= {e.dst for e in graph.edges if e.domain == dom}
-        corners: list[tuple[float, float]] = []
+        members |= set(graph.domain_members.get(dom, []))
+        # 拠点 (雲は単独) ごとに囲む。拠点をまたぐドメインを1つの凸包で囲むと、
+        # 間にある無関係な機器や拠点まで囲んでしまうため
+        groups: dict[str, list[tuple[float, float]]] = {}
         pad = 20.0
-        for nid in members:
+        for nid in sorted(members):
             p = layout.placed.get(nid)
             if p is None:
                 continue
-            corners += [(p.x - pad, p.y - pad), (p.x + p.w + pad, p.y - pad),
-                        (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)]
-        if len(corners) < 4:
-            continue
-        hull = _hull(corners)
-        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in hull)
-        color = dmap[dom]
-        # フラットな単色塗り (太い縁取りは二重の帯=グラデ風に見えるため使わない)
-        parts.append(
-            f'<polygon class="domain-hull" points="{pts}" fill="{color}" '
-            f'fill-opacity="0.09" stroke="{color}" stroke-opacity="0.35" '
-            f'stroke-width="1.2" stroke-linejoin="round"/>')
-        name = graph.domains[dom]
-        lw = text_w(name, 14)
-        top = min(hull, key=lambda p: (p[1], p[0]))
-        lx, ly = top[0] + 6, top[1] - 6
-        if any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw
-               for ux, uy, uw in used_labels):
-            # 他ドメインのラベルと重なる場合は面塗りの下端に置く
-            bottom = max(hull, key=lambda p: (p[1], -p[0]))
-            lx, ly = bottom[0] + 6, bottom[1] + 18
-        used_labels.append((lx, ly, lw))
-        parts.append(
-            f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
-            f'font-weight="600" fill="{color}" opacity="0.85">'
-            f"{_esc(name)}</text>")
+            key = p.node.site or nid
+            groups.setdefault(key, []).extend(
+                [(p.x - pad, p.y - pad), (p.x + p.w + pad, p.y - pad),
+                 (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)])
+        for corners in groups.values():
+            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels))
+    return parts
+
+
+def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
+              dmap: dict[str, str], used_labels: list[tuple[float, float, float]]) -> list[str]:
+    parts: list[str] = []
+    hull = _hull(corners)
+    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in hull)
+    color = dmap[dom]
+    # フラットな単色塗り (太い縁取りは二重の帯=グラデ風に見えるため使わない)
+    parts.append(
+        f'<polygon class="domain-hull" points="{pts}" fill="{color}" '
+        f'fill-opacity="0.09" stroke="{color}" stroke-opacity="0.35" '
+        f'stroke-width="1.2" stroke-linejoin="round"/>')
+    name = graph.domains[dom]
+    lw = text_w(name, 14)
+    top = min(hull, key=lambda p: (p[1], p[0]))
+    lx, ly = top[0] + 6, top[1] - 6
+    if any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw
+           for ux, uy, uw in used_labels):
+        # 他ドメインのラベルと重なる場合は面塗りの下端に置く
+        bottom = max(hull, key=lambda p: (p[1], -p[0]))
+        lx, ly = bottom[0] + 6, bottom[1] + 18
+    used_labels.append((lx, ly, lw))
+    parts.append(
+        f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
+        f'font-weight="600" fill="{color}" opacity="0.85">'
+        f"{_esc(name)}</text>")
     return parts
 
 
@@ -414,10 +425,11 @@ def _notes(layout, dmap: dict[str, str]) -> list[str]:
         color, width, dash, _, _ = _edge_attrs(r.edge, dmap)
         dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
         parts.extend(_badge_svg(x + 9, cy, n, color))
-        if r.edge.tunnels:
+        if r.edge.tunnels or r.edge.type == "tunnel":
             parts.extend(_tube_svg([(x + 24, cy), (x + 52, cy)], 1.0))
-        parts.append(f'<line x1="{x + 24:.1f}" y1="{cy:.1f}" x2="{x + 52:.1f}" y2="{cy:.1f}" '
-                     f'stroke="{color}" stroke-width="{min(width, 3.0)}"{dash_attr}/>')
+        if r.edge.type != "tunnel":
+            parts.append(f'<line x1="{x + 24:.1f}" y1="{cy:.1f}" x2="{x + 52:.1f}" y2="{cy:.1f}" '
+                         f'stroke="{color}" stroke-width="{min(width, 3.0)}"{dash_attr}/>')
         parts.append(f'<text x="{x + 60:.1f}" y="{cy:.1f}" dominant-baseline="central" '
                      f'font-size="12.5" fill="#1e293b">{_esc(_note_text(layout, r))}</text>')
     return parts
@@ -429,6 +441,9 @@ def _hull_top(graph: RenderGraph, layout) -> float:
             for dom in graph.domains
             for e in graph.edges if e.domain == dom
             for n in (e.src, e.dst) if n in layout.placed]
+    tops += [layout.placed[n].y - 20.0 - 22.0
+             for members in graph.domain_members.values()
+             for n in members if n in layout.placed]
     return min(tops) if tops else float("inf")
 
 
@@ -458,8 +473,13 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
              f'fill="#64748b">凡例</text>']
     for i, dom in enumerate(sorted(graph.domains)):
         ly = y + 38 + i * 20
-        parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
-                     f'y2="{ly - 4:.1f}" stroke="{dmap[dom]}" stroke-width="3"/>')
+        if any(e.domain == dom for e in graph.edges):
+            parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
+                         f'y2="{ly - 4:.1f}" stroke="{dmap[dom]}" stroke-width="3"/>')
+        else:  # 機器単位の所属 (BGP AS 等) は線を持たないので面塗りの見本
+            parts.append(f'<rect x="{x + 12:.1f}" y="{ly - 10:.1f}" width="28" height="12" rx="3" '
+                         f'fill="{dmap[dom]}" fill-opacity="0.12" stroke="{dmap[dom]}" '
+                         f'stroke-opacity="0.5"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.domains[dom])}</text>')
     for j, name in enumerate(graph.tunnels):

@@ -326,8 +326,36 @@ def test_protocol_tags_drawn_on_devices(doc):
     from nwdsl.render_svg import render_svg, TAG_COLOR
     g = resolve_view(doc, _view(doc, "logical-all"))
     svg = render_svg(g)
-    assert svg.count(f'fill="{TAG_COLOR}"') == 3  # hq-rt01 / osk-rt01 / ngy-rt01
+    assert svg.count(f'fill="{TAG_COLOR}"') == 4  # hq-rt01 / hq-rt02 (AS 65001) / osk-rt01 / ngy-rt01
     assert 'stroke-dasharray="3 3"' not in svg      # 緑の点線 (回線のような線) は無い
     d2 = render_d2(g)
-    assert "〔BGP〕" in d2
+    assert "〔BGP AS 65002〕" in d2 and "〔BGP〕" not in d2  # AS の表示があれば〔BGP〕は重ねない
     assert ': "BGP"' not in d2
+
+
+def test_domain_members_are_enclosed_in_logical_views_only():
+    """BGP AS のような機器単位のドメイン (members) は論理図で囲み、物理図・経路図には出さない。"""
+    from nwdsl.render_svg import render_svg
+    d = load_document(SAMPLE)
+    g = resolve_view(d, _view(d, "logical-all"))
+    assert g.domain_members["as-hq"] == ["hq-rt01", "hq-rt02"]
+    assert g.domain_members["as-ipvpn"] == ["ipvpn"]
+    assert "BGP AS 65001" in render_svg(g)
+    assert "〔BGP AS 65001〕" in render_d2(g) and "〔BGP AS 65001〕" in render_mermaid(g)
+    for vid in ("physical-all", "wan-overview", "path-normal"):
+        assert not resolve_view(d, _view(d, vid)).domain_members
+
+
+def test_protocol_domains_tag_members():
+    """EIGRP / IS-IS / RIP なども同じ囲みと札で描ける。札は説明由来の札と重複しない。"""
+    d = load_document(SAMPLE.parent.parent / "routing-domains" / "network.yaml")
+    g = resolve_view(d, _view(d, "logical-all"))
+    tags = {n.id: n.tags for n in g.nodes}
+    assert tags["br-l3sw01"] == ["EIGRP"]
+    assert tags["dc-spine01"] == ["IS-IS"]
+    assert tags["lab-rt01"] == ["BGP", "RIP"]
+    assert tags["hq-rt01"] == ["BGP", "OSPF"]
+    assert set(g.domains) == {"ospf-hq", "eigrp-br", "isis-dc", "rip-lab", "as-carrier"}
+    h = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
+    gh = resolve_view(h, _view(h, "logical-all"))
+    assert {n.id: n.tags for n in gh.nodes}["aws-vgw01"] == ["BGP (DX上)"]

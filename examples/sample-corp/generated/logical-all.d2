@@ -27,8 +27,8 @@ classes: {
 s_hq: "本社" {
   class: group-site
   label.near: outside-top-left
-  n_hq_rt02: "hq-rt02\nCisco ISR4331\nTunnel0: 172.31.0.1/30" {class: role-router}
-  n_hq_rt01: "hq-rt01\nCisco ISR4331\n〔BGP〕" {class: role-router}
+  n_hq_rt02: "hq-rt02\nCisco ISR4331\nTunnel0: 172.31.0.1/30\n〔BGP AS 65001〕" {class: role-router}
+  n_hq_rt01: "hq-rt01\nCisco ISR4331\n〔BGP AS 65001〕" {class: role-router}
   n_hq_sw01: "hq-sw01\nCisco Catalyst 9300\nVlan10: 10.1.10.1/24\nVlan20: 10.1.20.1/24" {class: role-l3switch; width: 180}
   n_seg__hq_server: "本社サーバ\nVLAN 10 / 10.1.10.0/24" {
     class: node-segment
@@ -43,19 +43,19 @@ s_hq: "本社" {
 s_osk: "大阪支店" {
   class: group-site
   label.near: outside-top-left
-  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/1/0: 10.2.10.1/24\nTunnel0: 172.31.0.2/30\n〔BGP〕" {class: role-router}
+  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/1/0: 10.2.10.1/24\nTunnel0: 172.31.0.2/30\n〔BGP AS 65002〕" {class: role-router}
   n_seg__osk_lan: "大阪LAN\nVLAN 1 / 10.2.10.0/24" {class: node-segment}
 }
 
 s_ngy: "名古屋営業所" {
   class: group-site
   label.near: outside-top-left
-  n_ngy_rt01: "ngy-rt01\nCisco ISR1100\nGi0/1/0: 10.3.10.1/24\n〔BGP〕" {class: role-router}
+  n_ngy_rt01: "ngy-rt01\nCisco ISR1100\nGi0/1/0: 10.3.10.1/24\n〔BGP AS 65003〕" {class: role-router}
   n_seg__ngy_lan: "名古屋LAN\nVLAN 1 / 10.3.10.0/24" {class: node-segment}
 }
 
 n_internet: "　インターネット　" {class: node-cloud}
-n_ipvpn: "　NTT Com IP-VPN網　" {class: node-cloud}
+n_ipvpn: "　NTT Com IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud}
 
 n_internet -- s_hq.n_hq_rt02: "IPsec バックアップVPN" {class: edge-tunnel}
 n_internet -- s_osk.n_osk_rt01: "IPsec バックアップVPN" {class: edge-tunnel}
@@ -68,3 +68,12 @@ s_hq.n_hq_sw01 -- s_hq.n_seg__hq_server {class: edge-segment; source-arrowhead.l
 s_hq.n_hq_sw01 -- s_hq.n_seg__hq_client {class: edge-segment; source-arrowhead.label: "Vlan20"}
 s_osk.n_osk_rt01 -- s_osk.n_seg__osk_lan {class: edge-segment; source-arrowhead.label: "Gi0/1/0"}
 s_ngy.n_ngy_rt01 -- s_ngy.n_seg__ngy_lan {class: edge-segment; source-arrowhead.label: "Gi0/1/0"}
+
+_legend: "凡例" {
+  near: bottom-center
+  style.fill: "#ffffff"; style.stroke: "#c3ccd6"
+  d0: "〔〕 BGP AS 65001" {shape: text; style.font-color: "#e8710a"; style.bold: true}
+  d1: "〔〕 事業者 AS (IP-VPN)" {shape: text; style.font-color: "#0b8043"; style.bold: true}
+  d2: "〔〕 BGP AS 65003" {shape: text; style.font-color: "#8430ce"; style.bold: true}
+  d3: "〔〕 BGP AS 65002" {shape: text; style.font-color: "#00838f"; style.bold: true}
+}

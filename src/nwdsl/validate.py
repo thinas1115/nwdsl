@@ -205,6 +205,13 @@ def validate_document(doc: Document) -> list[Issue]:
     # ---- domains ----
     _check_duplicates(issues, [d.id for d in doc.domains], "domains")
     domain_ids = {d.id for d in doc.domains}
+    member_ids = {d.id for d in doc.devices} | {c.id for c in doc.clouds}
+    for dom in doc.domains:
+        for m in dom.members:
+            if m not in member_ids:
+                issues.append(Issue("error", "ref.domain-member",
+                                    f"domain '{dom.id}': members の '{m}' が devices / clouds に"
+                                    f"存在しません"))
     for i, link in enumerate(doc.links):
         if link.domain is not None and link.domain not in domain_ids:
             issues.append(Issue("error", "ref.domain",

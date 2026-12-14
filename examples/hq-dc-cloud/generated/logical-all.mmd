@@ -1,23 +1,23 @@
 flowchart TB
   subgraph sg_dc["DCコロケーション"]
     dc_fw01["dc-fw01<br>FortiGate 600F<br>tunnel.aws: 169.254.200.1/30"]
-    dc_rt01["dc-rt01<br>Cisco C8500<br>〔OSPF〕 〔BGP (DX上)〕"]
+    dc_rt01["dc-rt01<br>Cisco C8500<br>〔OSPF Area 0〕 〔BGP AS 65000〕<br>〔BGP (DX上)〕"]
     dc_srv01["dc-srv01<br>PowerEdge R760 (基幹AP)<br>eno1: 10.20.10.11/24"]
     dc_srv02["dc-srv02<br>PowerEdge R760 (DB)<br>eno1: 10.20.10.12/24"]
     seg__dc_servers(["DCサーバ<br>VLAN 20 / 10.20.10.0/24"])
   end
   subgraph sg_aws["AWS ap-northeast-1"]
-    aws_vgw01["aws-vgw01<br>AWS VGW/TGW<br>vpn1: 169.254.200.2/30<br>vpc1: 10.100.0.1/16<br>〔BGP (DX上)〕"]
+    aws_vgw01["aws-vgw01<br>AWS VGW/TGW<br>vpn1: 169.254.200.2/30<br>vpc1: 10.100.0.1/16<br>〔BGP AS 64512 (AWS)〕<br>〔BGP (DX上)〕"]
     seg__aws_vpc_app(["VPC アプリ用<br>10.100.0.0/16"])
   end
   subgraph sg_hq["本社"]
-    hq_rt01["hq-rt01<br>Cisco C8300<br>〔OSPF〕"]
-    hq_rt02["hq-rt02<br>Cisco C8300<br>〔OSPF〕"]
+    hq_rt01["hq-rt01<br>Cisco C8300<br>〔OSPF Area 0〕"]
+    hq_rt02["hq-rt02<br>Cisco C8300<br>〔OSPF Area 0〕"]
     hq_sw01["hq-sw01<br>Catalyst 9300<br>Vlan100: 10.10.100.1/24"]
     seg__hq_users(["本社ユーザ<br>VLAN 100 / 10.10.100.0/24"])
   end
   internet(("インターネット"))
-  wide_ether(("広域Ethernet網"))
+  wide_ether(("広域Ethernet網<br>〔OSPF Area 0〕"))
   internet ---|"Site-to-Site VPN (DX障害時のバックアップ)"| dc_fw01
   internet ---|"Site-to-Site VPN (DX障害時のバックアップ)"| aws_vgw01
   wide_ether --- hq_rt01
@@ -30,6 +30,11 @@ flowchart TB
   aws_vgw01 --- seg__aws_vpc_app
   seg__dc_servers --- dc_srv01
   seg__dc_servers --- dc_srv02
+  subgraph legend["凡例"]
+    lg0(["BGP AS 64512 (AWS)"])
+    lg1(["BGP AS 65000"])
+    lg2(["OSPF Area 0"])
+  end
 
   classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
   classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
@@ -53,3 +58,9 @@ flowchart TB
   linkStyle 2,3,4,5 stroke:#80868b,stroke-width:2px
   linkStyle 6,7 stroke:#4a4a4a,stroke-width:2px
   linkStyle 8,9,10,11 stroke:#0f766e,stroke-width:1.5px
+  classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
+  class lg0 dom0
+  classDef dom1 fill:#ffffff,stroke:#0b8043,color:#0b8043
+  class lg1 dom1
+  classDef dom2 fill:#ffffff,stroke:#8430ce,color:#8430ce
+  class lg2 dom2

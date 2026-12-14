@@ -13,7 +13,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import Circuit, Document, View, parse_endpoint
+from .model import PROTOCOL_LABELS, Circuit, Document, View, parse_endpoint
 
 
 @dataclass
@@ -60,6 +60,7 @@ class RenderGraph:
     segment_members: dict[str, list[str]] = field(default_factory=dict)  # segment_node_id -> 内包する端末device_id列
     member_ifs: dict[tuple[str, str], str] = field(default_factory=dict)  # (segment_node_id, device_id) -> IF名
     tunnels: list[str] = field(default_factory=list)  # 回線に重ねて描いたトンネル名 (凡例用、出現順)
+    domain_members: dict[str, list[str]] = field(default_factory=dict)  # domain_id -> 囲む node_id 列 (domains[].members 由来)
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
@@ -401,10 +402,31 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     else:
         site_ids = [s for s in used_sites if s in site_by_id]
     graph.groups = [(sid, site_by_id[sid].name) for sid in site_ids]
-    used_domains = {e.domain for e in graph.edges if e.domain}
+    # domains[].members (BGP AS 等、機器単位の所属) を図のノードに対応付ける。
+    # 拠点を畳んだ図では機器は拠点ノードに、網は雲ノードに置き換わる
+    def _member_node(mid: str) -> Optional[str]:
+        if mid in device_by_id:
+            if view.collapse_sites:
+                return f"site__{device_by_id[mid].site}"
+            return mid
+        if mid in cloud_by_id:
+            return f"cloud__{mid}" if view.collapse_sites else mid
+        return None
+
+    # 機器単位のドメインは L3 の図 (logical を含むビュー) でだけ囲む。物理図・回線図には出さない
+    for dom in (doc.domains if "logical" in view.layers else []):
+        mapped = []
+        for mid in dom.members:
+            nid = _member_node(mid)
+            if nid is not None and nid in nodes and nid not in mapped:
+                mapped.append(nid)
+        if mapped:
+            graph.domain_members[dom.id] = mapped
+    used_domains = {e.domain for e in graph.edges if e.domain} | set(graph.domain_members)
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
     _ride_tunnels_on_circuits(graph)
     _protocols_to_node_tags(graph)
+    _domain_protocol_tags(doc, graph)
     _bundle_parallel_cables(graph)
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
@@ -438,6 +460,25 @@ def _protocols_to_node_tags(graph: RenderGraph) -> None:
         if frozenset((edge.src, edge.dst)) not in circuit_pairs:
             kept.append(edge)
     graph.edges = kept
+
+
+def _domain_protocol_tags(doc: Document, graph: RenderGraph) -> None:
+    """protocol を持つドメインの所属機器に、プロトコル名の札を付ける (雲には付けない)。"""
+    node_by_id = {n.id: n for n in graph.nodes}
+    for dom in doc.domains:
+        if dom.id not in graph.domains or dom.protocol is None:
+            continue
+        tag = PROTOCOL_LABELS.get(dom.protocol)
+        if tag is None:
+            continue
+        nids = list(graph.domain_members.get(dom.id, []))
+        nids += [n for e in graph.edges if e.domain == dom.id for n in (e.src, e.dst)]
+        for nid in nids:
+            node = node_by_id.get(nid)
+            # logical の説明から付いた札 (例: "BGP (DX上)") があれば重ねて付けない
+            if (node is not None and node.kind != "cloud"
+                    and not any(t == tag or t.startswith(tag + " ") for t in node.tags)):
+                node.tags.append(tag)
 
 
 def _ride_tunnels_on_circuits(graph: RenderGraph) -> None:
@@ -644,6 +685,10 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
         include_sites=sorted(involved_sites) or None)
     graph = _resolve_topology_view(doc, base_view)
     graph.title = view.title
+    # 経路図では経路を主役にするため、機器単位のドメインの囲みは描かない (札は残る)
+    graph.domain_members = {}
+    used = {e.domain for e in graph.edges if e.domain}
+    graph.domains = {d: n for d, n in graph.domains.items() if d in used}
 
     # --- ノードの強調/淡色化 ---
     failed_nodes = set(path.failure)

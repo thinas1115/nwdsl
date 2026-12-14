@@ -1,0 +1,73 @@
+flowchart TB
+  subgraph sg_hq["本社"]
+    hq_rt01["hq-rt01<br>Cisco C8300<br>〔BGP〕 〔OSPF〕"]
+    hq_core01["hq-core01<br>Catalyst 9500<br>Vlan10: 10.1.10.1/24<br>〔OSPF〕"]
+    seg__hq_lan(["本社LAN<br>VLAN 10 / 10.1.10.0/24"])
+  end
+  subgraph sg_br["支店 (旧Cisco網)"]
+    br_rt01["br-rt01<br>Cisco ISR1100<br>〔BGP〕 〔EIGRP〕"]
+    br_l3sw01["br-l3sw01<br>Catalyst 9300<br>Vlan20: 10.2.20.1/24<br>〔EIGRP〕"]
+    seg__br_lan(["支店LAN<br>VLAN 20 / 10.2.20.0/24"])
+  end
+  subgraph sg_dc["データセンター"]
+    dc_rt01["dc-rt01<br>Juniper MX204<br>〔BGP〕 〔IS-IS〕"]
+    dc_spine01["dc-spine01<br>Juniper QFX5120<br>irb.30: 10.3.30.1/24<br>〔IS-IS〕"]
+    dc_rt02["dc-rt02<br>Juniper MX204<br>〔IS-IS〕"]
+    seg__dc_srv(["DCサーバ<br>VLAN 30 / 10.3.30.0/24"])
+  end
+  subgraph sg_lab["検証ラボ"]
+    lab_rt01["lab-rt01<br>Yamaha RTX1300<br>lan1: 10.4.40.1/24<br>〔RIPv2〕<br>〔BGP〕"]
+    seg__lab_lan(["ラボLAN<br>VLAN 40 / 10.4.40.0/24"])
+  end
+  ipvpn(("IP-VPN網<br>〔事業者 AS (IP-VPN)〕"))
+  hq_rt01 ---|"OSPF Area 0"| hq_core01
+  br_rt01 ---|"EIGRP AS 100"| br_l3sw01
+  dc_rt01 ---|"IS-IS Level-2"| dc_spine01
+  dc_spine01 ---|"IS-IS Level-2"| dc_rt02
+  ipvpn --- hq_rt01
+  ipvpn --- br_rt01
+  ipvpn --- dc_rt01
+  ipvpn --- lab_rt01
+  hq_core01 --- seg__hq_lan
+  br_l3sw01 --- seg__br_lan
+  dc_spine01 --- seg__dc_srv
+  lab_rt01 --- seg__lab_lan
+  subgraph legend["凡例"]
+    lg0(["事業者 AS (IP-VPN)"])
+    lg1(["EIGRP AS 100"])
+    lg2(["IS-IS Level-2"])
+    lg3(["OSPF Area 0"])
+    lg4(["RIPv2"])
+  end
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class hq_rt01,br_rt01,dc_rt01,dc_rt02,lab_rt01 role_router
+  class hq_core01,br_l3sw01,dc_spine01 role_l3switch
+  class ipvpn node_cloud
+  class seg__hq_lan,seg__br_lan,seg__dc_srv,seg__lab_lan node_segment
+  linkStyle 4,5,6,7 stroke:#80868b,stroke-width:2px
+  linkStyle 8,9,10,11 stroke:#0f766e,stroke-width:1.5px
+  classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
+  class lg0 dom0
+  linkStyle 1 stroke:#0b8043,stroke-width:2px
+  classDef dom1 fill:#ffffff,stroke:#0b8043,color:#0b8043
+  class lg1 dom1
+  linkStyle 2,3 stroke:#8430ce,stroke-width:2px
+  classDef dom2 fill:#ffffff,stroke:#8430ce,color:#8430ce
+  class lg2 dom2
+  linkStyle 0 stroke:#00838f,stroke-width:2px
+  classDef dom3 fill:#ffffff,stroke:#00838f,color:#00838f
+  class lg3 dom3
+  classDef dom4 fill:#ffffff,stroke:#a56500,color:#a56500
+  class lg4 dom4
