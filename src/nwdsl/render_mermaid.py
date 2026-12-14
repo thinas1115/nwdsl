@@ -16,7 +16,7 @@ _EDGE_STYLES = {
     "wireless": "stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4",
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
     "tunnel": "stroke:#c79be0,stroke-width:10px",  # 管 (トンネル、またはトンネルが通る回線)
-    "logical": "stroke:#80868b,stroke-width:2px",
+    "logical": "stroke:#80868b,stroke-width:2px,stroke-dasharray:3 3",
     "peering": "stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3",
     "peer-via": "stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3",
     "segment": "stroke:#0f766e,stroke-width:1.5px",

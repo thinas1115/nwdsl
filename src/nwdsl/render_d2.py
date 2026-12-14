@@ -29,7 +29,7 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2; style.stroke-dash: 3}
   edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
