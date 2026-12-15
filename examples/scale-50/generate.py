@@ -178,9 +178,15 @@ doc = {
     "links": links,
     "segments": segments,
     "domains": [
-        {"id": "area0", "name": "OSPF Area 0 (バックボーン)"},
-        {"id": "area1", "name": "OSPF Area 1 (本社アクセス)"},
-        {"id": "area2", "name": "OSPF Area 2 (大阪)"},
+        {"id": "area0", "name": "OSPF Area 0 (バックボーン)", "protocol": "ospf"},
+        {"id": "area1", "name": "OSPF Area 1 (本社アクセス)", "protocol": "ospf"},
+        {"id": "area2", "name": "OSPF Area 2 (大阪)", "protocol": "ospf"},
+        # 拠点間は IP-VPN 越しの eBGP。AS は範囲 (members) で書く
+        {"id": "as-hq", "name": "BGP AS 65001", "protocol": "bgp", "members": ["hq-rt01"]},
+        {"id": "as-osk", "name": "BGP AS 65002", "protocol": "bgp", "members": ["osk-rt01"]},
+        {"id": "as-ngy", "name": "BGP AS 65003", "protocol": "bgp", "members": ["ngy-rt01"]},
+        {"id": "as-carrier", "name": "事業者 AS (IP-VPN)", "protocol": "bgp",
+         "members": ["ipvpn"]},
     ],
     "views": [
         {"id": "physical-all", "title": "全社物理構成図 (50台)",

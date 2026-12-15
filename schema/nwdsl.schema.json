@@ -257,7 +257,7 @@
             }
           ],
           "default": null,
-          "description": "ドメインのルーティングプロトコル。指定すると所属機器 (members と、このドメインの link の両端) にプロトコル名の札が付く",
+          "description": "ドメインのルーティングプロトコル。図には出さない (範囲の囲み・色と表示名で示す) が、構成を機械可読にするため書いておく",
           "title": "Protocol"
         },
         "members": {
@@ -480,7 +480,7 @@
             }
           ],
           "default": null,
-          "description": "補足 (tunnel では図の線ラベル、logical では両端の機器の札になる)",
+          "description": "補足 (tunnel では図の線ラベル、logical ではネイバー関係の線のラベルになる)",
           "title": "Description"
         }
       },

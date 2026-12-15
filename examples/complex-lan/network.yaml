@@ -226,7 +226,11 @@ links:
   - {type: logical, endpoints: ["hq-rt01", "osk-rt01"], via: ipvpn, description: BGP}
 
 domains:
-  - {id: area0, name: OSPF Area 0}
+  - {id: area0,      name: OSPF Area 0,        protocol: ospf}
+  # 拠点間は IP-VPN 越しの eBGP。AS は範囲 (members) で書く
+  - {id: as-hq,      name: BGP AS 65001,       protocol: bgp, members: [hq-rt01]}
+  - {id: as-osk,     name: BGP AS 65002,       protocol: bgp, members: [osk-rt01]}
+  - {id: as-carrier, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}
 
 segments:
   - {id: hq-server, site: hq, vlan: 10, ipv4: 10.1.10.0/24, name: 本社サーバ}

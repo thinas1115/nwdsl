@@ -86,25 +86,6 @@ def _node_svg(p: Placed) -> list[str]:
             f'<text x="{p.cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
             f'fill="#1e293b"{opacity}>{_esc(line)}</text>')
-    parts.extend(_tags_svg(p, opacity))
-    return parts
-
-
-TAG_COLOR = "#188038"
-
-
-def _tags_svg(p: Placed, opacity: str) -> list[str]:
-    """機器で動くルーティングプロトコルの札。箱の左上の枠に掛けて並べる。"""
-    parts: list[str] = []
-    x = p.x + 8
-    for tag in p.node.tags:
-        w = text_w(tag, 10.5) + 12
-        parts.append(f'<rect x="{x:.1f}" y="{p.y - 8:.1f}" width="{w:.1f}" height="16" rx="8" '
-                     f'fill="#ffffff" stroke="{TAG_COLOR}" stroke-width="1.2"{opacity}/>')
-        parts.append(f'<text x="{x + w / 2:.1f}" y="{p.y:.1f}" text-anchor="middle" '
-                     f'dominant-baseline="central" font-size="10.5" font-weight="700" '
-                     f'fill="{TAG_COLOR}"{opacity}>{_esc(tag)}</text>')
-        x += w + 4
     return parts
 
 
@@ -259,9 +240,49 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             groups.setdefault(key, []).extend(
                 [(p.x - pad, p.y - pad), (p.x + p.w + pad, p.y - pad),
                  (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)])
-        for corners in groups.values():
+        for corners in _merge_row_groups(layout, members, groups):
             parts.extend(_one_hull(graph, dom, corners, dmap, used_labels))
     return parts, [p for lbl in band_labels for p in lbl]
+
+
+def _merge_row_groups(layout, members: set[str],
+                      groups: dict[str, list[tuple[float, float]]]) -> list[list[tuple[float, float]]]:
+    """拠点を畳んだ図で、同じ段に隣り合う所属ノード (拠点・雲) の囲みを1つにまとめる。
+
+    拠点ごとに別の囲みにすると、同じドメインの拠点が並ぶ図 (支店共通 AS 等) で
+    囲みとドメイン名が拠点の数だけ並んで読めない。間に所属しないノードを挟まず、
+    拠点の枠も持たない (機器レベルの図ではない) 囲み同士だけをまとめる。
+    """
+    def bbox(cs):
+        xs, ys = [x for x, _ in cs], [y for _, y in cs]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    mergeable = {k for k in groups
+                 if k in layout.placed and layout.placed[k].node.site is None}
+    others = [(q.x, q.y, q.x + q.w, q.y + q.h) for nid, q in layout.placed.items()
+              if nid not in members]
+    rows = [[k] for k in groups]
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(rows)):
+            for j in range(i + 1, len(rows)):
+                if not all(k in mergeable for k in rows[i] + rows[j]):
+                    continue
+                a = bbox([c for k in rows[i] for c in groups[k]])
+                b = bbox([c for k in rows[j] for c in groups[k]])
+                if abs(a[1] - b[1]) > 1 or abs(a[3] - b[3]) > 1:
+                    continue  # 別の段
+                u = (min(a[0], b[0]), a[1], max(a[2], b[2]), a[3])
+                if any(o[0] < u[2] and u[0] < o[2] and o[1] < u[3] and u[1] < o[3]
+                       for o in others):
+                    continue  # 間に所属しないノードがある
+                rows[i] += rows.pop(j)
+                merged = True
+                break
+            if merged:
+                break
+    return [[c for k in row for c in groups[k]] for row in rows]
 
 
 def _band_label(graph: RenderGraph, layout, dom: str, color: str,

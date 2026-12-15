@@ -235,9 +235,6 @@ def test_via_routes_logical_through_cloud(doc):
     assert all(e.label == "BGP" for e in logical)
     assert {e.src_label or e.dst_label for e in logical} >= {"Gi0/0/0"}
     assert not [e for e in g.edges if e.type == "peering"]
-    nodes = {n.id: n for n in g.nodes}
-    assert nodes["hq-rt01"].tags == ["BGP"] and nodes["osk-rt01"].tags == ["BGP"]
-    assert nodes["ipvpn"].tags == []
     # 同じ雲へ向かう同一機器の線は1本にまとまる (hq-rt01 は大阪・名古屋の2ピア)
     assert len([e for e in logical if frozenset((e.src, e.dst)) == frozenset(("hq-rt01", "ipvpn"))]) == 1
 
@@ -248,7 +245,7 @@ def test_domains_coloring_and_legend():
     d = _load_doc(Path(__file__).parent.parent / "examples" / "scale-50" / "network.yaml")
     view = next(v for v in d.views if v.id == "logical-all")
     g = resolve_view(d, view)
-    assert set(g.domains) == {"area0", "area1", "area2"}
+    assert {"area0", "area1", "area2"} <= set(g.domains)
     area1_edges = [e for e in g.edges if e.domain == "area1"]
     assert area1_edges and all(e.label is None for e in area1_edges)  # ラベル抑制
     d2 = render_d2(g)
@@ -324,15 +321,16 @@ def test_path_view_d2_output(doc):
     assert "style.opacity: 0.3" in out  # 淡色化ノード
 
 
-def test_protocol_tags_drawn_on_devices(doc):
-    """プロトコル名は線のラベルではなく機器の札 (内蔵SVG) / 機器名の下の〔〕(D2) になる。"""
-    from nwdsl.render_svg import render_svg, TAG_COLOR
+def test_routing_shown_by_domains_not_device_tags(doc):
+    """ルーティングは範囲 (domains) で示し、機器にプロトコル名の札は付けない。"""
+    from nwdsl.render_svg import render_svg
     g = resolve_view(doc, _view(doc, "logical-all"))
     svg = render_svg(g)
-    assert svg.count(f'stroke="{TAG_COLOR}" stroke-width="1.2"') == 4  # hq-rt01 / hq-rt02 (AS 65001) / osk-rt01 / ngy-rt01
+    assert "BGP AS 65002" in svg                    # 範囲の表示名で示す
     assert 'stroke-dasharray="3 3"' not in svg      # 緑の点線 (回線のような線) は無い
     d2 = render_d2(g)
-    assert "〔BGP AS 65002〕" in d2 and "〔BGP〕" not in d2  # AS の表示があれば〔BGP〕は重ねない
+    assert "〔BGP AS 65002〕" in d2 and "〔BGP〕" not in d2  # D2 は範囲を機器名の下に添える (札は無い)
+    assert "〔BGP〕" not in render_mermaid(g)
     assert '-- ngy.n_ngy_rt01: "BGP"' in d2 or 'n_ngy_rt01 -- ' in d2  # 網から機器へのネイバーの線
     # 回線と同じ図では、網経由のネイバーは拠点同士の両矢印で描く (回線の線と区別する)
     go = resolve_view(doc, _view(doc, "path-normal"))
@@ -352,15 +350,11 @@ def test_domain_members_are_enclosed_in_logical_views_only():
         assert not resolve_view(d, _view(d, vid)).domain_members
 
 
-def test_protocol_domains_tag_members():
-    """EIGRP / IS-IS / RIP なども同じ囲みと札で描ける。札は説明由来の札と重複しない。"""
+def test_protocol_domains_drawn_as_ranges():
+    """EIGRP / IS-IS / RIP なども同じ範囲 (帯・囲み) で描ける。"""
     d = load_document(SAMPLE.parent.parent / "routing-domains" / "network.yaml")
     g = resolve_view(d, _view(d, "logical-all"))
-    tags = {n.id: n.tags for n in g.nodes}
-    assert tags["br-l3sw01"] == ["EIGRP"]
-    assert tags["dc-spine01"] == ["IS-IS"]
-    assert tags["lab-rt01"] == ["RIP"]
-    assert tags["hq-rt01"] == ["OSPF"]
+    assert {e.domain for e in g.edges if e.domain} >= {"ospf-hq", "eigrp-br", "isis-dc"}
     # IF 単位の所属 ("機器:IF") は、その IF の線に沿って塗る
     assert g.domain_ifs["rip-lab"] == [("lab-rt01", "lan1")]
     # ネイバー関係は L3 の線とは別のピアリングの線 (プロトコル名付き) で示す
@@ -369,7 +363,7 @@ def test_protocol_domains_tag_members():
     assert set(g.domains) == {"ospf-hq", "eigrp-br", "isis-dc", "rip-lab", "as-carrier"}
     h = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
     gh = resolve_view(h, _view(h, "logical-all"))
-    assert {n.id: n.tags for n in gh.nodes}["aws-vgw01"] == ["BGP"]
+    assert gh.domain_members["as-aws"] == ["aws-vgw01"]
     # WAN 側 IF は回線から補い、IF 名と IP を消さない
     assert "Gi0/0/0: 10.255.0.1/29" in {n.id: n.label for n in gh.nodes}["hq-rt01"]
 

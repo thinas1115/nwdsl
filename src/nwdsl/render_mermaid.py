@@ -74,8 +74,6 @@ def _node_class(node: RenderNode) -> str:
 def _node_decl(node: RenderNode) -> str:
     key = _key(node.id)
     raw = f"✕障害\n{node.label}" if node.emphasis == "failed" else node.label
-    if node.tags:  # 機器で動くルーティングプロトコル (線ではなく機器に添える)
-        raw += "\n" + " ".join(f"〔{t}〕" for t in node.tags)
     label = _label(raw)
     if node.kind == "cloud":
         return f'{key}(("{label}"))'

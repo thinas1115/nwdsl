@@ -13,7 +13,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import PROTOCOL_LABELS, Circuit, Document, View, parse_endpoint
+from .model import Circuit, Document, View, parse_endpoint
 
 
 @dataclass
@@ -25,7 +25,6 @@ class RenderNode:
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
-    tags: list[str] = field(default_factory=list)  # 機器で動くルーティングプロトコル等 (logical の description)。機器の札として描く
 
 
 @dataclass
@@ -466,8 +465,9 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             return f"cloud__{mid}" if view.collapse_sites else mid
         return None
 
-    # 機器単位のドメインは L3 の図 (logical を含むビュー) でだけ囲む。物理図・回線図には出さない
-    for dom in (doc.domains if "logical" in view.layers else []):
+    # 機器単位のドメインは L3 の図 (logical を含み、回線を含まないビュー) でだけ囲む。
+    # 物理図・回線図・回線と論理を重ねた概要図には出さない (囲みの名前が回線と重なって読めないため)
+    for dom in (doc.domains if "logical" in view.layers and not circuits_shown else []):
         mapped = []
         ifs: list[tuple[str, str]] = []
         for mid in dom.members:
@@ -487,8 +487,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     | set(graph.domain_ifs))
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
     _ride_tunnels_on_circuits(graph)
-    _protocols_to_node_tags(graph)
-    _domain_protocol_tags(doc, graph)
+    _drop_logical_under_circuits(graph)
     _bundle_parallel_cables(graph)
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
@@ -509,7 +508,7 @@ def _infer_logical_if(doc: Document, dev: str, other: Optional[str],
     return None
 
 
-def _protocols_to_node_tags(graph: RenderGraph) -> None:
+def _drop_logical_under_circuits(graph: RenderGraph) -> None:
     """L3 のつながりの線 (logical) を回線と重ねて描かない。
 
     回線と同じ図で、同じ2点を結ぶ回線があれば L3 のつながりは回線が示すので
@@ -519,26 +518,6 @@ def _protocols_to_node_tags(graph: RenderGraph) -> None:
     if circuit_pairs:
         graph.edges = [e for e in graph.edges
                        if not (e.type == "logical" and frozenset((e.src, e.dst)) in circuit_pairs)]
-
-
-def _domain_protocol_tags(doc: Document, graph: RenderGraph) -> None:
-    """protocol を持つドメインの所属機器に、プロトコル名の札を付ける (雲には付けない)。"""
-    node_by_id = {n.id: n for n in graph.nodes}
-    for dom in doc.domains:
-        if dom.id not in graph.domains or dom.protocol is None:
-            continue
-        tag = PROTOCOL_LABELS.get(dom.protocol)
-        if tag is None:
-            continue
-        nids = list(graph.domain_members.get(dom.id, []))
-        nids += [n for n, _ in graph.domain_ifs.get(dom.id, [])]
-        nids += [n for e in graph.edges if e.domain == dom.id for n in (e.src, e.dst)]
-        for nid in nids:
-            node = node_by_id.get(nid)
-            # logical の説明から付いた札 (例: "BGP (DX上)") があれば重ねて付けない
-            if (node is not None and node.kind != "cloud"
-                    and not any(t == tag or t.startswith(tag + " ") for t in node.tags)):
-                node.tags.append(tag)
 
 
 def _ride_tunnels_on_circuits(graph: RenderGraph) -> None:
@@ -747,7 +726,7 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
         include_sites=sorted(involved_sites) or None)
     graph = _resolve_topology_view(doc, base_view)
     graph.title = view.title
-    # 経路図では経路を主役にするため、機器単位のドメインの囲みは描かない (札は残る)
+    # 経路図では経路を主役にするため、機器単位のドメインの囲みは描かない
     graph.domain_members = {}
     graph.domain_ifs = {}
     used = {e.domain for e in graph.edges if e.domain}

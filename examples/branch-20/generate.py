@@ -89,6 +89,15 @@ doc = {
     ],
     "circuits": circuits,
     "links": links,
+    # BGP の AS は範囲 (domains) で書く。支店は共通 AS (allowas-in 前提) にまとめる
+    "domains": [
+        {"id": "as-hub", "name": "BGP AS 65000 (ハブ)", "protocol": "bgp",
+         "members": ["hube-rt01", "hubw-rt01"]},
+        {"id": "as-branch", "name": "BGP AS 65100 (支店共通)", "protocol": "bgp",
+         "members": [f"{s['id']}-rt01" for s in sites if s["id"].startswith("br")]},
+        {"id": "as-carrier", "name": "事業者 AS (IP-VPN)", "protocol": "bgp",
+         "members": ["ipvpn"]},
+    ],
     "paths": [
         {"id": "br05-normal", "title": "支店05→東日本ハブ (正常時)",
          "hops": [{"node": "br05-sw01"}, {"node": "br05-rt01"},

@@ -118,8 +118,8 @@ class Domain(StrictModel):
     name: str = Field(description="表示名 (例: OSPF Area 0, BGP AS 65001, EIGRP AS 100)。凡例・面塗りラベルに使用")
     protocol: Optional[RoutingProtocol] = Field(
         default=None,
-        description="ドメインのルーティングプロトコル。指定すると所属機器 (members と、"
-                    "このドメインの link の両端) にプロトコル名の札が付く")
+        description="ドメインのルーティングプロトコル。図には出さない (範囲の囲み・色と"
+                    "表示名で示す) が、構成を機械可読にするため書いておく")
     members: list[str] = Field(
         default_factory=list,
         description="所属する機器・網のID、または \"機器ID:IF名\"。BGP の AS のように機器ごとに"
@@ -163,7 +163,7 @@ class Link(StrictModel):
     media: Optional[str] = Field(
         default=None,
         description="ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示")
-    description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical では両端の機器の札になる)")
+    description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical ではネイバー関係の線のラベルになる)")
 
 
 class Segment(StrictModel):

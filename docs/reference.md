@@ -132,11 +132,13 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 
 OSPFエリア・BGP AS・EIGRP AS・IS-IS エリア/レベル・RIP・VRFなどの所属を表す。**プロトコルやエリア名を線1本ずつにラベルせず、範囲(囲み)+凡例で表す**実務の描き方に対応する(色はレンダラが自動割当。DSLに色は書けない)。
 
+**ルーティングプロトコルの所属は `domains` で書くのが正規の書き方**。機器にプロトコル名の札は付けない (範囲の表示名が `BGP AS 65001` のようにプロトコルを示すため)。`logical` の `description` (例: `BGP`) はネイバー関係の線のラベルにだけ使い、範囲は作らない。
+
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
 | `id` | string | ✓ | ドメインID (一意) |
 | `name` | string | ✓ | 表示名 (例: `OSPF Area 0`, `BGP AS 65001`, `EIGRP AS 100`)。凡例・面塗りラベルに使用 |
-| `protocol` | enum | - | `ospf` / `ospfv3` / `bgp` / `eigrp` / `isis` / `rip` / `ripng` / `other`。指定すると所属機器にプロトコル名の札 (OSPF, BGP, EIGRP, IS-IS, RIP…) が付く |
+| `protocol` | enum | - | `ospf` / `ospfv3` / `bgp` / `eigrp` / `isis` / `rip` / `ripng` / `other`。図には出さない (範囲の囲み・帯と表示名で示す) が、構成を機械可読にするため書いておく |
 | `members` | list | - | 所属する機器・網のID (BGP の AS など機器単位)、または `"機器ID:IF名"` (OSPF エリアや RIP など IF 単位) |
 | `description` | string | - | 補足 |
 
@@ -145,7 +147,7 @@ OSPFエリア・BGP AS・EIGRP AS・IS-IS エリア/レベル・RIP・VRFなど�
 - **link 側の `domain: <id>`** (OSPF エリアなど隣接単位): そのエッジがドメイン色で描かれ、**その線に沿った帯**で塗られる (機器全体は囲まない。WAN 側・LAN 側のどの IF までエリアかを読み取れるようにするため)
 - **domain 側の `members` の `"機器ID:IF名"`** (IF 単位): その IF の線に沿った帯で塗る
 - **domain 側の `members` の機器ID・網ID** (BGP AS など機器単位): 所属機器・網を面で囲む
-- `members` の囲み・帯は `logical` を含むビューでのみ描き、物理図・回線図・経路図には出さない
+- `members` の囲み・帯は `logical` を含み `wan-circuit` を含まないビューでのみ描き、物理図・回線図・回線と論理を重ねた概要図・経路図には出さない
 
 例:
 

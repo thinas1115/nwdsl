@@ -29,7 +29,7 @@ classes: {
 s_hq: "本社" {
   class: group-site
   label.near: outside-top-left
-  n_hq_rt01: "hq-rt01\nCisco ISR4451" {class: role-router}
+  n_hq_rt01: "hq-rt01\nCisco ISR4451\n〔BGP AS 65001〕" {class: role-router}
   n_hq_fw01: "hq-fw01\nPA-3410" {class: role-firewall}
   n_hq_rt02: "hq-rt02\nCisco ISR4451" {class: role-router}
   n_hq_fw02: "hq-fw02\nPA-3410" {class: role-firewall}
@@ -49,7 +49,7 @@ s_hq: "本社" {
 s_osk: "大阪支社" {
   class: group-site
   label.near: outside-top-left
-  n_osk_rt01: "osk-rt01\nCisco ISR4331" {class: role-router}
+  n_osk_rt01: "osk-rt01\nCisco ISR4331\n〔BGP AS 65002〕" {class: role-router}
   n_osk_core01: "osk-core01\nCatalyst 9300\nVlan100: 10.51.10.1/24" {class: role-l3switch; width: 180}
   n_osk_rt02: "osk-rt02\nCisco ISR4331" {class: role-router}
   n_seg__osk_lan: "大阪ユーザ\nVLAN 100 / 10.51.10.0/24" {class: node-segment}
@@ -58,11 +58,11 @@ s_osk: "大阪支社" {
 s_ngy: "名古屋営業所" {
   class: group-site
   label.near: outside-top-left
-  n_ngy_rt01: "ngy-rt01\nCisco ISR1100\nVlan100: 10.52.10.1/24" {class: role-router}
+  n_ngy_rt01: "ngy-rt01\nCisco ISR1100\nVlan100: 10.52.10.1/24\n〔BGP AS 65003〕" {class: role-router}
   n_seg__ngy_lan: "名古屋ユーザ\nVLAN 100 / 10.52.10.0/24" {class: node-segment}
 }
 
-n_ipvpn: "　IP-VPN網　" {class: node-cloud; width: 270}
+n_ipvpn: "　IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud; width: 270}
 
 s_hq.n_hq_rt01 -- s_hq.n_hq_fw01: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/1"; target-arrowhead.label: "Gi0/1"; style.stroke: "#e8710a"}
 s_hq.n_hq_rt02 -- s_hq.n_hq_fw02: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/1"; target-arrowhead.label: "Gi0/1"; style.stroke: "#e8710a"}
@@ -97,4 +97,8 @@ _legend: "凡例" {
   d0: "━━ OSPF Area 0 (バックボーン)" {shape: text; style.font-color: "#e8710a"; style.bold: true}
   d1: "━━ OSPF Area 1 (本社アクセス)" {shape: text; style.font-color: "#0b8043"; style.bold: true}
   d2: "━━ OSPF Area 2 (大阪)" {shape: text; style.font-color: "#8430ce"; style.bold: true}
+  d3: "〔〕 事業者 AS (IP-VPN)" {shape: text; style.font-color: "#00838f"; style.bold: true}
+  d4: "〔〕 BGP AS 65001" {shape: text; style.font-color: "#a56500"; style.bold: true}
+  d5: "〔〕 BGP AS 65003" {shape: text; style.font-color: "#d01884"; style.bold: true}
+  d6: "〔〕 BGP AS 65002" {shape: text; style.font-color: "#3949ab"; style.bold: true}
 }

@@ -1,7 +1,7 @@
 flowchart TB
   subgraph sg_dc["DCコロケーション"]
     dc_fw01["dc-fw01<br>FortiGate 600F<br>tunnel.aws: 169.254.200.1/30"]
-    dc_rt01["dc-rt01<br>Cisco C8500<br>Te0/0/0: 10.255.0.3/29<br>Te0/0/3: 169.254.100.1/30<br>〔BGP AS 65000〕<br>〔OSPF〕"]
+    dc_rt01["dc-rt01<br>Cisco C8500<br>Te0/0/0: 10.255.0.3/29<br>Te0/0/3: 169.254.100.1/30<br>〔BGP AS 65000〕"]
     dc_srv01["dc-srv01<br>PowerEdge R760 (基幹AP)<br>eno1: 10.20.10.11/24"]
     dc_srv02["dc-srv02<br>PowerEdge R760 (DB)<br>eno1: 10.20.10.12/24"]
     seg__dc_servers(["DCサーバ<br>VLAN 20 / 10.20.10.0/24"])
@@ -11,8 +11,8 @@ flowchart TB
     seg__aws_vpc_app(["VPC アプリ用<br>10.100.0.0/16"])
   end
   subgraph sg_hq["本社"]
-    hq_rt01["hq-rt01<br>Cisco C8300<br>Gi0/0/0: 10.255.0.1/29<br>〔OSPF〕"]
-    hq_rt02["hq-rt02<br>Cisco C8300<br>Gi0/0/0: 10.255.0.2/29<br>〔OSPF〕"]
+    hq_rt01["hq-rt01<br>Cisco C8300<br>Gi0/0/0: 10.255.0.1/29"]
+    hq_rt02["hq-rt02<br>Cisco C8300<br>Gi0/0/0: 10.255.0.2/29"]
     hq_sw01["hq-sw01<br>Catalyst 9300<br>Vlan100: 10.10.100.1/24"]
     seg__hq_users(["本社ユーザ<br>VLAN 100 / 10.10.100.0/24"])
   end
