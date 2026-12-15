@@ -10,7 +10,7 @@ nwdsl は、NW エンジニアが頭の中で区別している構造をその�
 
 ![全て同じ線で描かれた従来の構成図(左)と、線の意味が型として区別された構成図(右)](docs/images/concept-typed-links.png)
 
-この1つのソースから構成図(D2 / Mermaid / 内蔵SVG)と設計書向けの表(Markdown)を生成する(ブラウザで試せる playground も同梱: `nwdsl serve`)。図と表が同一ソースから導出されるため不整合は構造的に発生しない。スキーマとバリデータを持つ構造化記述なので、人間にも AI にも誤解なく読み書きでき、仕様駆動のドキュメント生成の土台になる。
+この1つのソースから構成図(内蔵SVG。D2 / Mermaid の簡易出力もあり)と設計書向けの表(Markdown)を生成する(ブラウザで試せる playground も同梱: `nwdsl serve`)。図と表が同一ソースから導出されるため不整合は構造的に発生しない。スキーマとバリデータを持つ構造化記述なので、人間にも AI にも誤解なく読み書きでき、仕様駆動のドキュメント生成の土台になる。
 
 ![1つのYAMLソースから物理図・論理図・概要図・表を導出](docs/images/concept-one-source.png)
 
@@ -26,58 +26,54 @@ nwdsl は、NW エンジニアが頭の中で区別している構造をその�
 | 図と表の不整合 | 表の「接続先」「回線収容先」も links から導出。手書き二重管理が発生しない |
 | 図の配置が意味と一致しない | クラウド起点BFSでエッジを向き付けし「WANが上・LANが下」を構造的に保証([ADR-0005](docs/adr/0005-layout-bfs-orientation.md))。複雑な多段LANでもスケール |
 | 正常時/障害時の通信経路を示せない | `paths` にホップ列+プロトコル注記を明示し、経路図(赤太線+ホップ番号、障害✕、迂回表示)を生成([ADR-0006](docs/adr/0006-path-visualization.md)) |
-| OSPFエリア等を回線ラベルで表すと実務の描き方と合わない | `domains` でエリア/ゾーンを宣言し、機器・回線を色分け+凡例で表現(内蔵SVGは半透明の面塗りも追加)。DSL側に色を書かせない |
+| OSPFエリア等を回線ラベルで表すと実務の描き方と合わない | `domains` でエリア/ゾーンを宣言し、機器・回線を色分け+半透明の面塗り+凡例で表現。DSL側に色を書かせない |
 | BGP等のピアリングを論理図に描くと網(IP-VPN等)がどこにも現れない | `links[].via` でクラウドを経由させ、「網の雲を通る線」として2分割描画。論理図でも下層の伝送路が見える |
 | 論理構成図にすると孤立して見える機器が出る | L3情報(IPv4/セグメント)を持たない機器はビューの性質(`show_l3`)に応じて自動的に除外し、意味のある機器だけを表示 |
-| セグメント配下の端末(サーバ等)がどこにいるか論理図で分からない | `role: server` かつ単一セグメント参照の機器は、セグメントの箱の中に入れ子で描画(D2エンジン、[ADR-0009](docs/adr/0009-segment-nesting.md)) |
+| セグメント配下の端末(サーバ等)がどこにいるか論理図で分からない | `role: server` かつ単一セグメント参照の機器は、セグメントに属する端末としてセグメントから線で繋いで描画([ADR-0009](docs/adr/0009-segment-nesting.md)) |
 
 ---
 
 ## サンプル出力
 
-`examples/sample-corp/network.yaml`(3拠点 + IP-VPN + インターネットVPNバックアップ + HSRP冗長)からの生成例:
+図はすべて内蔵SVGエンジンの出力([ADR-0010](docs/adr/0010-builtin-svg-canonical.md))。`examples/sample-corp/network.yaml`(3拠点 + IP-VPN + インターネットVPNバックアップ + HSRP冗長)からの生成例:
 
 **全社物理構成図**
-![物理構成図](examples/sample-corp/generated/physical-all.svg)
+![物理構成図](examples/sample-corp/generated-svg/physical-all.svg)
 
 **全社WAN概要図** (`collapse_sites`)
-![WAN概要図](examples/sample-corp/generated/wan-overview.svg)
+![WAN概要図](examples/sample-corp/generated-svg/wan-overview.svg)
 
 **全社論理構成図**
-![論理構成図](examples/sample-corp/generated/logical-all.svg)
+![論理構成図](examples/sample-corp/generated-svg/logical-all.svg)
 
 **本社詳細図** (`include_sites`)
-![本社詳細図](examples/sample-corp/generated/hq-physical.svg)
+![本社詳細図](examples/sample-corp/generated-svg/hq-physical.svg)
 
 **通信経路図 正常時** (`type: path`)
-![正常時経路](examples/sample-corp/generated/path-normal.svg)
+![正常時経路](examples/sample-corp/generated-svg/path-normal.svg)
 
 **通信経路図 IP-VPN障害時** (`failure` + `fallback_of`)
-![障害時経路](examples/sample-corp/generated/path-ipvpn-fail.svg)
+![障害時経路](examples/sample-corp/generated-svg/path-ipvpn-fail.svg)
 
 生成された表: [examples/sample-corp/generated/tables.md](examples/sample-corp/generated/tables.md)
 
-### 描画エンジン比較: OSPFエリア表示
+### OSPFエリア表示
 
-`examples/scale-50`(3拠点50台)の全社論理構成図。同じYAMLの`domains`定義から、D2は色分け+エリア名ラベル、内蔵SVGは色分け+半透明の面塗り+凡例で表現する。
+`examples/scale-50`(3拠点50台)の全社論理構成図。YAMLの`domains`定義から、エリアを色分け+半透明の面塗り+凡例で表現する。
 
-**D2 (ELK)**
-![OSPFエリア D2](examples/scale-50/generated/logical-all.svg)
-
-**内蔵SVG**
-![OSPFエリア 内蔵SVG](examples/scale-50/generated-svg/logical-all.svg)
+![OSPFエリア](examples/scale-50/generated-svg/logical-all.svg)
 
 ### 大規模パターン: 20拠点ハブ&スポーク
 
-`examples/branch-20`(20拠点44台、東西DRハブ+モバイル閉域網バックアップ)のWAN概要図(`collapse_sites`)。拠点数が増えるとD2(ELK)は横に間延びしていく一方、内蔵SVGは不変条件(重なりゼロ)を保ったままコンパクトに収まる([ADR-0007](docs/adr/0007-renderer-strategy.md))。
+`examples/branch-20`(20拠点44台、東西DRハブ+モバイル閉域網バックアップ)のWAN概要図(`collapse_sites`)。拠点が増えても不変条件(重なりゼロ)を保ったままコンパクトに収まる。
 
-**D2 (ELK)**
-![20拠点WAN概要図 D2](examples/branch-20/generated/wan-overview.svg)
+![20拠点WAN概要図](examples/branch-20/generated-svg/wan-overview.svg)
 
-**内蔵SVG**
-![20拠点WAN概要図 内蔵SVG](examples/branch-20/generated-svg/wan-overview.svg)
+### 描画エンジン
 
-> **描画エンジンは3系統**(D2 / Mermaid / 内蔵SVG)。D2(ELK)は木構造系の構成で最も美しいが、leaf-spineファブリック・メトロリング・10拠点超のWAN概要では破綻する([ADR-0007](docs/adr/0007-renderer-strategy.md)、[examples/stress/](examples/stress/) で再現可能)。このため**「どのパターンでも破綻しない」ことを不変条件(ノード/ラベル重なりゼロ・線のノード貫通ゼロ)として保証する内蔵SVGエンジン**を実装している(`--format svg`、[ADR-0008](docs/adr/0008-invariant-renderer.md))。内蔵エンジンはリングを円環に、ファブリックを2段扇状に自動配置し、全サンプル×全ビューの不変条件をテストで機械検証している。D2のバイナリすら不要(標準ライブラリのみで動作)なので、playgroundは追加インストールなしでこのエンジンを既定にしている。同様に、拠点の左右順序も**D2(ELK)はクロス最小化ヒューリスティック任せで保証できない一方、内蔵SVGは`views[].order: declared`でsites宣言順に固定できる**(見た目最適化 vs 一貫性、の使い分け。[ADR-0005 補遺3](docs/adr/0005-layout-bfs-orientation.md)、`examples/sample-corp`で実演)。
+**正規の出力は内蔵SVGエンジン**(`--format svg`、CLI・playground とも既定)。「どのパターンでも破綻しない」ことを不変条件(ノード/ラベル重なりゼロ・線のノード貫通ゼロ)として保証し、全サンプル×全ビューで機械検証している([ADR-0008](docs/adr/0008-invariant-renderer.md))。リングは円環に、leaf-spineファブリックは2段扇状に自動配置し、拠点の左右順序も`views[].order: declared`でsites宣言順に固定できる。標準ライブラリのみで動き、D2などの外部バイナリは要らない。トンネルの管、エリアやASの範囲など、新しい表現はこのエンジンにだけ実装する。
+
+D2 / Mermaid は**テキストで貼れる簡易出力**として現機能で凍結している(`--format d2` / `mermaid`)。壊れない限り残すが、新しい表現には追従しないので、管や範囲などは欠けたり近似になったりする([ADR-0010](docs/adr/0010-builtin-svg-canonical.md))。
 
 ---
 
@@ -87,11 +83,10 @@ nwdsl は、NW エンジニアが頭の中で区別している構造をその�
 
 ```powershell
 uv sync                              # .venv作成 + 依存関係インストール
-.\scripts\install_d2.ps1             # 任意: D2(ELK)によるSVGコンパイルを使いたい場合のみ (無くても内蔵SVGエンジンで動く)
 
 uv run nwdsl serve                                              # ブラウザで試す (playground)
 uv run nwdsl validate examples\sample-corp\network.yaml         # 整合性検査
-uv run nwdsl render   examples\sample-corp\network.yaml -o out  # 図ソース生成 (.d2 / .mmd)
+uv run nwdsl render   examples\sample-corp\network.yaml -o out  # 全ビューを内蔵SVG (.svg) で出力
 uv run nwdsl tables   examples\sample-corp\network.yaml -o out\tables.md
 uv run nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用 JSON Schema
 ```
@@ -102,11 +97,10 @@ uv run nwdsl schema   -o nwdsl.schema.json                      # エディタ�
 python -m venv .venv
 .\.venv\Scripts\pip install -e .
 .\.venv\Scripts\Activate.ps1         # これで以降 nwdsl コマンドがそのまま通る (実行ポリシーで弾かれる場合は下記参照)
-.\scripts\install_d2.ps1             # 任意: D2(ELK)によるSVGコンパイルを使いたい場合のみ (無くても内蔵SVGエンジンで動く)
 
 nwdsl serve                                              # ブラウザで試す (playground)
 nwdsl validate examples\sample-corp\network.yaml         # 整合性検査
-nwdsl render   examples\sample-corp\network.yaml -o out  # 図ソース生成 (.d2 / .mmd)
+nwdsl render   examples\sample-corp\network.yaml -o out  # 全ビューを内蔵SVG (.svg) で出力
 nwdsl tables   examples\sample-corp\network.yaml -o out\tables.md
 nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用 JSON Schema
 ```
@@ -116,8 +110,8 @@ nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用
 `nwdsl serve` は http://127.0.0.1:8321/ にローカルの playground(標準ライブラリのみ、127.0.0.1限定)を起動する。左ペインの YAML を編集すると自動で検証+描画され、以下がブラウザ内だけで完結する。初見の人はまずこれ。
 
 - サンプル読み込み(最小構成〜50台規模、7種)とビュー切替
-- 描画エンジン切替(自動 / D2 / Mermaid / 内蔵SVG)、パン(ドラッグ)+ズーム(ホイール)
-- 表 / D2ソース / Mermaidソース / SVG それぞれのコピー・ダウンロード
+- 内蔵SVGでの描画(D2 / Mermaid の簡易出力にも切替可)、パン(ドラッグ)+ズーム(ホイール)
+- SVG / 表 / D2ソース / Mermaidソース それぞれのコピー・ダウンロード
 - YAML editor のシンタックスハイライト、左右ペイン幅のドラッグ調整
 - チュートリアル・リファレンス・パターン集・FAQ・ADR の閲覧(各ページに Markdown をそのままコピーするボタンあり。AIに読み込ませる用途を想定)
 
@@ -125,16 +119,13 @@ nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用
 
 インストールせずに試すなら、同じ playground を GitHub Pages に置いてある: https://thinas1115.github.io/nwdsl/
 
-Pages 版はサーバーを持たないので、nwdsl 自体を [Pyodide](https://pyodide.org/)(ブラウザ内の Python)で動かし、D2 は公式の WebAssembly 版([@terrastruct/d2](https://www.npmjs.com/package/@terrastruct/d2) 0.1.33)で描く。0.1.33 に入っている D2 は v0.7.0 系で、ローカルの D2 v0.7.1 と同じ図になる(examples の全ビューで確認)。初回は Python と D2 の読み込みに数秒かかる。サイトは `scripts/build_pages.py` で書き出し、main への push で `.github/workflows/pages.yml` が公開する。
+Pages 版はサーバーを持たないので、nwdsl 自体を [Pyodide](https://pyodide.org/)(ブラウザ内の Python)で動かす。初回は Python の読み込みに数秒かかる。エンジンで D2 を選んだときだけ、公式の WebAssembly 版([@terrastruct/d2](https://www.npmjs.com/package/@terrastruct/d2) 0.1.33、D2 v0.7.0 系)を追加で読み込む。サイトは `scripts/build_pages.py` で書き出し、main への push で `.github/workflows/pages.yml` が公開する。
 
-SVG 化には [D2](https://github.com/terrastruct/d2/releases)(単一バイナリ)を使う。`.\scripts\install_d2.ps1` 済みなら `.tools\` から自動検出される(`nwdsl serve` 経由)ので、CLIから直接呼ぶ場合だけ以下のようにパスを指定する:
+D2 / Mermaid の簡易出力は `--format d2` / `--format mermaid`(`all` で3つとも)で書き出せる。Mermaid(.mmd)は GitHub / Obsidian にそのまま貼れる。D2 ソースを SVG にするには [D2](https://github.com/terrastruct/d2/releases) v0.7 系のバイナリが要る(Windows は `.\scripts\install_d2.ps1` で `.tools\` に取得、`nwdsl serve` は自動検出):
 
 ```powershell
 .\.tools\d2-v0.7.1\bin\d2.exe --layout=elk out\physical-all.d2 out\physical-all.svg
-# PATHが通ったD2を別途インストール済みなら: d2 --layout=elk out\physical-all.d2 out\physical-all.svg
 ```
-
-Mermaid 出力(.mmd)は GitHub / Obsidian にそのまま貼れる。詳細図は D2、概要図・埋め込みは Mermaid の使い分けを推奨。
 
 ---
 
@@ -196,7 +187,7 @@ links:
 | [sample-corp](examples/sample-corp/) | 3拠点10台 | 標準サンプル (IP-VPN+VPNバックアップ+HSRP+正常/障害経路+セグメント内包表示) |
 | [hq-dc-cloud](examples/hq-dc-cloud/) | 3拠点13台 | ハイブリッド構成 (広域Ether+AWS Direct Connect+VPNバックアップ、DX障害経路) |
 | [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段LAN (FW/コア冗長→ディストリ→アクセス、DMZ) |
-| [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク (東西DRハブ+モバイル閉域網バックアップ)。概要図は内蔵SVG推奨 |
+| [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク (東西DRハブ+モバイル閉域網バックアップ) |
 | [scale-50](examples/scale-50/) | 3拠点50台 | 規模検証 (本社29台の多段構成) |
 | [stress/](examples/stress/) | 合成4種 | 描画エンジンの限界検証 (leaf-spine/リング/多拠点/LAG) |
 
@@ -223,7 +214,8 @@ src/nwdsl/
   model.py            # スキーマ定義 (pydantic, 単一ソース)
   validate.py         # 意味的整合性検査
   graph.py            # ビュー解決・向き付け・レイヤ/domains/via/経路のロジック (フォーマット非依存の中間表現)
-  render_d2.py / render_mermaid.py / render_svg.py  # 3系統の描画エンジン
+  render_svg.py       # 正規の描画エンジン (内蔵SVG)
+  render_d2.py / render_mermaid.py  # 簡易出力 (凍結、ADR-0010)
   svg_layout.py       # 内蔵SVGのレイアウトエンジン (Sugiyama法 + 不変条件保証)
   tables.py           # Markdown表生成
   webapp.py + static/playground.html  # ローカルplayground (`nwdsl serve`)。Pages 版も同じ HTML を使う
@@ -244,7 +236,7 @@ docs/               # チュートリアル・リファレンス・パターン�
 ## 動作環境
 
 - Python 3.11+ (pydantic v2, PyYAML)。追加インストールなしで内蔵SVGエンジン・playgroundが使える
-- D2/Mermaid出力をSVG化する場合のみ [D2](https://github.com/terrastruct/d2/releases) v0.7+ (dagre/ELK同梱の単一バイナリ) が別途必要。Windowsは `.\scripts\install_d2.ps1` で `.tools\` に取得できる(`.gitignore`対象なのでclone直後は各自実行する)
+- D2の簡易出力をSVG化する場合のみ [D2](https://github.com/terrastruct/d2/releases) v0.7 系 (ELK同梱の単一バイナリ) が別途必要。Windowsは `.\scripts\install_d2.ps1` で `.tools\` に取得できる(`.gitignore`対象なのでclone直後は各自実行する)
 
 ---
 

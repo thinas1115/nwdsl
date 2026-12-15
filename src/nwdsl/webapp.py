@@ -222,7 +222,8 @@ def handle_render(payload: dict, d2_bin: Path | None, client_d2: bool = False) -
     if engine == "mermaid":
         result["engine"] = "mermaid"  # 描画はクライアント側 (mermaid.js)
         return result
-    use_d2 = (d2_bin is not None or client_d2) and engine in ("auto", "d2")
+    # 内蔵SVGが正規の出力 (ADR-0010)。D2 は明示的に選んだときだけ使う ("auto" も内蔵SVG)
+    use_d2 = (d2_bin is not None or client_d2) and engine == "d2"
     if use_d2 and client_d2:
         result["engine"] = "d2"  # SVG 化はクライアント側 (D2 WASM 版)
     elif use_d2:

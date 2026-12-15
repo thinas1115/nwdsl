@@ -57,12 +57,20 @@ def test_render_view_selection():
 
 
 def test_render_client_d2_leaves_svg_to_browser():
-    # Pages 版: D2 の SVG 化はブラウザ側 (D2 WASM 版) に任せ、d2 ソースだけ返す
-    r = handle_render({"yaml": _MINIMAL_SAMPLE}, d2_bin=None, client_d2=True)
+    # Pages 版: D2 を選んだときは SVG 化をブラウザ側 (D2 WASM 版) に任せ、d2 ソースだけ返す
+    r = handle_render({"yaml": _MINIMAL_SAMPLE, "engine": "d2"}, d2_bin=None, client_d2=True)
     assert r["d2_available"] is True
     assert r["engine"] == "d2"
     assert r["svg"] is None
     assert "direction: down" in r["d2"]
+
+
+def test_render_defaults_to_builtin_svg_even_with_d2():
+    # 内蔵SVGが正規の出力 (ADR-0010)。D2 があっても既定 (engine 省略 / auto) は内蔵SVG
+    for engine in (None, "auto"):
+        r = handle_render({"yaml": _MINIMAL_SAMPLE, "engine": engine}, d2_bin=None, client_d2=True)
+        assert r["engine"] == "svg"
+        assert r["svg"].startswith("<svg")
 
 
 def test_render_client_d2_still_honors_builtin_svg():

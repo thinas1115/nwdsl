@@ -26,7 +26,7 @@ repo/
 │   ├── network.yaml          # nwdsl ソース (真実の源)
 │   └── nwdsl.schema.json     # `nwdsl schema -o` で生成 (エディタ/AI補完用)
 └── docs/
-    ├── diagrams/             # `nwdsl render` の出力 (+ d2 で SVG 化)
+    ├── diagrams/             # `nwdsl render` の出力 (内蔵SVG)
     └── tables.md             # `nwdsl tables` の出力
 ```
 

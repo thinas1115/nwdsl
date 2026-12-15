@@ -1,7 +1,7 @@
 """nwdsl CLI。
 
   nwdsl validate network.yaml            構文+意味的整合性の検査
-  nwdsl render network.yaml -o out/      全ビューを .d2/.mmd に書き出し
+  nwdsl render network.yaml -o out/      全ビューを内蔵SVG (.svg) で書き出し
   nwdsl tables network.yaml -o tables.md 設計書向けMarkdown表の生成
   nwdsl schema -o nwdsl.schema.json      JSON Schema の出力 (エディタ補完用)
 """
@@ -66,7 +66,7 @@ def cmd_render(args: argparse.Namespace) -> int:
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    formats = ["d2", "mermaid"] if args.format == "all" else [args.format]
+    formats = ["svg", "d2", "mermaid"] if args.format == "all" else [args.format]
     for view in doc.views:
         if view.id not in targets:
             continue
@@ -135,8 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("-o", "--out", default="diagrams", help="出力ディレクトリ (default: diagrams)")
     p.add_argument("--view", action="append", help="対象ビューID (複数指定可、省略時は全ビュー)")
-    p.add_argument("--format", choices=["d2", "mermaid", "svg", "all"], default="all",
-                   help="svg は自前レンダラ (D2バイナリ不要、ADR-0008)。all は d2+mermaid")
+    p.add_argument("--format", choices=["svg", "d2", "mermaid", "all"], default="svg",
+                   help="svg (既定) は正規の内蔵レンダラ (D2バイナリ不要、ADR-0008)。"
+                        "d2/mermaid は簡易出力で新しい表現には追従しない (ADR-0010)。all は3つとも")
     p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("tables", help="設計書向けMarkdown表を生成する")

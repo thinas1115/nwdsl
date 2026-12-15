@@ -17,10 +17,10 @@
 ## Q&A
 
 **Q. 図が崩れる/重なるときは?**
-まずエンジンを切り替える (playground右上 or CLI `--format`)。木構造系はD2が最も整い、リング・leaf-spine・多拠点概要・確実性優先なら内蔵SVG (重なりゼロを機械検証済み)。Markdownに埋め込むならMermaid。
+内蔵SVG (既定) は重なりゼロを機械検証しているので、重なりが出たらバグとして報告してほしい。読みにくいだけならビューを分ける (`collapse_sites` / `include_sites`)。D2 / Mermaid は簡易出力で、新しい表現 (管・範囲など) には追従しない ([ADR-0010](adr/0010-builtin-svg-canonical.md))。
 
-**Q. D2バイナリはどこから?**
-Windowsは `.\scripts\install_d2.ps1` を実行すると [GitHub Releases](https://github.com/terrastruct/d2/releases) から `.tools/` に取得され自動検出される(`.tools/` は`.gitignore`対象なのでclone後に各自実行が必要)。手動で入れる場合はtar.gzを展開してPATHへ、またはリポジトリの `.tools/` に置いても自動検出される。無くても内蔵SVGエンジンで描画できる。
+**Q. D2バイナリはどこから?** (D2 の簡易出力を SVG にしたい場合だけ必要)
+Windowsは `.\scripts\install_d2.ps1` を実行すると [GitHub Releases](https://github.com/terrastruct/d2/releases) から `.tools/` に取得され自動検出される(`.tools/` は`.gitignore`対象なのでclone後に各自実行が必要)。手動で入れる場合はtar.gzを展開してPATHへ、またはリポジトリの `.tools/` に置いても自動検出される。図は内蔵SVGエンジンが描くので、通常は不要。
 
 **Q. インターフェースを自動生成してくれないの?**
 しない (設計判断)。IF宣言の強制はタイポ検出とIF一覧表の品質保証のため。書くのが手間な場合は playground でエラーを見ながら追記するのが速い。
