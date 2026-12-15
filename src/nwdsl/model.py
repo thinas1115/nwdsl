@@ -62,6 +62,38 @@ class Interface(StrictModel):
         return _check_cidr(v, "interface.ipv4") if v is not None else None
 
 
+class StaticRoute(StrictModel):
+    """静的経路 (デフォルトルート・フローティングスタティックを含む)。"""
+
+    prefix: str = Field(description="宛先ネットワーク (CIDR形式。デフォルトルートは 0.0.0.0/0)")
+    next_hop: str = Field(
+        description="ネクストホップの IPv4 アドレス。図では、このアドレスを持つ機器、または"
+                    "このアドレスを含むサブネットの IF から先の機器・網へ矢印を引く")
+    distance: Optional[int] = Field(
+        default=None, ge=1, le=255,
+        description="アドミニストレーティブディスタンス。指定するとフローティングスタティック"
+                    "(バックアップ経路) とみなし、図では「(AD 250)」のように添える")
+    description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
+
+    @field_validator("prefix")
+    @classmethod
+    def _prefix(cls, v: str) -> str:
+        try:
+            ipaddress.ip_network(v, strict=True)
+        except ValueError as exc:
+            raise ValueError(f"static_routes.prefix はネットワークアドレス (例: 10.2.0.0/16, 0.0.0.0/0) で指定してください: {v}") from exc
+        return v
+
+    @field_validator("next_hop")
+    @classmethod
+    def _next_hop(cls, v: str) -> str:
+        try:
+            ipaddress.ip_address(v)
+        except ValueError as exc:
+            raise ValueError(f"static_routes.next_hop は IPv4 アドレス (例: 203.0.113.9) で指定してください: {v}") from exc
+        return v
+
+
 class Device(StrictModel):
     id: str = Field(description="機器ID (clouds と合わせて一意)")
     site: str = Field(description="設置拠点ID (sites を参照)")
@@ -72,6 +104,9 @@ class Device(StrictModel):
         default=None, description="冗長グループ名 (HSRP/VRRPペア・スタック等で同名を指定)")
     description: Optional[str] = Field(default=None, description="補足")
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
+    static_routes: list[StaticRoute] = Field(
+        default_factory=list,
+        description="静的経路。論理図でネクストホップへ向かう橙色の矢印 (宛先プレフィックス付き) として描かれる")
 
     @field_validator("mgmt_ipv4")
     @classmethod

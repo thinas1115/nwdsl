@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from .graph import RenderGraph, RenderNode, domain_colors
+from .graph import RenderGraph, RenderNode, domain_colors, frozen_view
 
 _NODE_CLASSES = """\
 classes: {
@@ -133,7 +133,7 @@ def _with_domain_marks(graph: RenderGraph) -> RenderGraph:
 
 
 def render_d2(graph: RenderGraph) -> str:
-    graph = _with_domain_marks(graph)
+    graph = _with_domain_marks(frozen_view(graph))
     lines: list[str] = []
     lines.append(f'title: |md\n  # {graph.title}\n| {{near: top-center}}')
     # WAN(クラウド)を上・LANを下に描く。エッジは graph 側で WAN側→LAN側 に

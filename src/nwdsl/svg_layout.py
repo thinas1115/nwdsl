@@ -35,6 +35,10 @@ NOTE_LINE_H = 22     # 番号札の対応表の行高
 CLOUD_H = 76
 
 
+# 段組みに影響させず、2台を結ぶ線として上から重ねる種類 (ネイバー関係・静的経路)
+OVERLAY_TYPES = ("peering", "static")
+
+
 def text_w(text: str, size: float = 13.0) -> float:
     """概算テキスト幅 (CJK=1.05em / ASCII=0.62em)。"""
     w = 0.0
@@ -120,7 +124,7 @@ class _Sub:
 
         # 冗長グループ (HSRP/VRRPペア・スタック) 内の接続はランク差を生まない (同一段に並べる)
         edges = [e for e in self.edges
-                 if not (grp(e.src) and grp(e.src) == grp(e.dst)) and e.type != "peering"]
+                 if not (grp(e.src) and grp(e.src) == grp(e.dst)) and e.type not in OVERLAY_TYPES]
         groups: dict[str, list[str]] = defaultdict(list)
         for nid in self.nodes:
             if grp(nid):
@@ -548,7 +552,7 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
         # 拠点枠の無いノード群 (拠点を畳んだ図の拠点ノード等) どうしのネイバー関係は、
         # 段組みに混ぜず空域の線として描く
         return [e for e in graph.edges if e.src in ids and e.dst in ids
-                and (site or e.type != "peering")]
+                and (site or e.type not in OVERLAY_TYPES)]
 
     # ---- 領域 (拠点 or 非グループ集合) をサブレイアウト ----
     units: list[tuple[Optional[str], Optional[str], _Sub]] = []  # (site_id, label, sub)
@@ -575,7 +579,7 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
     meta_edges = 0
     ring_cross: list[RenderEdge] = []
     for e in graph.edges:
-        if e.type == "peering":
+        if e.type in OVERLAY_TYPES:
             continue
         ui, uj = unit_of.get(e.src), unit_of.get(e.dst)
         if ui is not None and uj is not None and ui != uj:
@@ -745,6 +749,9 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             center = next((c for c, margin in cands
                            if not any(c - w / 2 - 6 - margin < bx < c + w / 2 + 6 + margin
                                       for bx in others)), None)
+            if center is None and e.type in OVERLAY_TYPES:
+                # ネイバー関係・静的経路の名前は縦線ではなく空域の横線の上に置くので、縦線との干渉は問わない
+                center = anchor
             if center is None and e.emphasis is not None:
                 # 経路図の線 (経路・障害・薄く描く線) は番号札にしない。
                 # 経路のラベルはホップ番号 (①②…) を持つので、番号札と紛れる
@@ -770,7 +777,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 badge_row_of[i] = len(badge_rows) - 1
             continue
         label_anchor[i] = center
-        if e.type == "peering":
+        if e.type in OVERLAY_TYPES:
             continue  # ピアリングの名前は帯ではなく2台を結ぶ横線の上に置く (下で配置)
         llo, lhi = center - w / 2 - 6, center + w / 2 + 6
         # ラベル同士の重なりは禁止 (他の縦線を跨がない位置は上で選んである)
@@ -845,7 +852,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             r.src_port_label = (pts[0][0], pts[0][1] - 18, e.src_label)
         if e.dst_label and e.dst not in cloud_ids:
             r.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
-        if e.type == "peering" and e.label and i not in badge_row_of:
+        if e.type in OVERLAY_TYPES and e.label and i not in badge_row_of:
             # ネイバー関係の名前 (BGP 等) は、2台を結ぶ横線の上に白抜きで置く
             w = text_w(e.label, 12.5) + 12
             lo, hi = min(xa_eff, xb_eff), max(xa_eff, xb_eff)

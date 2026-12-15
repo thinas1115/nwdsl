@@ -1,0 +1,75 @@
+# static-routes: 静的経路 (デフォルトルート・フローティングスタティック) の描き方の例
+nwdsl: "0.1"
+
+network:
+  name: static-routes
+  description: 本社と2拠点を専用線で結び、静的経路だけで到達性を作る構成
+
+sites:
+  - {id: hq,  name: 本社}
+  - {id: fuk, name: 福岡拠点}
+  - {id: sdi, name: 仙台拠点}
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 203.0.113.2/29, description: インターネット}
+      - {name: Gi0/0/1, ipv4: 10.0.0.1/24, segment: hq-lan}
+      - {name: Gi0/0/2, ipv4: 10.255.0.1/30, description: 福岡向け専用線}
+      - {name: Gi0/0/3, ipv4: 10.255.0.5/30, description: 仙台向け専用線}
+    static_routes:
+      - {prefix: 0.0.0.0/0,     next_hop: 203.0.113.1, description: インターネットへ}
+      - {prefix: 172.16.10.0/24, next_hop: 10.255.0.2,  description: 福岡LAN}
+      - {prefix: 172.16.20.0/24, next_hop: 10.255.0.6,  description: 仙台LAN}
+  - id: fuk-rt01
+    site: fuk
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 10.255.0.2/30}
+      - {name: Gi0/0/1, ipv4: 172.16.10.1/24, segment: fuk-lan}
+      - {name: Gi0/0/2, ipv4: 10.255.0.9/30, description: 仙台との予備回線}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 10.255.0.1}
+      - {prefix: 0.0.0.0/0, next_hop: 10.255.0.10, distance: 250, description: 本社向け専用線の障害時に仙台経由}
+  - id: sdi-rt01
+    site: sdi
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 10.255.0.6/30}
+      - {name: Gi0/0/1, ipv4: 172.16.20.1/24, segment: sdi-lan}
+      - {name: Gi0/0/2, ipv4: 10.255.0.10/30, description: 福岡との予備回線}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 10.255.0.5}
+
+clouds:
+  - {id: internet, name: インターネット, kind: internet}
+
+circuits:
+  - {id: c-inet, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+  - {id: c-fuk,  provider: キャリアA, service: 専用線, bandwidth: 100M}
+  - {id: c-sdi,  provider: キャリアA, service: 専用線, bandwidth: 100M}
+  - {id: c-bk,   provider: キャリアB, service: 専用線 (予備), bandwidth: 10M}
+
+links:
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/0", internet], circuit: c-inet}
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/2", "fuk-rt01:Gi0/0/0"], circuit: c-fuk}
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/3", "sdi-rt01:Gi0/0/0"], circuit: c-sdi}
+  - {type: wan-circuit, endpoints: ["fuk-rt01:Gi0/0/2", "sdi-rt01:Gi0/0/2"], circuit: c-bk}
+
+segments:
+  - {id: hq-lan,  site: hq,  name: 本社LAN, vlan: 10, ipv4: 10.0.0.0/24}
+  - {id: fuk-lan, site: fuk, name: 福岡LAN, ipv4: 172.16.10.0/24}
+  - {id: sdi-lan, site: sdi, name: 仙台LAN, ipv4: 172.16.20.0/24}
+
+views:
+  - id: physical
+    title: 物理構成図
+    layers: [lan-cable, wan-circuit]
+  - id: logical
+    title: 論理構成図 (静的経路)
+    layers: [logical]

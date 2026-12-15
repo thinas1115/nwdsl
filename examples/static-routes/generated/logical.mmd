@@ -1,0 +1,32 @@
+flowchart TB
+  subgraph sg_hq["本社"]
+    hq_rt01["hq-rt01<br>Cisco C8300<br>Gi0/0/1: 10.0.0.1/24"]
+    seg__hq_lan(["本社LAN<br>VLAN 10 / 10.0.0.0/24"])
+  end
+  subgraph sg_fuk["福岡拠点"]
+    fuk_rt01["fuk-rt01<br>Cisco ISR1100<br>Gi0/0/1: 172.16.10.1/24"]
+    seg__fuk_lan(["福岡LAN<br>172.16.10.0/24"])
+  end
+  subgraph sg_sdi["仙台拠点"]
+    sdi_rt01["sdi-rt01<br>Cisco ISR1100<br>Gi0/0/1: 172.16.20.1/24"]
+    seg__sdi_lan(["仙台LAN<br>172.16.20.0/24"])
+  end
+  hq_rt01 --- seg__hq_lan
+  fuk_rt01 --- seg__fuk_lan
+  sdi_rt01 --- seg__sdi_lan
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class hq_rt01,fuk_rt01,sdi_rt01 role_router
+  class seg__hq_lan,seg__fuk_lan,seg__sdi_lan node_segment
+  linkStyle 0,1,2 stroke:#0f766e,stroke-width:1.5px
