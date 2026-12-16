@@ -81,8 +81,8 @@
 | WAN回線 | dc-rt01:Te0/0/3 | aws-vgw01:dx1 | cct-dx | - | - |
 | WAN回線 | dc-fw01:wan1 | internet | cct-inet-dc | - | - |
 | トンネル | dc-fw01:tunnel.aws | aws-vgw01:vpn1 | - | - | Site-to-Site VPN (DX障害時のバックアップ) |
-| 論理隣接 | hq-rt01 | dc-rt01 | - | - | OSPF |
-| 論理隣接 | hq-rt02 | dc-rt01 | - | - | OSPF |
+| 論理隣接 | hq-rt01 | dc-rt01 | - | OSPF Area 0 | - |
+| 論理隣接 | hq-rt02 | dc-rt01 | - | OSPF Area 0 | - |
 | 論理隣接 | dc-rt01 | aws-vgw01 | - | - | BGP (DX上) |
 
 ## セグメント一覧

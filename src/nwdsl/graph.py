@@ -13,7 +13,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import Circuit, Document, View, parse_endpoint
+from .model import PROTOCOL_LABELS, Circuit, Document, View, parse_endpoint
 
 
 @dataclass
@@ -25,6 +25,7 @@ class RenderNode:
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
+    tags: list[str] = field(default_factory=list)  # 機器で動くルーティングプロトコル等 (logical の description)。機器の札として描く
 
 
 @dataclass
@@ -59,6 +60,8 @@ class RenderGraph:
     segment_members: dict[str, list[str]] = field(default_factory=dict)  # segment_node_id -> 内包する端末device_id列
     member_ifs: dict[tuple[str, str], str] = field(default_factory=dict)  # (segment_node_id, device_id) -> IF名
     tunnels: list[str] = field(default_factory=list)  # 回線に重ねて描いたトンネル名 (凡例用、出現順)
+    domain_members: dict[str, list[str]] = field(default_factory=dict)  # domain_id -> 囲む node_id 列 (domains[].members 由来)
+    domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
@@ -125,8 +128,7 @@ def resolve_view(doc: Document, view: View) -> RenderGraph:
     return _resolve_topology_view(doc, view)
 
 
-def _resolve_topology_view(doc: Document, view: View,
-                           keep_lone_tunnels: bool = False) -> RenderGraph:
+def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     site_by_id = {s.id: s for s in doc.sites}
     device_by_id = {d.id: d for d in doc.devices}
     cloud_by_id = {c.id: c for c in doc.clouds}
@@ -138,6 +140,9 @@ def _resolve_topology_view(doc: Document, view: View,
         in_scope -= set(view.exclude_sites)
 
     selected = [l for l in doc.links if l.type in view.layers]
+    # 回線と同じ図では、網経由のネイバーを拠点同士の両矢印で描く (回線の線と区別するため)。
+    # 論理だけの図では、各機器から網へ緑の破線を1本ずつ引く (ハブ&スポークでも線が交差しない)
+    circuits_shown = "wan-circuit" in view.layers
 
     graph = RenderGraph(title=view.title, note=view.note, order=view.order,
                        site_order={s.id: i for i, s in enumerate(doc.sites)})
@@ -182,10 +187,28 @@ def _resolve_topology_view(doc: Document, view: View,
                 via_id = f"cloud__{via_cloud.id}"
                 add_node(RenderNode(id=via_id, label=via_cloud.name, kind="cloud",
                                     role=via_cloud.kind))
-                graph.edges.append(RenderEdge(mapped[0], via_id, link.type, label,
-                                              domain=link.domain))
-                graph.edges.append(RenderEdge(via_id, mapped[1], link.type, label,
-                                              domain=link.domain, continuation=True))
+                if link.type == "logical" and link.domain is None and circuits_shown:
+                    graph.edges.append(RenderEdge(mapped[0], via_id, "logical", None))
+                    graph.edges.append(RenderEdge(via_id, mapped[1], "logical", None))
+                    graph.edges.append(RenderEdge(mapped[0], mapped[1], "peering",
+                                                  link.description))
+                elif link.type == "logical" and link.domain is None:
+                    # 網経由のネイバー: 各機器から網へ緑の破線を1本ずつ (同じ線は1本に統合)。
+                    # 拠点同士を直接結ぶ線を足すと、ハブ&スポークで線が交差して読めなくなる
+                    graph.edges.append(RenderEdge(mapped[0], via_id, "peer-via", link.description))
+                    graph.edges.append(RenderEdge(via_id, mapped[1], "peer-via", link.description))
+                elif link.type == "logical":
+                    graph.edges.append(RenderEdge(mapped[0], via_id, "logical", None,
+                                                  domain=link.domain))
+                    graph.edges.append(RenderEdge(via_id, mapped[1], "logical", None,
+                                                  domain=link.domain))
+                else:
+                    graph.edges.append(RenderEdge(mapped[0], via_id, link.type, label,
+                                                  domain=link.domain))
+                    graph.edges.append(RenderEdge(via_id, mapped[1], link.type, label,
+                                                  domain=link.domain, continuation=True))
+            elif link.type == "logical" and link.domain is None:
+                graph.edges.append(RenderEdge(mapped[0], mapped[1], "peering", link.description))
             else:
                 graph.edges.append(RenderEdge(mapped[0], mapped[1], link.type, label,
                                               circuit=link.circuit, domain=link.domain))
@@ -220,9 +243,40 @@ def _resolve_topology_view(doc: Document, view: View,
                 elif node_id in cloud_by_id:
                     cloud = cloud_by_id[node_id]
                     add_node(RenderNode(id=node_id, label=cloud.name, kind="cloud", role=cloud.kind))
+            if link.type == "logical":
+                # 端点に IF が書かれていなければ、その隣接が実際に使う IF を回線・配線から補う
+                # (論理図で WAN 側 IF の名前と IP が消えないように)
+                for n in ep_nodes:
+                    if ifnames.get(n) is None and n in device_by_id:
+                        other = next((o for o in ep_nodes if o != n), None)
+                        ifnames[n] = _infer_logical_if(doc, n, other, link.via)
             label = _edge_label(doc, link, ifnames)
-            if link.via and link.via in cloud_by_id:
-                # 網経由のピアリング: 雲を通して2分割で描く (論理図の実務表現)
+            if link.type == "logical":
+                # logical は「L3 のつながり」の線 (IF 付き) と、ネイバー関係を示す
+                # ピアリングの線 (両矢印 + プロトコル名) に分けて描く。
+                # domain 付き (OSPF エリア等) は L3 の線をドメイン色で描き、ピアリングの線は足さない
+                a, b = ep_nodes
+                if link.via and link.via in cloud_by_id:
+                    cloud = cloud_by_id[link.via]
+                    add_node(RenderNode(id=cloud.id, label=cloud.name, kind="cloud",
+                                        role=cloud.kind))
+                    via_line = link.domain is None and not circuits_shown
+                    etype = "peer-via" if via_line else "logical"
+                    elabel = link.description if via_line else None
+                    graph.edges.append(RenderEdge(a, cloud.id, etype, elabel, domain=link.domain,
+                                                  src_label=ifnames.get(a)))
+                    graph.edges.append(RenderEdge(cloud.id, b, etype, elabel, domain=link.domain,
+                                                  dst_label=ifnames.get(b)))
+                    if link.domain is None and circuits_shown:
+                        graph.edges.append(RenderEdge(a, b, "peering", link.description))
+                elif link.domain is not None:
+                    graph.edges.append(RenderEdge(a, b, "logical", None, domain=link.domain,
+                                                  src_label=ifnames.get(a), dst_label=ifnames.get(b)))
+                else:
+                    graph.edges.append(RenderEdge(a, b, "peering", link.description,
+                                                  src_label=ifnames.get(a), dst_label=ifnames.get(b)))
+            elif link.via and link.via in cloud_by_id:
+                # 網経由のトンネル: 雲を通して2分割で描く
                 cloud = cloud_by_id[link.via]
                 add_node(RenderNode(id=cloud.id, label=cloud.name, kind="cloud",
                                     role=cloud.kind))
@@ -401,24 +455,101 @@ def _resolve_topology_view(doc: Document, view: View,
     else:
         site_ids = [s for s in used_sites if s in site_by_id]
     graph.groups = [(sid, site_by_id[sid].name) for sid in site_ids]
-    used_domains = {e.domain for e in graph.edges if e.domain}
+    # domains[].members (BGP AS 等、機器単位の所属) を図のノードに対応付ける。
+    # 拠点を畳んだ図では機器は拠点ノードに、網は雲ノードに置き換わる
+    def _member_node(mid: str) -> Optional[str]:
+        if mid in device_by_id:
+            if view.collapse_sites:
+                return f"site__{device_by_id[mid].site}"
+            return mid
+        if mid in cloud_by_id:
+            return f"cloud__{mid}" if view.collapse_sites else mid
+        return None
+
+    # 機器単位のドメインは L3 の図 (logical を含むビュー) でだけ囲む。物理図・回線図には出さない
+    for dom in (doc.domains if "logical" in view.layers else []):
+        mapped = []
+        ifs: list[tuple[str, str]] = []
+        for mid in dom.members:
+            dev_id, ifname = parse_endpoint(mid)
+            nid = _member_node(dev_id)
+            if nid is None or nid not in nodes:
+                continue
+            if ifname is not None and not view.collapse_sites:
+                ifs.append((nid, ifname))  # IF 単位の所属 (その IF の線に沿って塗る)
+            elif nid not in mapped:
+                mapped.append(nid)
+        if mapped:
+            graph.domain_members[dom.id] = mapped
+        if ifs:
+            graph.domain_ifs[dom.id] = ifs
+    used_domains = ({e.domain for e in graph.edges if e.domain} | set(graph.domain_members)
+                    | set(graph.domain_ifs))
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
-    _ride_tunnels_on_circuits(graph, keep_lone_tunnels)
+    _ride_tunnels_on_circuits(graph)
+    _protocols_to_node_tags(graph)
+    _domain_protocol_tags(doc, graph)
     _bundle_parallel_cables(graph)
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
     return graph
 
 
-def _ride_tunnels_on_circuits(graph: RenderGraph, keep_lone: bool = False) -> None:
+def _infer_logical_if(doc: Document, dev: str, other: Optional[str],
+                      via: Optional[str]) -> Optional[str]:
+    """logical の端点 IF を、同じ2点 (via があれば機器と網) を結ぶ回線・配線から求める。"""
+    target = via or other
+    for link in doc.links:
+        if link.type not in ("wan-circuit", "lan-cable", "wireless"):
+            continue
+        eps = [parse_endpoint(ep) for ep in link.endpoints]
+        ids = [n for n, _ in eps]
+        if dev in ids and target in ids:
+            return next(i for n, i in eps if n == dev)
+    return None
+
+
+def _protocols_to_node_tags(graph: RenderGraph) -> None:
+    """L3 のつながりの線 (logical) を回線と重ねて描かない。
+
+    回線と同じ図で、同じ2点を結ぶ回線があれば L3 のつながりは回線が示すので
+    logical の線は消す (ネイバー関係はピアリングの線が示す)。
+    """
+    circuit_pairs = {frozenset((e.src, e.dst)) for e in graph.edges if e.type == "wan-circuit"}
+    if circuit_pairs:
+        graph.edges = [e for e in graph.edges
+                       if not (e.type == "logical" and frozenset((e.src, e.dst)) in circuit_pairs)]
+
+
+def _domain_protocol_tags(doc: Document, graph: RenderGraph) -> None:
+    """protocol を持つドメインの所属機器に、プロトコル名の札を付ける (雲には付けない)。"""
+    node_by_id = {n.id: n for n in graph.nodes}
+    for dom in doc.domains:
+        if dom.id not in graph.domains or dom.protocol is None:
+            continue
+        tag = PROTOCOL_LABELS.get(dom.protocol)
+        if tag is None:
+            continue
+        nids = list(graph.domain_members.get(dom.id, []))
+        nids += [n for n, _ in graph.domain_ifs.get(dom.id, [])]
+        nids += [n for e in graph.edges if e.domain == dom.id for n in (e.src, e.dst)]
+        for nid in nids:
+            node = node_by_id.get(nid)
+            # logical の説明から付いた札 (例: "BGP (DX上)") があれば重ねて付けない
+            if (node is not None and node.kind != "cloud"
+                    and not any(t == tag or t.startswith(tag + " ") for t in node.tags)):
+                node.tags.append(tag)
+
+
+def _ride_tunnels_on_circuits(graph: RenderGraph) -> None:
     """回線と同じ図に出るトンネルは、別の線にせず回線を包む「管」として描く。
 
     トンネルは回線の上を通る論理的な通り道で、別の物理経路ではない。via で
     雲に分割したトンネルの片側 (機器/拠点 – 雲) と同じ2点を結ぶ wan-circuit が
     あれば、その回線エッジに tunnels として載せ、トンネル側のエッジは消す。
-    対応する回線が図に無い側 (例: クラウド事業者側の終端) は描かない。拠点どうしを
-    結ぶトンネルそのものは論理構成図で見せる。ただし消すと機器が孤立する場合と、
-    経路図 (keep_lone) では管だけを単独で残す。
+    終端側に自社で契約した回線が無い区間 (例: AWS など、事業者自身の設備で
+    インターネットにつながる終端) は、管だけを雲から終端まで描く。回線が YAML に
+    無いことは実回線が無いことを意味しないため、トンネルの到達先は省かない。
     トンネル名は線の横に書かず、両端の名前を添えて凡例にまとめる (回線ラベルとの
     混在を避ける)。回線が1本も無い図 (論理構成図) では何もしない。
     """
@@ -451,12 +582,7 @@ def _ride_tunnels_on_circuits(graph: RenderGraph, keep_lone: bool = False) -> No
         edge.label = None  # 名前は凡例で示す
         edge.tunnels = [name]
         lone.append(edge)
-    connected = {n for e in kept for n in (e.src, e.dst)}
-    for edge in lone:
-        if keep_lone or not {edge.src, edge.dst} <= connected:
-            kept.append(edge)
-            connected |= {edge.src, edge.dst}
-    graph.edges = kept
+    graph.edges = kept + lone
     for name, names in ends.items():
         graph.tunnels.append(f"{name}：{' ⇄ '.join(names)}" if len(names) >= 2 else name)
 
@@ -566,6 +692,8 @@ def _orient_edges(doc: Document, graph: RenderGraph) -> None:
 
     adjacency: dict[str, set[str]] = defaultdict(set)
     for edge in graph.edges:
+        if edge.type == "peering":
+            continue  # ネイバー関係は上下の段の決め手にしない
         adjacency[edge.src].add(edge.dst)
         adjacency[edge.dst].add(edge.src)
 
@@ -617,9 +745,13 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
         id=view.id, title=view.title,
         layers=["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"],
         include_sites=sorted(involved_sites) or None)
-    # 経路がトンネルの片側 (回線の無い側) を通ることがあるため、管を単独でも残す
-    graph = _resolve_topology_view(doc, base_view, keep_lone_tunnels=True)
+    graph = _resolve_topology_view(doc, base_view)
     graph.title = view.title
+    # 経路図では経路を主役にするため、機器単位のドメインの囲みは描かない (札は残る)
+    graph.domain_members = {}
+    graph.domain_ifs = {}
+    used = {e.domain for e in graph.edges if e.domain}
+    graph.domains = {d: n for d, n in graph.domains.items() if d in used}
 
     # --- ノードの強調/淡色化 ---
     failed_nodes = set(path.failure)

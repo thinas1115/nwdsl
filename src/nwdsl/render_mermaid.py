@@ -9,13 +9,16 @@ from __future__ import annotations
 import re
 
 from .graph import with_member_edges, RenderGraph, RenderNode, domain_colors
+from .render_d2 import _with_domain_marks
 
 _EDGE_STYLES = {
     "lan-cable": "stroke:#4a4a4a,stroke-width:2px",
     "wireless": "stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4",
     "wan-circuit": "stroke:#1a73e8,stroke-width:4px",
     "tunnel": "stroke:#c79be0,stroke-width:10px",  # 管 (トンネル、またはトンネルが通る回線)
-    "logical": "stroke:#188038,stroke-width:2px,stroke-dasharray:3 3",
+    "logical": "stroke:#80868b,stroke-width:2px,stroke-dasharray:3 3",
+    "peering": "stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3",
+    "peer-via": "stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3",
     "segment": "stroke:#0f766e,stroke-width:1.5px",
 }
 
@@ -71,6 +74,8 @@ def _node_class(node: RenderNode) -> str:
 def _node_decl(node: RenderNode) -> str:
     key = _key(node.id)
     raw = f"✕障害\n{node.label}" if node.emphasis == "failed" else node.label
+    if node.tags:  # 機器で動くルーティングプロトコル (線ではなく機器に添える)
+        raw += "\n" + " ".join(f"〔{t}〕" for t in node.tags)
     label = _label(raw)
     if node.kind == "cloud":
         return f'{key}(("{label}"))'
@@ -80,6 +85,7 @@ def _node_decl(node: RenderNode) -> str:
 
 
 def render_mermaid(graph: RenderGraph) -> str:
+    graph = _with_domain_marks(graph)
     graph = with_member_edges(graph)
     lines: list[str] = ["flowchart TB"]
 
@@ -113,7 +119,7 @@ def render_mermaid(graph: RenderGraph) -> str:
         if not label_text and edge.domain and not edge.continuation:
             label_text = graph.domains.get(edge.domain)
         label = f'|"{_label(label_text)}"|' if label_text else ""
-        connector = "-->" if edge.directed else "---"
+        connector = "-->" if edge.directed else ("<-->" if edge.type == "peering" else "---")
         lines.append(f"  {_key(edge.src)} {connector}{label} {_key(edge.dst)}")
         if edge.emphasis is not None:
             emphasis_indices.setdefault(edge.emphasis, []).append(i)
@@ -142,7 +148,7 @@ def render_mermaid(graph: RenderGraph) -> str:
         color = dmap[dom]
         if dom in domain_indices:
             lines.append(f"  linkStyle {','.join(map(str, domain_indices[dom]))} "
-                         f"stroke:{color},stroke-width:2px,stroke-dasharray:3 3")
+                         f"stroke:{color},stroke-width:2px")
         lines.append(f"  classDef dom{k} fill:#ffffff,stroke:{color},color:{color}")
         lines.append(f"  class lg{k} dom{k}")
     if graph.tunnels:

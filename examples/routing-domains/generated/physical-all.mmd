@@ -1,0 +1,44 @@
+flowchart TB
+  subgraph sg_hq["本社"]
+    hq_rt01["hq-rt01<br>Cisco C8300"]
+    hq_core01["hq-core01<br>Catalyst 9500"]
+  end
+  subgraph sg_br["支店 (旧Cisco網)"]
+    br_rt01["br-rt01<br>Cisco ISR1100"]
+    br_l3sw01["br-l3sw01<br>Catalyst 9300"]
+  end
+  subgraph sg_dc["データセンター"]
+    dc_rt01["dc-rt01<br>Juniper MX204"]
+    dc_spine01["dc-spine01<br>Juniper QFX5120"]
+    dc_rt02["dc-rt02<br>Juniper MX204"]
+  end
+  subgraph sg_lab["検証ラボ"]
+    lab_rt01["lab-rt01<br>Yamaha RTX1300"]
+  end
+  ipvpn(("IP-VPN網"))
+  ipvpn ---|"キャリアA IP-VPN 1G<br>(Gi0/0/0)"| hq_rt01
+  ipvpn ---|"キャリアA IP-VPN 100M<br>(Gi0/0/0)"| br_rt01
+  ipvpn ---|"キャリアA IP-VPN 10G<br>(xe-0/0/0)"| dc_rt01
+  ipvpn ---|"キャリアA IP-VPN 100M<br>(lan2)"| lab_rt01
+  hq_rt01 ---|"10G"| hq_core01
+  br_rt01 ---|"1G"| br_l3sw01
+  dc_rt01 ---|"10G"| dc_spine01
+  dc_spine01 ---|"10G"| dc_rt02
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class hq_rt01,br_rt01,dc_rt01,lab_rt01,dc_rt02 role_router
+  class ipvpn node_cloud
+  class hq_core01,br_l3sw01,dc_spine01 role_l3switch
+  linkStyle 0,1,2,3 stroke:#1a73e8,stroke-width:4px
+  linkStyle 4,5,6,7 stroke:#4a4a4a,stroke-width:2px

@@ -1,0 +1,127 @@
+# routing-domains: 拠点ごとに IGP が異なる構成 (OSPF / EIGRP / IS-IS / RIP)
+#   ルーティングドメインの描き方の見本。各拠点の IGP は domains[].members で囲み、
+#   拠点間は IP-VPN 上の BGP (事業者 AS と eBGP) で結ぶ
+nwdsl: "0.1"
+
+network:
+  name: routing-domains
+  description: 拠点ごとに異なる IGP を BGP で束ねる構成
+
+sites:
+  - {id: hq,  name: 本社}
+  - {id: br,  name: 支店 (旧Cisco網)}
+  - {id: dc,  name: データセンター}
+  - {id: lab, name: 検証ラボ}
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, description: IP-VPN, ipv4: 172.16.0.1/30}
+      - {name: Gi0/0/1, description: コアへ, ipv4: 10.1.0.1/30}
+  - id: hq-core01
+    site: hq
+    role: l3switch
+    platform: Catalyst 9500
+    interfaces:
+      - {name: Te1/0/1, description: rt01へ, ipv4: 10.1.0.2/30}
+      - {name: Vlan10, ipv4: 10.1.10.1/24, segment: hq-lan}
+  - id: br-rt01
+    site: br
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - {name: Gi0/0/0, description: IP-VPN, ipv4: 172.16.0.5/30}
+      - {name: Gi0/0/1, description: L3SWへ, ipv4: 10.2.0.1/30}
+  - id: br-l3sw01
+    site: br
+    role: l3switch
+    platform: Catalyst 9300
+    interfaces:
+      - {name: Gi1/0/1, description: rt01へ, ipv4: 10.2.0.2/30}
+      - {name: Vlan20, ipv4: 10.2.20.1/24, segment: br-lan}
+  - id: dc-rt01
+    site: dc
+    role: router
+    platform: Juniper MX204
+    redundancy_group: dc-edge
+    interfaces:
+      - {name: xe-0/0/0, description: IP-VPN, ipv4: 172.16.0.9/30}
+      - {name: xe-0/0/1, description: スパインへ, ipv4: 10.3.0.1/31}
+  - id: dc-rt02
+    site: dc
+    role: router
+    platform: Juniper MX204
+    redundancy_group: dc-edge
+    interfaces:
+      - {name: xe-0/0/1, description: スパインへ, ipv4: 10.3.0.3/31}
+  - id: dc-spine01
+    site: dc
+    role: l3switch
+    platform: Juniper QFX5120
+    interfaces:
+      - {name: xe-0/0/1, description: rt01へ, ipv4: 10.3.0.0/31}
+      - {name: xe-0/0/2, description: rt02へ, ipv4: 10.3.0.2/31}
+      - {name: irb.30, ipv4: 10.3.30.1/24, segment: dc-srv}
+  - id: lab-rt01
+    site: lab
+    role: router
+    platform: Yamaha RTX1300
+    interfaces:
+      - {name: lan2, description: IP-VPN, ipv4: 172.16.0.13/30}
+      - {name: lan1, ipv4: 10.4.40.1/24, segment: lab-lan}
+
+clouds:
+  - {id: ipvpn, name: IP-VPN網, kind: wan}
+
+circuits:
+  - {id: cct-hq,  provider: キャリアA, service: IP-VPN, bandwidth: 1G}
+  - {id: cct-br,  provider: キャリアA, service: IP-VPN, bandwidth: 100M}
+  - {id: cct-dc,  provider: キャリアA, service: IP-VPN, bandwidth: 10G}
+  - {id: cct-lab, provider: キャリアA, service: IP-VPN, bandwidth: 100M}
+
+links:
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"], circuit: cct-hq}
+  - {type: wan-circuit, endpoints: ["br-rt01:Gi0/0/0", "ipvpn"], circuit: cct-br}
+  - {type: wan-circuit, endpoints: ["dc-rt01:xe-0/0/0", "ipvpn"], circuit: cct-dc}
+  - {type: wan-circuit, endpoints: ["lab-rt01:lan2", "ipvpn"], circuit: cct-lab}
+  - {type: lan-cable, endpoints: ["hq-rt01:Gi0/0/1", "hq-core01:Te1/0/1"], speed: 10G}
+  - {type: lan-cable, endpoints: ["br-rt01:Gi0/0/1", "br-l3sw01:Gi1/0/1"], speed: 1G}
+  - {type: lan-cable, endpoints: ["dc-rt01:xe-0/0/1", "dc-spine01:xe-0/0/1"], speed: 10G}
+  - {type: lan-cable, endpoints: ["dc-rt02:xe-0/0/1", "dc-spine01:xe-0/0/2"], speed: 10G}
+  # 拠点内の IGP 隣接 (同じ2点のつながり。プロトコルは domains 側で示す)
+  - {type: logical, endpoints: ["hq-rt01", "hq-core01"], domain: ospf-hq}
+  - {type: logical, endpoints: ["br-rt01", "br-l3sw01"], domain: eigrp-br}
+  - {type: logical, endpoints: ["dc-rt01", "dc-spine01"], domain: isis-dc}
+  - {type: logical, endpoints: ["dc-rt02", "dc-spine01"], domain: isis-dc}
+  # 拠点間: IP-VPN 経由の BGP (各拠点の IGP 経路を BGP で交換する)
+  - {type: logical, endpoints: ["hq-rt01", "br-rt01"], via: ipvpn, description: BGP}
+  - {type: logical, endpoints: ["hq-rt01", "dc-rt01"], via: ipvpn, description: BGP}
+  - {type: logical, endpoints: ["hq-rt01", "lab-rt01"], via: ipvpn, description: BGP}
+
+domains:
+  # link.domain で書くドメイン (隣接の線を色分けし、両端を囲む)
+  - {id: ospf-hq,  name: OSPF Area 0,      protocol: ospf}
+  - {id: eigrp-br, name: EIGRP AS 100,     protocol: eigrp}
+  - {id: isis-dc,  name: IS-IS Level-2,    protocol: isis}
+  # members で書くドメイン (機器単位の所属は機器ID、IF 単位は "機器ID:IF名")
+  - {id: rip-lab,  name: RIPv2,            protocol: rip, members: ["lab-rt01:lan1"]}   # IF 単位
+  - {id: as-carrier, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}
+
+segments:
+  - {id: hq-lan,  site: hq,  vlan: 10, ipv4: 10.1.10.0/24, name: 本社LAN}
+  - {id: br-lan,  site: br,  vlan: 20, ipv4: 10.2.20.0/24, name: 支店LAN}
+  - {id: dc-srv,  site: dc,  vlan: 30, ipv4: 10.3.30.0/24, name: DCサーバ}
+  - {id: lab-lan, site: lab, vlan: 40, ipv4: 10.4.40.0/24, name: ラボLAN}
+
+views:
+  - id: physical-all
+    title: 全体物理構成図
+    layers: [lan-cable, wan-circuit]
+    order: declared
+  - id: logical-all
+    title: 全体論理構成図 (ルーティングドメイン)
+    layers: [logical]
+    order: declared

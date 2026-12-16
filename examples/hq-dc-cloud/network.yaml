@@ -135,9 +135,15 @@ links:
     via: internet
     description: Site-to-Site VPN (DX障害時のバックアップ)
   # 論理隣接
-  - {type: logical, endpoints: ["hq-rt01", "dc-rt01"], via: wide-ether, description: OSPF}
-  - {type: logical, endpoints: ["hq-rt02", "dc-rt01"], via: wide-ether, description: OSPF}
+  - {type: logical, endpoints: ["hq-rt01", "dc-rt01"], via: wide-ether, domain: ospf-wan}
+  - {type: logical, endpoints: ["hq-rt02", "dc-rt01"], via: wide-ether, domain: ospf-wan}
   - {type: logical, endpoints: ["dc-rt01", "aws-vgw01"], description: BGP (DX上)}
+
+# ---- ルーティングドメイン ----
+domains:
+  - {id: ospf-wan, name: OSPF Area 0, protocol: ospf}   # 広域Ether 側の IF だけがエリアに入る (link の domain)
+  - {id: as-own,   name: BGP AS 65000, protocol: bgp, members: [dc-rt01]}
+  - {id: as-aws,   name: BGP AS 64512 (AWS), protocol: bgp, members: [aws-vgw01]}
 
 segments:
   - {id: hq-users, site: hq, vlan: 100, ipv4: 10.10.100.0/24, name: 本社ユーザ}

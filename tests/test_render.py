@@ -45,13 +45,13 @@ def test_collapse_sites_folds_devices(doc):
     assert g.tunnels == ["IPsec バックアップVPN：本社 ⇄ 大阪支店"]
 
 
-def test_tunnel_without_carrier_circuit_is_left_to_logical_view():
-    """回線の無い側 (AWS) のトンネル区間は WAN 概要図に描かず、論理構成図に任せる。
-    経路図では経路がその区間を通るため管を単独で残す。"""
+def test_tunnel_without_carrier_circuit_reaches_end_through_cloud():
+    """終端側 (AWS) に自社契約の回線が無くても、管は雲を通って終端まで描く。"""
     d = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
     g = resolve_view(d, _view(d, "overview"))
-    assert not [e for e in g.edges if e.type == "tunnel"]
-    assert [frozenset((e.src, e.dst)) for e in g.edges if e.tunnels] == [
+    assert [frozenset((e.src, e.dst)) for e in g.edges if e.type == "tunnel"] == [
+        frozenset(("cloud__internet", "site__aws"))]
+    assert [frozenset((e.src, e.dst)) for e in g.edges if e.tunnels and e.type != "tunnel"] == [
         frozenset(("cloud__internet", "site__dc"))]
     p = resolve_view(d, _view(d, "path-dx-fail"))
     lone = [e for e in p.edges if e.type == "tunnel"]
@@ -226,11 +226,20 @@ def test_via_routes_logical_through_cloud(doc):
     """via指定のBGPピアは網の雲を通して2分割で描かれる。"""
     g = resolve_view(doc, _view(doc, "logical-all"))
     assert "ipvpn" in {n.id for n in g.nodes}       # 論理図にも網が現れる
-    logical = [e for e in g.edges if e.type == "logical"]
+    logical = [e for e in g.edges if e.type == "peer-via"]
     pairs = {frozenset((e.src, e.dst)) for e in logical}
     assert frozenset(("hq-rt01", "ipvpn")) in pairs
     assert frozenset(("ipvpn", "osk-rt01")) in pairs
-    assert any(e.continuation for e in logical)      # 後半はラベル抑止フラグ付き
+    # 論理だけの図では、各機器から網へ緑の破線を1本ずつ (プロトコル名と WAN 側 IF 付き)。
+    # 拠点同士を直接結ぶ線は足さない
+    assert all(e.label == "BGP" for e in logical)
+    assert {e.src_label or e.dst_label for e in logical} >= {"Gi0/0/0"}
+    assert not [e for e in g.edges if e.type == "peering"]
+    nodes = {n.id: n for n in g.nodes}
+    assert nodes["hq-rt01"].tags == ["BGP"] and nodes["osk-rt01"].tags == ["BGP"]
+    assert nodes["ipvpn"].tags == []
+    # 同じ雲へ向かう同一機器の線は1本にまとまる (hq-rt01 は大阪・名古屋の2ピア)
+    assert len([e for e in logical if frozenset((e.src, e.dst)) == frozenset(("hq-rt01", "ipvpn"))]) == 1
 
 
 def test_domains_coloring_and_legend():
@@ -245,7 +254,7 @@ def test_domains_coloring_and_legend():
     d2 = render_d2(g)
     assert "凡例" in d2 and "OSPF Area 1" in d2
     svg_out = __import__("nwdsl.render_svg", fromlist=["render_svg"]).render_svg(g)
-    assert 'class="domain-hull"' in svg_out   # 面塗り (段階2)
+    assert 'class="domain-band"' in svg_out   # エリアに入る線に沿った帯
     assert "凡例" in svg_out
     mmd = render_mermaid(g)
     assert "legend" in mmd and "classDef dom0" in mmd
@@ -313,3 +322,66 @@ def test_path_view_d2_output(doc):
     assert " -> " in out          # 経路は矢印付き
     assert "✕障害" in out          # 障害ラベル
     assert "style.opacity: 0.3" in out  # 淡色化ノード
+
+
+def test_protocol_tags_drawn_on_devices(doc):
+    """プロトコル名は線のラベルではなく機器の札 (内蔵SVG) / 機器名の下の〔〕(D2) になる。"""
+    from nwdsl.render_svg import render_svg, TAG_COLOR
+    g = resolve_view(doc, _view(doc, "logical-all"))
+    svg = render_svg(g)
+    assert svg.count(f'stroke="{TAG_COLOR}" stroke-width="1.2"') == 4  # hq-rt01 / hq-rt02 (AS 65001) / osk-rt01 / ngy-rt01
+    assert 'stroke-dasharray="3 3"' not in svg      # 緑の点線 (回線のような線) は無い
+    d2 = render_d2(g)
+    assert "〔BGP AS 65002〕" in d2 and "〔BGP〕" not in d2  # AS の表示があれば〔BGP〕は重ねない
+    assert '-- ngy.n_ngy_rt01: "BGP"' in d2 or 'n_ngy_rt01 -- ' in d2  # 網から機器へのネイバーの線
+    # 回線と同じ図では、網経由のネイバーは拠点同士の両矢印で描く (回線の線と区別する)
+    go = resolve_view(doc, _view(doc, "path-normal"))
+    assert {frozenset((e.src, e.dst)) for e in go.edges if e.type == "peering"}
+
+
+def test_domain_members_are_enclosed_in_logical_views_only():
+    """BGP AS のような機器単位のドメイン (members) は論理図で囲み、物理図・経路図には出さない。"""
+    from nwdsl.render_svg import render_svg
+    d = load_document(SAMPLE)
+    g = resolve_view(d, _view(d, "logical-all"))
+    assert g.domain_members["as-hq"] == ["hq-rt01", "hq-rt02"]
+    assert g.domain_members["as-ipvpn"] == ["ipvpn"]
+    assert "BGP AS 65001" in render_svg(g)
+    assert "〔BGP AS 65001〕" in render_d2(g) and "〔BGP AS 65001〕" in render_mermaid(g)
+    for vid in ("physical-all", "wan-overview", "path-normal"):
+        assert not resolve_view(d, _view(d, vid)).domain_members
+
+
+def test_protocol_domains_tag_members():
+    """EIGRP / IS-IS / RIP なども同じ囲みと札で描ける。札は説明由来の札と重複しない。"""
+    d = load_document(SAMPLE.parent.parent / "routing-domains" / "network.yaml")
+    g = resolve_view(d, _view(d, "logical-all"))
+    tags = {n.id: n.tags for n in g.nodes}
+    assert tags["br-l3sw01"] == ["EIGRP"]
+    assert tags["dc-spine01"] == ["IS-IS"]
+    assert tags["lab-rt01"] == ["RIP"]
+    assert tags["hq-rt01"] == ["OSPF"]
+    # IF 単位の所属 ("機器:IF") は、その IF の線に沿って塗る
+    assert g.domain_ifs["rip-lab"] == [("lab-rt01", "lan1")]
+    # ネイバー関係は L3 の線とは別のピアリングの線 (プロトコル名付き) で示す
+    peers = {frozenset((e.src, e.dst)): e.label for e in g.edges if e.type == "peer-via"}
+    assert peers[frozenset(("lab-rt01", "ipvpn"))] == "BGP"
+    assert set(g.domains) == {"ospf-hq", "eigrp-br", "isis-dc", "rip-lab", "as-carrier"}
+    h = load_document(SAMPLE.parent.parent / "hq-dc-cloud" / "network.yaml")
+    gh = resolve_view(h, _view(h, "logical-all"))
+    assert {n.id: n.tags for n in gh.nodes}["aws-vgw01"] == ["BGP"]
+    # WAN 側 IF は回線から補い、IF 名と IP を消さない
+    assert "Gi0/0/0: 10.255.0.1/29" in {n.id: n.label for n in gh.nodes}["hq-rt01"]
+
+
+def test_peering_via_cloud_one_line_per_device():
+    """論理だけの図では、網経由のネイバーは各機器から網へ1本ずつ (ハブ&スポークでも交差しない)"""
+    import re
+    from nwdsl.render_svg import render_svg
+    d = load_document(SAMPLE.parent.parent / "branch-20" / "network.yaml")
+    g = resolve_view(d, _view(d, "logical-overview"))
+    assert not [e for e in g.edges if e.type in ("peering", "logical")]
+    via = [e for e in g.edges if e.type == "peer-via"]
+    assert len(via) == 20  # 20 拠点 → 網へ 1 本ずつ
+    svg = render_svg(g)
+    assert len(re.findall(r'fill="#188038"[^>]*>BGP</text>', svg)) == 20

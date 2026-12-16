@@ -20,7 +20,9 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
@@ -45,6 +47,5 @@ lbl_3 -- n_site__hq {class: edge-wan-circuit}
 lbl_4: "NTT西 フレッツ光 + OCN 1G" {class: edge-label}
 n_cloud__internet -- lbl_4 {class: edge-wan-circuit}
 lbl_4 -- n_site__osk {class: edge-wan-circuit}
-n_cloud__ipvpn -- n_site__hq: "BGP" {class: edge-logical}
-n_cloud__ipvpn -- n_site__osk: "BGP" {class: edge-logical}
-n_cloud__ipvpn -- n_site__ngy: "BGP" {class: edge-logical}
+n_site__hq <-> n_site__osk: "BGP" {class: edge-peering}
+n_site__hq <-> n_site__ngy: "BGP" {class: edge-peering}

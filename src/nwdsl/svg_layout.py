@@ -120,7 +120,7 @@ class _Sub:
 
         # 冗長グループ (HSRP/VRRPペア・スタック) 内の接続はランク差を生まない (同一段に並べる)
         edges = [e for e in self.edges
-                 if not (grp(e.src) and grp(e.src) == grp(e.dst))]
+                 if not (grp(e.src) and grp(e.src) == grp(e.dst)) and e.type != "peering"]
         groups: dict[str, list[str]] = defaultdict(list)
         for nid in self.nodes:
             if grp(nid):
@@ -543,9 +543,12 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
             continue
         (site_members[n.site] if n.site else floor_nodes).append(n)
 
-    def internal(members: list[RenderNode]) -> list[RenderEdge]:
+    def internal(members: list[RenderNode], site: bool = True) -> list[RenderEdge]:
         ids = {m.id for m in members}
-        return [e for e in graph.edges if e.src in ids and e.dst in ids]
+        # 拠点枠の無いノード群 (拠点を畳んだ図の拠点ノード等) どうしのネイバー関係は、
+        # 段組みに混ぜず空域の線として描く
+        return [e for e in graph.edges if e.src in ids and e.dst in ids
+                and (site or e.type != "peering")]
 
     # ---- 領域 (拠点 or 非グループ集合) をサブレイアウト ----
     units: list[tuple[Optional[str], Optional[str], _Sub]] = []  # (site_id, label, sub)
@@ -554,7 +557,7 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
         if members:
             units.append((sid, label, _Sub(members, internal(members))))
     if floor_nodes:
-        units.append((None, None, _Sub(floor_nodes, internal(floor_nodes))))
+        units.append((None, None, _Sub(floor_nodes, internal(floor_nodes, site=False))))
 
     cross = [e for e in graph.edges
              if e not in [r.edge for _, _, s in units for r in s.routed]]
@@ -572,6 +575,8 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
     meta_edges = 0
     ring_cross: list[RenderEdge] = []
     for e in graph.edges:
+        if e.type == "peering":
+            continue
         ui, uj = unit_of.get(e.src), unit_of.get(e.dst)
         if ui is not None and uj is not None and ui != uj:
             meta[ui].add(uj)
@@ -646,8 +651,31 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if not ((e.src in gp or e.src in cloud_ids) and (e.dst in gp or e.dst in cloud_ids)):
             continue
         routable.append(i)
-        attach[e.src].append((_want_x(e.dst), i, "src"))
-        attach[e.dst].append((_want_x(e.src), i, "dst"))
+
+    # ---- ネイバー関係の束: 1台が同じプロトコルで3台以上と張るピアリング (ハブ&スポーク等) は、
+    #      ハブから出る1本の幹と各ピアへの枝で描く。1本ずつ引くと線と番号札が対向数ぶん増えて読めない
+    bus_of: dict[int, tuple[str, int]] = {}  # edge index -> (ハブ node_id, 代表 edge index)
+    by_end: dict[tuple[str, Optional[str]], list[int]] = defaultdict(list)
+    for i in routable:
+        e = cross[i]
+        if e.type == "peering":
+            by_end[(e.src, e.label)].append(i)
+            by_end[(e.dst, e.label)].append(i)
+    for (hub, _), idxs in sorted(by_end.items(), key=lambda kv: (-len(kv[1]), kv[0][0])):
+        free = [i for i in idxs if i not in bus_of]
+        if len(free) >= 3:
+            for i in free:
+                bus_of[i] = (hub, free[0])
+
+    def _hub_end(i: int) -> str:
+        return "src" if cross[i].src == bus_of[i][0] else "dst"
+
+    for i in routable:
+        e = cross[i]
+        for end, other in (("src", e.dst), ("dst", e.src)):
+            if i in bus_of and end == _hub_end(i) and bus_of[i][1] != i:
+                continue  # 幹はハブから1本だけ出す (代表のポートを共有する)
+            attach[getattr(e, end)].append((_want_x(other), i, end))
     end_x: dict[tuple[int, str], float] = {}
     for nid, items in attach.items():
         items.sort()
@@ -660,6 +688,9 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             x0, _, w0, _ = gp[nid]
         for k, (_, i, end) in enumerate(items):
             end_x[(i, end)] = x0 + w0 * (k + 1) / (len(items) + 1)
+    for i, (hub, rep) in bus_of.items():
+        if (rep, _hub_end(rep)) in end_x:
+            end_x[(i, _hub_end(i))] = end_x[(rep, _hub_end(rep))]
 
     # ラベル帯を縦に貫く線 (拠点側の端点から下りる縦線) の x 座標
     band_xs = [(i, end_x[(i, end)]) for i in routable for end in ("src", "dst")
@@ -680,6 +711,15 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             continue
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
         lo, hi = min(xa, xb) - 6, max(xa, xb) + 6
+        if i in bus_of:
+            rep = bus_of[i][1]
+            if rep != i and rep in lane_of:
+                lane_of[i] = lane_of[rep]  # 束の枝は幹と同じ横線を共有する
+                sky.append((i, e))
+                continue
+            members = [j for j, (_, r) in bus_of.items() if r == rep]
+            xs = [end_x[(j, end)] for j in members for end in ("src", "dst") if (j, end) in end_x]
+            lo, hi = min(xs) - 6, max(xs) + 6
         for li, intervals in enumerate(lanes):
             if all(hi < a or lo > b for a, b in intervals):
                 intervals.append((lo, hi))
@@ -689,7 +729,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             lanes.append([(lo, hi)])
             lane_of[i] = len(lanes) - 1
         sky.append((i, e))
-        if e.label:
+        if e.label and (i not in bus_of or bus_of[i][1] == i):  # 束の名前は幹に1つだけ
             # ラベルは機器側端点の縦線上に置く。機器同士のエッジなら中間点
             if e.src in cloud_ids:
                 anchor = xb
@@ -730,6 +770,8 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 badge_row_of[i] = len(badge_rows) - 1
             continue
         label_anchor[i] = center
+        if e.type == "peering":
+            continue  # ピアリングの名前は帯ではなく2台を結ぶ横線の上に置く (下で配置)
         llo, lhi = center - w / 2 - 6, center + w / 2 + 6
         # ラベル同士の重なりは禁止 (他の縦線を跨がない位置は上で選んである)
         for ri, intervals in enumerate(label_rows):
@@ -760,6 +802,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         else:
             _shift(sub, ux, units_y, out)
     box_of_site = {b.site_id: b for b in out.site_boxes}
+    peer_labels: list[tuple[float, float, float]] = []
     for i, e in sky:
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
         lane_y = sky_top + lane_of[i] * SKY_LANE_H
@@ -770,6 +813,19 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 return [(x, cloud_y + CLOUD_H)]
             p = out.placed[nid]
             box = box_of_site.get(p.node.site or "")
+            if box is None and p.y > units_y + 4:
+                # 拠点枠の無い深い段のノード (拠点を畳んだ図の、別の拠点の先にある拠点など)。
+                # 真上に抜けると上段のノードと、そこから下りる線を貫くため、
+                # 横から出て上段のノードの外側を回って空域へ上がる
+                above = [q for q in out.placed.values()
+                         if q.node.id not in cloud_ids and q.y + q.h <= p.y
+                         and q.x < p.x + p.w + 40 and q.x + q.w > p.x - 40]
+                cy = p.y + p.h / 2
+                right = max([q.x + q.w for q in above] + [p.x + p.w]) + 18
+                left = min([q.x for q in above] + [p.x]) - 18
+                if right - x <= x - left:
+                    return [(p.x + p.w, cy), (right, cy)]
+                return [(p.x, cy), (left, cy)]
             first_row_y = (box.y + SITE_TITLE_H + SITE_PAD + 4) if box else None
             if box is None or p.y <= first_row_y:
                 return [(x, p.y)]  # 最上段: 真上に抜けて良い
@@ -784,10 +840,41 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         xb_eff = dst_leg[-1][0]
         pts = src_leg + [(xa_eff, lane_y), (xb_eff, lane_y)] + list(reversed(dst_leg))
         r = RoutedEdge(e, pts)
+        # 空域を通る線でも、機器側の端に IF 名を添える (論理図の WAN 側 IF)
+        if e.src_label and e.src not in cloud_ids:
+            r.src_port_label = (pts[0][0], pts[0][1] - 18, e.src_label)
+        if e.dst_label and e.dst not in cloud_ids:
+            r.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
+        if e.type == "peering" and e.label and i not in badge_row_of:
+            # ネイバー関係の名前 (BGP 等) は、2台を結ぶ横線の上に白抜きで置く
+            w = text_w(e.label, 12.5) + 12
+            lo, hi = min(xa_eff, xb_eff), max(xa_eff, xb_eff)
+            cx = (lo + hi) / 2
+            if i in bus_of:
+                if bus_of[i][1] != i:
+                    out.routed.append(r)
+                    continue  # 束の枝には名前を付けない
+                members = [j for j, (_, rr) in bus_of.items() if rr == i]
+                hx = end_x[(i, _hub_end(i))]
+                far = [end_x[(j, "dst" if _hub_end(j) == "src" else "src")] for j in members]
+                lo, hi = min(far + [hx]), max(far + [hx])
+                cx = hx + (w / 2 + 10 if sum(far) / len(far) >= hx else -(w / 2 + 10))
+            for _ in range(8):
+                if not any(abs(lane_y - py) < 18 and abs(cx - px) < (w + pw) / 2 + 6
+                           for px, py, pw in peer_labels):
+                    break
+                cx += w + 8
+                if cx > hi - w / 2:
+                    cx = lo + w / 2 + 4
+            peer_labels.append((cx, lane_y, w))
+            r.label_box = (cx - w / 2, lane_y - 9, w, 18)
         if i in label_row_of and e.label:
             w = max(text_w(s, 12.5) for s in e.label.split("\n")) + 12
             h = 18 * len(e.label.split("\n")) + 6
-            r.label_box = (label_anchor[i] - w / 2,
+            # 深い段の機器は横から回り込んで空域へ上がるので、ラベルも実際に上がる縦線に合わせる
+            shift = (xb_eff - xb if e.src in cloud_ids
+                     else xa_eff - xa if e.dst in cloud_ids else 0.0)
+            r.label_box = (label_anchor[i] + shift - w / 2,
                            label_top + label_row_of[i] * LABEL_ROW_H, w, h)
         if i in badge_row_of:
             r.badge = (label_anchor[i], badge_top + badge_row_of[i] * BADGE_ROW_H + BADGE_ROW_H / 2, 0)

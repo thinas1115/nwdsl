@@ -20,17 +20,19 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
 s_hq: "本社" {
   class: group-site
   label.near: outside-top-left
-  n_hq_fw01: "hq-fw01\nPalo Alto PA-3410\neth1/3: 192.168.100.1/24" {class: role-firewall}
-  n_hq_core01: "hq-core01\nCatalyst 9500\nVlan10: 10.1.10.2/24\nVlan20: 10.1.20.2/24" {class: role-l3switch; width: 180}
+  n_hq_fw01: "hq-fw01\nPalo Alto PA-3410\neth1/2: 10.1.255.1/29\neth1/3: 192.168.100.1/24" {class: role-firewall; width: 180}
+  n_hq_core01: "hq-core01\nCatalyst 9500\nTe1/0/1: 10.1.255.2/29\nTe1/0/2: 10.1.254.1/30\nVlan10: 10.1.10.2/24\nVlan20: 10.1.20.2/24" {class: role-l3switch; width: 270}
   n_hq_fw02: "hq-fw02\nPalo Alto PA-3410" {class: role-firewall}
-  n_hq_core02: "hq-core02\nCatalyst 9500\nVlan10: 10.1.10.3/24\nVlan20: 10.1.20.3/24" {class: role-l3switch; width: 180}
+  n_hq_core02: "hq-core02\nCatalyst 9500\nTe1/0/1: 10.1.255.3/29\nTe1/0/2: 10.1.254.2/30\nVlan10: 10.1.10.3/24\nVlan20: 10.1.20.3/24" {class: role-l3switch; width: 180}
   n_hq_rt01: "hq-rt01\nCisco ISR4451" {class: role-router}
   n_seg__hq_server: "本社サーバ\nVLAN 10 / 10.1.10.0/24" {class: node-segment; width: 180}
   n_seg__hq_client: "本社クライアント\nVLAN 20 / 10.1.20.0/24" {class: node-segment; width: 180}
@@ -40,17 +42,17 @@ s_hq: "本社" {
 s_osk: "大阪支店" {
   class: group-site
   label.near: outside-top-left
-  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/1/0: 10.9.1.1/24" {class: role-router}
+  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/0/0: 172.16.255.5/30\nGi0/1/0: 10.9.1.1/24" {class: role-router}
   n_seg__osk_lan: "大阪LAN\nVLAN 1 / 10.9.1.0/24" {class: node-segment}
 }
 
-n_ipvpn: "　NTT Com IP-VPN網　" {class: node-cloud}
+n_ipvpn: "　NTT Com IP-VPN網　" {class: node-cloud; width: 180}
 
-s_hq.n_hq_fw01 -- s_hq.n_hq_core01: "OSPF Area 0" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_fw02 -- s_hq.n_hq_core02: "OSPF Area 0" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_core01 -- s_hq.n_hq_core02: "OSPF Area 0" {class: edge-logical; style.stroke: "#e8710a"}
-n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-logical}
-n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-logical}
+s_hq.n_hq_fw01 -- s_hq.n_hq_core01: "OSPF Area 0" {class: edge-logical; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"; style.stroke: "#e8710a"}
+s_hq.n_hq_fw02 -- s_hq.n_hq_core02: "OSPF Area 0" {class: edge-logical; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"; style.stroke: "#e8710a"}
+s_hq.n_hq_core01 -- s_hq.n_hq_core02: "OSPF Area 0" {class: edge-logical; source-arrowhead.label: "Te1/0/2"; target-arrowhead.label: "Te1/0/2"; style.stroke: "#e8710a"}
+n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
+n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
 s_hq.n_hq_core01 -- s_hq.n_seg__hq_server {class: edge-segment; source-arrowhead.label: "Vlan10"}
 s_hq.n_hq_core02 -- s_hq.n_seg__hq_server {class: edge-segment; source-arrowhead.label: "Vlan10"}
 s_hq.n_hq_core01 -- s_hq.n_seg__hq_client {class: edge-segment; source-arrowhead.label: "Vlan20"}

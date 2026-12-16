@@ -20,7 +20,9 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
@@ -31,12 +33,12 @@ s_hq: "本社" {
   n_hq_fw01: "hq-fw01\nPA-3410" {class: role-firewall}
   n_hq_rt02: "hq-rt02\nCisco ISR4451" {class: role-router}
   n_hq_fw02: "hq-fw02\nPA-3410" {class: role-firewall}
-  n_hq_core01: "hq-core01\nCatalyst 9500\nVlan20: 10.50.20.2/24" {class: role-l3switch}
-  n_hq_core02: "hq-core02\nCatalyst 9500\nVlan20: 10.50.20.3/24" {class: role-l3switch}
-  n_hq_dist01: "hq-dist01\nCatalyst 9300\nVlan101: 10.50.11.1/24" {class: role-l3switch}
-  n_hq_dist02: "hq-dist02\nCatalyst 9300\nVlan102: 10.50.12.1/24" {class: role-l3switch}
-  n_hq_dist03: "hq-dist03\nCatalyst 9300\nVlan103: 10.50.13.1/24" {class: role-l3switch}
-  n_hq_dist04: "hq-dist04\nCatalyst 9300\nVlan104: 10.50.14.1/24" {class: role-l3switch}
+  n_hq_core01: "hq-core01\nCatalyst 9500\nVlan20: 10.50.20.2/24" {class: role-l3switch; width: 540}
+  n_hq_core02: "hq-core02\nCatalyst 9500\nVlan20: 10.50.20.3/24" {class: role-l3switch; width: 450}
+  n_hq_dist01: "hq-dist01\nCatalyst 9300\nVlan101: 10.50.11.1/24" {class: role-l3switch; width: 180}
+  n_hq_dist02: "hq-dist02\nCatalyst 9300\nVlan102: 10.50.12.1/24" {class: role-l3switch; width: 180}
+  n_hq_dist03: "hq-dist03\nCatalyst 9300\nVlan103: 10.50.13.1/24" {class: role-l3switch; width: 180}
+  n_hq_dist04: "hq-dist04\nCatalyst 9300\nVlan104: 10.50.14.1/24" {class: role-l3switch; width: 180}
   n_seg__hq_srv: "本社サーバ\nVLAN 20 / 10.50.20.0/24" {class: node-segment; width: 180}
   n_seg__hq_fl1: "本社1Fユーザ\nVLAN 101 / 10.50.11.0/24" {class: node-segment}
   n_seg__hq_fl2: "本社2Fユーザ\nVLAN 102 / 10.50.12.0/24" {class: node-segment}
@@ -48,7 +50,7 @@ s_osk: "大阪支社" {
   class: group-site
   label.near: outside-top-left
   n_osk_rt01: "osk-rt01\nCisco ISR4331" {class: role-router}
-  n_osk_core01: "osk-core01\nCatalyst 9300\nVlan100: 10.51.10.1/24" {class: role-l3switch}
+  n_osk_core01: "osk-core01\nCatalyst 9300\nVlan100: 10.51.10.1/24" {class: role-l3switch; width: 180}
   n_osk_rt02: "osk-rt02\nCisco ISR4331" {class: role-router}
   n_seg__osk_lan: "大阪ユーザ\nVLAN 100 / 10.51.10.0/24" {class: node-segment}
 }
@@ -60,26 +62,26 @@ s_ngy: "名古屋営業所" {
   n_seg__ngy_lan: "名古屋ユーザ\nVLAN 100 / 10.52.10.0/24" {class: node-segment}
 }
 
-n_ipvpn: "　IP-VPN網　" {class: node-cloud}
+n_ipvpn: "　IP-VPN網　" {class: node-cloud; width: 270}
 
-s_hq.n_hq_rt01 -- s_hq.n_hq_fw01: "OSPF Area 0 (バックボーン)" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_rt02 -- s_hq.n_hq_fw02: "OSPF Area 0 (バックボーン)" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_fw01 -- s_hq.n_hq_core01: "OSPF Area 0 (バックボーン)" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_fw02 -- s_hq.n_hq_core02: "OSPF Area 0 (バックボーン)" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_core01 -- s_hq.n_hq_core02: "OSPF Area 0 (バックボーン)" {class: edge-logical; style.stroke: "#e8710a"}
-s_hq.n_hq_core01 -- s_hq.n_hq_dist01: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core02 -- s_hq.n_hq_dist01: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core01 -- s_hq.n_hq_dist02: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core02 -- s_hq.n_hq_dist02: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core01 -- s_hq.n_hq_dist03: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core02 -- s_hq.n_hq_dist03: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core01 -- s_hq.n_hq_dist04: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_hq.n_hq_core02 -- s_hq.n_hq_dist04: "OSPF Area 1 (本社アクセス)" {class: edge-logical; style.stroke: "#0b8043"}
-s_osk.n_osk_rt01 -- s_osk.n_osk_core01: "OSPF Area 2 (大阪)" {class: edge-logical; style.stroke: "#8430ce"}
-s_osk.n_osk_rt02 -- s_osk.n_osk_core01: "OSPF Area 2 (大阪)" {class: edge-logical; style.stroke: "#8430ce"}
-n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-logical}
-n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-logical}
-n_ipvpn -- s_ngy.n_ngy_rt01: "BGP" {class: edge-logical}
+s_hq.n_hq_rt01 -- s_hq.n_hq_fw01: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/1"; target-arrowhead.label: "Gi0/1"; style.stroke: "#e8710a"}
+s_hq.n_hq_rt02 -- s_hq.n_hq_fw02: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/1"; target-arrowhead.label: "Gi0/1"; style.stroke: "#e8710a"}
+s_hq.n_hq_fw01 -- s_hq.n_hq_core01: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/2"; target-arrowhead.label: "Gi0/1"; style.stroke: "#e8710a"}
+s_hq.n_hq_fw02 -- s_hq.n_hq_core02: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/2"; target-arrowhead.label: "Gi0/1"; style.stroke: "#e8710a"}
+s_hq.n_hq_core01 -- s_hq.n_hq_core02: "OSPF Area 0 (バックボーン)" {class: edge-logical; source-arrowhead.label: "Gi0/2"; target-arrowhead.label: "Gi0/2"; style.stroke: "#e8710a"}
+s_hq.n_hq_core01 -- s_hq.n_hq_dist01: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/3"; target-arrowhead.label: "Gi0/1"; style.stroke: "#0b8043"}
+s_hq.n_hq_core02 -- s_hq.n_hq_dist01: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/3"; target-arrowhead.label: "Gi0/2"; style.stroke: "#0b8043"}
+s_hq.n_hq_core01 -- s_hq.n_hq_dist02: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/4"; target-arrowhead.label: "Gi0/1"; style.stroke: "#0b8043"}
+s_hq.n_hq_core02 -- s_hq.n_hq_dist02: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/4"; target-arrowhead.label: "Gi0/2"; style.stroke: "#0b8043"}
+s_hq.n_hq_core01 -- s_hq.n_hq_dist03: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/5"; target-arrowhead.label: "Gi0/1"; style.stroke: "#0b8043"}
+s_hq.n_hq_core02 -- s_hq.n_hq_dist03: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/5"; target-arrowhead.label: "Gi0/2"; style.stroke: "#0b8043"}
+s_hq.n_hq_core01 -- s_hq.n_hq_dist04: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/6"; target-arrowhead.label: "Gi0/1"; style.stroke: "#0b8043"}
+s_hq.n_hq_core02 -- s_hq.n_hq_dist04: "OSPF Area 1 (本社アクセス)" {class: edge-logical; source-arrowhead.label: "Gi0/6"; target-arrowhead.label: "Gi0/2"; style.stroke: "#0b8043"}
+s_osk.n_osk_rt01 -- s_osk.n_osk_core01: "OSPF Area 2 (大阪)" {class: edge-logical; source-arrowhead.label: "Gi0/1"; target-arrowhead.label: "Gi0/1"; style.stroke: "#8430ce"}
+s_osk.n_osk_rt02 -- s_osk.n_osk_core01: "OSPF Area 2 (大阪)" {class: edge-logical; source-arrowhead.label: "Gi0/1"; target-arrowhead.label: "Gi0/2"; style.stroke: "#8430ce"}
+n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/2"}
+n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/2"}
+n_ipvpn -- s_ngy.n_ngy_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/2"}
 s_hq.n_hq_core01 -- s_hq.n_seg__hq_srv {class: edge-segment; source-arrowhead.label: "Vlan20"}
 s_hq.n_hq_core02 -- s_hq.n_seg__hq_srv {class: edge-segment; source-arrowhead.label: "Vlan20"}
 s_osk.n_osk_core01 -- s_osk.n_seg__osk_lan {class: edge-segment; source-arrowhead.label: "Vlan100"}

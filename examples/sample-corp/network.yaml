@@ -234,6 +234,13 @@ links:
     via: ipvpn
     description: BGP
 
+# ---- ルーティングドメイン (BGP の AS は機器単位の所属なので members で書く) ----
+domains:
+  - {id: as-hq,    name: BGP AS 65001, protocol: bgp, members: [hq-rt01, hq-rt02]}
+  - {id: as-osk,   name: BGP AS 65002, protocol: bgp, members: [osk-rt01]}
+  - {id: as-ngy,   name: BGP AS 65003, protocol: bgp, members: [ngy-rt01]}
+  - {id: as-ipvpn, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}
+
 segments:
   - id: hq-server
     site: hq

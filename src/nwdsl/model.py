@@ -100,8 +100,14 @@ class Circuit(StrictModel):
     description: Optional[str] = Field(default=None, description="補足")
 
 
+RoutingProtocol = Literal["ospf", "ospfv3", "bgp", "eigrp", "isis", "rip", "ripng", "other"]
+
+PROTOCOL_LABELS = {"ospf": "OSPF", "ospfv3": "OSPFv3", "bgp": "BGP", "eigrp": "EIGRP",
+                   "isis": "IS-IS", "rip": "RIP", "ripng": "RIPng"}
+
+
 class Domain(StrictModel):
-    """ルーティングドメイン (OSPFエリア / BGP AS / VRF等)。
+    """ルーティングドメイン (OSPFエリア / BGP AS / EIGRP AS / IS-IS エリア / RIP / VRF等)。
 
     図では所属エッジの色分け+凡例で表現される (エリア名を線1本ずつにラベル
     しない、実務の描き方に合わせるため)。内蔵SVGエンジンでは所属機器を囲む
@@ -109,7 +115,17 @@ class Domain(StrictModel):
     """
 
     id: str = Field(description="ドメインID (ファイル内で一意)")
-    name: str = Field(description="表示名 (例: OSPF Area 0)。凡例・面塗りラベルに使用")
+    name: str = Field(description="表示名 (例: OSPF Area 0, BGP AS 65001, EIGRP AS 100)。凡例・面塗りラベルに使用")
+    protocol: Optional[RoutingProtocol] = Field(
+        default=None,
+        description="ドメインのルーティングプロトコル。指定すると所属機器 (members と、"
+                    "このドメインの link の両端) にプロトコル名の札が付く")
+    members: list[str] = Field(
+        default_factory=list,
+        description="所属する機器・網のID、または \"機器ID:IF名\"。BGP の AS のように機器ごとに"
+                    "所属が決まるドメインは機器IDで書き、内蔵SVGでは機器を面塗りで囲む。"
+                    "OSPF エリアのように IF ごとに決まるドメインは \"機器ID:IF名\" で書き、"
+                    "その IF の線に沿って塗る。D2/Mermaid では機器名の下に〔表示名〕を添える")
     description: Optional[str] = Field(default=None, description="補足")
 
 
@@ -147,7 +163,7 @@ class Link(StrictModel):
     media: Optional[str] = Field(
         default=None,
         description="ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示")
-    description: Optional[str] = Field(default=None, description="補足 (logical/tunnel では図のラベルになる)")
+    description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical では両端の機器の札になる)")
 
 
 class Segment(StrictModel):

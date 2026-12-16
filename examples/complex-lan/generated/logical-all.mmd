@@ -1,16 +1,16 @@
 flowchart TB
   subgraph sg_hq["本社"]
-    hq_fw01["hq-fw01<br>Palo Alto PA-3410<br>eth1/3: 192.168.100.1/24"]
-    hq_core01["hq-core01<br>Catalyst 9500<br>Vlan10: 10.1.10.2/24<br>Vlan20: 10.1.20.2/24"]
+    hq_fw01["hq-fw01<br>Palo Alto PA-3410<br>eth1/2: 10.1.255.1/29<br>eth1/3: 192.168.100.1/24"]
+    hq_core01["hq-core01<br>Catalyst 9500<br>Te1/0/1: 10.1.255.2/29<br>Te1/0/2: 10.1.254.1/30<br>Vlan10: 10.1.10.2/24<br>Vlan20: 10.1.20.2/24"]
     hq_fw02["hq-fw02<br>Palo Alto PA-3410"]
-    hq_core02["hq-core02<br>Catalyst 9500<br>Vlan10: 10.1.10.3/24<br>Vlan20: 10.1.20.3/24"]
+    hq_core02["hq-core02<br>Catalyst 9500<br>Te1/0/1: 10.1.255.3/29<br>Te1/0/2: 10.1.254.2/30<br>Vlan10: 10.1.10.3/24<br>Vlan20: 10.1.20.3/24"]
     hq_rt01["hq-rt01<br>Cisco ISR4451"]
     seg__hq_server(["本社サーバ<br>VLAN 10 / 10.1.10.0/24"])
     seg__hq_client(["本社クライアント<br>VLAN 20 / 10.1.20.0/24"])
     seg__hq_dmz(["DMZ<br>VLAN 100 / 192.168.100.0/24"])
   end
   subgraph sg_osk["大阪支店"]
-    osk_rt01["osk-rt01<br>Cisco ISR1100<br>Gi0/1/0: 10.9.1.1/24"]
+    osk_rt01["osk-rt01<br>Cisco ISR1100<br>Gi0/0/0: 172.16.255.5/30<br>Gi0/1/0: 10.9.1.1/24"]
     seg__osk_lan(["大阪LAN<br>VLAN 1 / 10.9.1.0/24"])
   end
   ipvpn(("NTT Com IP-VPN網"))
@@ -46,8 +46,8 @@ flowchart TB
   class hq_rt01,osk_rt01 role_router
   class ipvpn node_cloud
   class seg__hq_server,seg__hq_client,seg__hq_dmz,seg__osk_lan node_segment
-  linkStyle 3,4 stroke:#188038,stroke-width:2px,stroke-dasharray:3 3
+  linkStyle 3,4 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
   linkStyle 5,6,7,8,9,10 stroke:#0f766e,stroke-width:1.5px
-  linkStyle 0,1,2 stroke:#e8710a,stroke-width:2px,stroke-dasharray:3 3
+  linkStyle 0,1,2 stroke:#e8710a,stroke-width:2px
   classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
   class lg0 dom0

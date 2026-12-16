@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from .graph import RenderGraph, RenderNode, domain_colors
 
@@ -28,7 +29,9 @@ classes: {
   edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
   edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
   edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
-  edge-logical: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 """
@@ -47,6 +50,9 @@ def _label(text: str) -> str:
 
 def _node_label(node: RenderNode) -> str:
     label = node.label
+    if node.tags:
+        # D2 は箱に札を掛けられないため、プロトコル名を最終行に〔〕で添える
+        label += "\n" + " ".join(f"〔{t}〕" for t in node.tags)
     if node.emphasis == "failed":
         label = f"✕障害\n{label}"
     # cloud 形状はCJKラベルの幅を詰めすぎて文字がはみ出すため余白を足す
@@ -110,7 +116,29 @@ def _min_widths(graph: RenderGraph) -> dict[str, int]:
     return widths
 
 
+def _with_domain_marks(graph: RenderGraph) -> RenderGraph:
+    """機器単位のドメイン (BGP AS 等) を、D2/Mermaid では機器名の下の〔表示名〕で示す
+    (面塗りで囲めないため)。拠点を畳んだノードや雲にも付ける。"""
+    if not graph.domain_members and not graph.domain_ifs:
+        return graph
+    marks: dict[str, list[str]] = {}
+    for dom, members in graph.domain_members.items():
+        for nid in members:
+            marks.setdefault(nid, []).append(graph.domains.get(dom, dom))
+    for dom, ifs in graph.domain_ifs.items():
+        for nid, ifname in ifs:
+            text = f"{graph.domains.get(dom, dom)} ({ifname})"
+            if text not in marks.setdefault(nid, []):
+                marks[nid].append(text)
+    # ドメイン名と同じプロトコルの札 (〔BGP AS 65001〕に対する〔BGP〕等) は重ねて出さない
+    nodes = [replace(n, label=n.label + "\n" + " ".join(f"〔{m}〕" for m in marks[n.id]),
+                     tags=[t for t in n.tags if not any(m.startswith(t) for m in marks[n.id])])
+             if n.id in marks else n for n in graph.nodes]
+    return replace(graph, nodes=nodes)
+
+
 def render_d2(graph: RenderGraph) -> str:
+    graph = _with_domain_marks(graph)
     lines: list[str] = []
     lines.append(f'title: |md\n  # {graph.title}\n| {{near: top-center}}')
     # WAN(クラウド)を上・LANを下に描く。エッジは graph 側で WAN側→LAN側 に
@@ -179,7 +207,33 @@ def render_d2(graph: RenderGraph) -> str:
     if ungrouped:
         lines.append("")
 
+    # ネイバー関係の束: 1台が同じプロトコルで3台以上と張るピアリングは、ハブ → 分岐点 →
+    # 各ピアの形で描く (内蔵SVGの幹と枝に相当。1本ずつ引くと ELK の段組みが崩れる)
+    bus_of: dict[int, str] = {}
+    by_end: dict[tuple[str, str | None], list[int]] = {}
     for i, edge in enumerate(graph.edges):
+        if edge.type == "peering":
+            by_end.setdefault((edge.src, edge.label), []).append(i)
+            by_end.setdefault((edge.dst, edge.label), []).append(i)
+    for (hub, label), idxs in sorted(by_end.items(), key=lambda kv: (-len(kv[1]), kv[0][0])):
+        free = [i for i in idxs if i not in bus_of]
+        if len(free) < 3 or hub not in node_path:
+            continue
+        jkey = f"bus_{_key(hub)}_{len(set(bus_of.values()))}"
+        lines.append(f'{jkey}: "" {{shape: circle; width: 12; height: 12; '
+                     f'style.fill: "#188038"; style.stroke: "#188038"}}')
+        tail = f': "{_label(label)}"' if label else ""
+        lines.append(f"{node_path[hub]} <-> {jkey}{tail} {{class: edge-peering}}")
+        for i in free:
+            bus_of[i] = jkey
+            e = graph.edges[i]
+            peer = e.dst if e.src == hub else e.src
+            if peer in node_path:
+                lines.append(f"{jkey} -> {node_path[peer]} {{class: edge-peering}}")
+
+    for i, edge in enumerate(graph.edges):
+        if i in bus_of:
+            continue
         src = node_path.get(edge.src)
         dst = node_path.get(edge.dst)
         if src is None or dst is None:
@@ -221,7 +275,7 @@ def render_d2(graph: RenderGraph) -> str:
         if not label_text and edge.domain and not edge.continuation:
             label_text = graph.domains.get(edge.domain)
         label = f': "{_label(label_text)}"' if label_text else ""
-        connector = "->" if edge.directed else "--"
+        connector = "->" if edge.directed else ("<->" if edge.type == "peering" else "--")
         lines.append(f"{src} {connector} {dst}{label} {{{'; '.join(attrs)}}}")
 
     if graph.domains or graph.tunnels:
@@ -230,7 +284,8 @@ def render_d2(graph: RenderGraph) -> str:
         lines.append("  near: bottom-center")
         lines.append('  style.fill: "#ffffff"; style.stroke: "#c3ccd6"')
         for i, dom in enumerate(sorted(graph.domains)):
-            lines.append(f'  d{i}: "━━ {_label(graph.domains[dom])}" '
+            mark = "━━" if any(e.domain == dom for e in graph.edges) else "〔〕"
+            lines.append(f'  d{i}: "{mark} {_label(graph.domains[dom])}" '
                          f'{{shape: text; style.font-color: "{dmap[dom]}"; '
                          f"style.bold: true}}")
         for j, name in enumerate(graph.tunnels):
