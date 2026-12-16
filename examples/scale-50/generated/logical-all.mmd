@@ -1,6 +1,6 @@
 flowchart TB
   subgraph sg_hq["本社"]
-    hq_rt01["hq-rt01<br>Cisco ISR4451"]
+    hq_rt01["hq-rt01<br>Cisco ISR4451<br>〔BGP AS 65001〕"]
     hq_fw01["hq-fw01<br>PA-3410"]
     hq_rt02["hq-rt02<br>Cisco ISR4451"]
     hq_fw02["hq-fw02<br>PA-3410"]
@@ -17,16 +17,16 @@ flowchart TB
     seg__hq_fl4(["本社4Fユーザ<br>VLAN 104 / 10.50.14.0/24"])
   end
   subgraph sg_osk["大阪支社"]
-    osk_rt01["osk-rt01<br>Cisco ISR4331"]
+    osk_rt01["osk-rt01<br>Cisco ISR4331<br>〔BGP AS 65002〕"]
     osk_core01["osk-core01<br>Catalyst 9300<br>Vlan100: 10.51.10.1/24"]
     osk_rt02["osk-rt02<br>Cisco ISR4331"]
     seg__osk_lan(["大阪ユーザ<br>VLAN 100 / 10.51.10.0/24"])
   end
   subgraph sg_ngy["名古屋営業所"]
-    ngy_rt01["ngy-rt01<br>Cisco ISR1100<br>Vlan100: 10.52.10.1/24"]
+    ngy_rt01["ngy-rt01<br>Cisco ISR1100<br>Vlan100: 10.52.10.1/24<br>〔BGP AS 65003〕"]
     seg__ngy_lan(["名古屋ユーザ<br>VLAN 100 / 10.52.10.0/24"])
   end
-  ipvpn(("IP-VPN網"))
+  ipvpn(("IP-VPN網<br>〔事業者 AS (IP-VPN)〕"))
   hq_rt01 ---|"OSPF Area 0 (バックボーン)"| hq_fw01
   hq_rt02 ---|"OSPF Area 0 (バックボーン)"| hq_fw02
   hq_fw01 ---|"OSPF Area 0 (バックボーン)"| hq_core01
@@ -57,6 +57,10 @@ flowchart TB
     lg0(["OSPF Area 0 (バックボーン)"])
     lg1(["OSPF Area 1 (本社アクセス)"])
     lg2(["OSPF Area 2 (大阪)"])
+    lg3(["事業者 AS (IP-VPN)"])
+    lg4(["BGP AS 65001"])
+    lg5(["BGP AS 65003"])
+    lg6(["BGP AS 65002"])
   end
 
   classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
@@ -87,3 +91,11 @@ flowchart TB
   linkStyle 13,14 stroke:#8430ce,stroke-width:2px
   classDef dom2 fill:#ffffff,stroke:#8430ce,color:#8430ce
   class lg2 dom2
+  classDef dom3 fill:#ffffff,stroke:#00838f,color:#00838f
+  class lg3 dom3
+  classDef dom4 fill:#ffffff,stroke:#a56500,color:#a56500
+  class lg4 dom4
+  classDef dom5 fill:#ffffff,stroke:#d01884,color:#d01884
+  class lg5 dom5
+  classDef dom6 fill:#ffffff,stroke:#3949ab,color:#3949ab
+  class lg6 dom6

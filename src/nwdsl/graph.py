@@ -9,11 +9,12 @@
 
 from __future__ import annotations
 
+import ipaddress
 from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import PROTOCOL_LABELS, Circuit, Document, View, parse_endpoint
+from .model import Circuit, Document, View, parse_endpoint
 
 
 @dataclass
@@ -25,7 +26,6 @@ class RenderNode:
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
-    tags: list[str] = field(default_factory=list)  # 機器で動くルーティングプロトコル等 (logical の description)。機器の札として描く
 
 
 @dataclass
@@ -45,6 +45,7 @@ class RenderEdge:
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
+    backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
 
 
 @dataclass
@@ -448,6 +449,33 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                 graph.edges.append(RenderEdge(
                                     seg_node_id, dev.id, "segment", dst_label=intf.name))
 
+    # ---- 静的経路: L3 の図 (logical を含み wan-circuit を含まない。経路図・拠点を畳んだ図は除く) で、
+    #      機器からネクストホップへ橙の矢印。同じ行き先への経路は1本の矢印にまとめ、宛先を行に並べる
+    if "logical" in view.layers and not circuits_shown and not view.collapse_sites:
+        grouped: dict[tuple[str, str, Optional[str], bool], list[str]] = {}
+        for dev in doc.devices:
+            if dev.id not in nodes:
+                continue
+            for route in dev.static_routes:
+                kind, target, out_if = resolve_next_hop(doc, dev, route)
+                if kind is None:
+                    continue
+                tid = f"seg__{target}" if kind == "segment" else target
+                if tid not in nodes:
+                    if kind == "cloud":
+                        cloud = cloud_by_id[target]
+                        add_node(RenderNode(id=cloud.id, label=cloud.name, kind="cloud",
+                                            role=cloud.kind))
+                    else:
+                        continue
+                # 同じ行き先でも出力 IF が違えば別の矢印 (2回線で同じ網へ出る主系/副系を見分けるため)
+                # 主系と副系 (distance 指定) は線種を変えるので別の矢印にする
+                grouped.setdefault((dev.id, tid, out_if, route.distance is not None), []).append(
+                    static_route_label(route))
+        for (src, dst, _, backup), labels in grouped.items():
+            graph.edges.append(RenderEdge(src, dst, "static", ", ".join(labels), directed=True,
+                                          backup=backup))
+
     graph.nodes = list(nodes.values())
     if view.order == "declared":
         site_ids = sorted((s for s in used_sites if s in site_by_id),
@@ -466,8 +494,9 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             return f"cloud__{mid}" if view.collapse_sites else mid
         return None
 
-    # 機器単位のドメインは L3 の図 (logical を含むビュー) でだけ囲む。物理図・回線図には出さない
-    for dom in (doc.domains if "logical" in view.layers else []):
+    # 機器単位のドメインは L3 の図 (logical を含み、回線を含まないビュー) でだけ囲む。
+    # 物理図・回線図・回線と論理を重ねた概要図には出さない (囲みの名前が回線と重なって読めないため)
+    for dom in (doc.domains if "logical" in view.layers and not circuits_shown else []):
         mapped = []
         ifs: list[tuple[str, str]] = []
         for mid in dom.members:
@@ -487,12 +516,65 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     | set(graph.domain_ifs))
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
     _ride_tunnels_on_circuits(graph)
-    _protocols_to_node_tags(graph)
-    _domain_protocol_tags(doc, graph)
+    _drop_logical_under_circuits(graph)
     _bundle_parallel_cables(graph)
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
     return graph
+
+
+def resolve_next_hop(doc: Document, dev, route) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """静的経路のネクストホップを図のノードに対応付ける。
+
+    戻り値は (行き先の種類, 行き先ID, 出力IF名)。種類は "device" / "cloud" / "segment"。
+    1. ネクストホップのアドレスを持つ機器があればその機器
+    2. 無ければ、ネクストホップを含むサブネットの自機 IF を出力 IF とし、その IF に
+       つながる link の相手 (機器・網)。link が無く IF がセグメント所属ならそのセグメント
+    3. どれにも当たらなければ (None, None, None)
+    """
+    hop = ipaddress.ip_address(route.next_hop)
+    out_if = None
+    for intf in dev.interfaces:
+        if intf.ipv4 and hop in ipaddress.ip_interface(intf.ipv4).network:
+            out_if = intf.name
+            break
+    for other in doc.devices:
+        if other.id == dev.id:
+            continue
+        for intf in other.interfaces:
+            if intf.ipv4 and ipaddress.ip_interface(intf.ipv4).ip == hop:
+                return "device", other.id, out_if
+    if out_if is None:
+        return None, None, None
+    cloud_ids = {c.id for c in doc.clouds}
+    for link in doc.links:
+        eps = [parse_endpoint(ep) for ep in link.endpoints]
+        if (dev.id, out_if) not in eps:
+            continue
+        node, _ = next(e for e in eps if e != (dev.id, out_if))
+        return ("cloud" if node in cloud_ids else "device"), node, out_if
+    seg = next((i.segment for i in dev.interfaces if i.name == out_if), None)
+    if seg:
+        return "segment", seg, out_if
+    return None, None, None
+
+
+def static_route_label(route) -> str:
+    return f"{route.prefix} (AD {route.distance})" if route.distance else route.prefix
+
+
+# D2/Mermaid は凍結 (ADR-0010)。内蔵SVGで後から足した表現はここで落として従来どおりに描く
+SVG_ONLY_EDGE_TYPES = ("static",)
+
+
+def frozen_view(graph: RenderGraph) -> RenderGraph:
+    """D2/Mermaid 向けに、内蔵SVG専用の表現を除いたグラフを返す。"""
+    edges = [e for e in graph.edges if e.type not in SVG_ONLY_EDGE_TYPES]
+    used = {n for e in edges for n in (e.src, e.dst)}
+    only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
+                for n in (e.src, e.dst)} - used
+    nodes = [n for n in graph.nodes if not (n.kind == "cloud" and n.id in only_svg)]
+    return replace(graph, edges=edges, nodes=nodes)
 
 
 def _infer_logical_if(doc: Document, dev: str, other: Optional[str],
@@ -509,7 +591,7 @@ def _infer_logical_if(doc: Document, dev: str, other: Optional[str],
     return None
 
 
-def _protocols_to_node_tags(graph: RenderGraph) -> None:
+def _drop_logical_under_circuits(graph: RenderGraph) -> None:
     """L3 のつながりの線 (logical) を回線と重ねて描かない。
 
     回線と同じ図で、同じ2点を結ぶ回線があれば L3 のつながりは回線が示すので
@@ -519,26 +601,6 @@ def _protocols_to_node_tags(graph: RenderGraph) -> None:
     if circuit_pairs:
         graph.edges = [e for e in graph.edges
                        if not (e.type == "logical" and frozenset((e.src, e.dst)) in circuit_pairs)]
-
-
-def _domain_protocol_tags(doc: Document, graph: RenderGraph) -> None:
-    """protocol を持つドメインの所属機器に、プロトコル名の札を付ける (雲には付けない)。"""
-    node_by_id = {n.id: n for n in graph.nodes}
-    for dom in doc.domains:
-        if dom.id not in graph.domains or dom.protocol is None:
-            continue
-        tag = PROTOCOL_LABELS.get(dom.protocol)
-        if tag is None:
-            continue
-        nids = list(graph.domain_members.get(dom.id, []))
-        nids += [n for n, _ in graph.domain_ifs.get(dom.id, [])]
-        nids += [n for e in graph.edges if e.domain == dom.id for n in (e.src, e.dst)]
-        for nid in nids:
-            node = node_by_id.get(nid)
-            # logical の説明から付いた札 (例: "BGP (DX上)") があれば重ねて付けない
-            if (node is not None and node.kind != "cloud"
-                    and not any(t == tag or t.startswith(tag + " ") for t in node.tags)):
-                node.tags.append(tag)
 
 
 def _ride_tunnels_on_circuits(graph: RenderGraph) -> None:
@@ -692,8 +754,8 @@ def _orient_edges(doc: Document, graph: RenderGraph) -> None:
 
     adjacency: dict[str, set[str]] = defaultdict(set)
     for edge in graph.edges:
-        if edge.type == "peering":
-            continue  # ネイバー関係は上下の段の決め手にしない
+        if edge.type in ("peering", "static"):
+            continue  # ネイバー関係・静的経路は上下の段の決め手にしない
         adjacency[edge.src].add(edge.dst)
         adjacency[edge.dst].add(edge.src)
 
@@ -710,6 +772,8 @@ def _orient_edges(doc: Document, graph: RenderGraph) -> None:
 
     unreachable = float("inf")
     for edge in graph.edges:
+        if edge.type == "static":
+            continue  # 静的経路は向き (機器→ネクストホップ) に意味があるので入れ替えない
         if dist.get(edge.src, unreachable) > dist.get(edge.dst, unreachable):
             edge.src, edge.dst = edge.dst, edge.src
             edge.src_label, edge.dst_label = edge.dst_label, edge.src_label
@@ -747,7 +811,7 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
         include_sites=sorted(involved_sites) or None)
     graph = _resolve_topology_view(doc, base_view)
     graph.title = view.title
-    # 経路図では経路を主役にするため、機器単位のドメインの囲みは描かない (札は残る)
+    # 経路図では経路を主役にするため、機器単位のドメインの囲みは描かない
     graph.domain_members = {}
     graph.domain_ifs = {}
     used = {e.domain for e in graph.edges if e.domain}

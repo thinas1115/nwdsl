@@ -29,25 +29,25 @@ classes: {
 s_hq: "本社" {
   class: group-site
   label.near: outside-top-left
-  n_hq_rt01: "hq-rt01\nCisco C8300\nGi0/0/0: 172.16.0.1/30\nGi0/0/1: 10.1.0.1/30\n〔OSPF〕" {class: role-router}
-  n_hq_core01: "hq-core01\nCatalyst 9500\nTe1/0/1: 10.1.0.2/30\nVlan10: 10.1.10.1/24\n〔OSPF〕" {class: role-l3switch}
+  n_hq_rt01: "hq-rt01\nCisco C8300\nGi0/0/0: 172.16.0.1/30\nGi0/0/1: 10.1.0.1/30" {class: role-router}
+  n_hq_core01: "hq-core01\nCatalyst 9500\nTe1/0/1: 10.1.0.2/30\nVlan10: 10.1.10.1/24" {class: role-l3switch}
   n_seg__hq_lan: "本社LAN\nVLAN 10 / 10.1.10.0/24" {class: node-segment}
 }
 
 s_br: "支店 (旧Cisco網)" {
   class: group-site
   label.near: outside-top-left
-  n_br_rt01: "br-rt01\nCisco ISR1100\nGi0/0/0: 172.16.0.5/30\nGi0/0/1: 10.2.0.1/30\n〔EIGRP〕" {class: role-router}
-  n_br_l3sw01: "br-l3sw01\nCatalyst 9300\nGi1/0/1: 10.2.0.2/30\nVlan20: 10.2.20.1/24\n〔EIGRP〕" {class: role-l3switch}
+  n_br_rt01: "br-rt01\nCisco ISR1100\nGi0/0/0: 172.16.0.5/30\nGi0/0/1: 10.2.0.1/30" {class: role-router}
+  n_br_l3sw01: "br-l3sw01\nCatalyst 9300\nGi1/0/1: 10.2.0.2/30\nVlan20: 10.2.20.1/24" {class: role-l3switch}
   n_seg__br_lan: "支店LAN\nVLAN 20 / 10.2.20.0/24" {class: node-segment}
 }
 
 s_dc: "データセンター" {
   class: group-site
   label.near: outside-top-left
-  n_dc_rt01: "dc-rt01\nJuniper MX204\nxe-0/0/0: 172.16.0.9/30\nxe-0/0/1: 10.3.0.1/31\n〔IS-IS〕" {class: role-router}
-  n_dc_spine01: "dc-spine01\nJuniper QFX5120\nxe-0/0/1: 10.3.0.0/31\nxe-0/0/2: 10.3.0.2/31\nirb.30: 10.3.30.1/24\n〔IS-IS〕" {class: role-l3switch; width: 180}
-  n_dc_rt02: "dc-rt02\nJuniper MX204\nxe-0/0/1: 10.3.0.3/31\n〔IS-IS〕" {class: role-router}
+  n_dc_rt01: "dc-rt01\nJuniper MX204\nxe-0/0/0: 172.16.0.9/30\nxe-0/0/1: 10.3.0.1/31" {class: role-router}
+  n_dc_spine01: "dc-spine01\nJuniper QFX5120\nxe-0/0/1: 10.3.0.0/31\nxe-0/0/2: 10.3.0.2/31\nirb.30: 10.3.30.1/24" {class: role-l3switch; width: 180}
+  n_dc_rt02: "dc-rt02\nJuniper MX204\nxe-0/0/1: 10.3.0.3/31" {class: role-router}
   n_seg__dc_srv: "DCサーバ\nVLAN 30 / 10.3.30.0/24" {class: node-segment}
 }
 

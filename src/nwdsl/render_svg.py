@@ -13,6 +13,7 @@ _ROLE_FILL = {
     "l2switch": ("#e6f4ea", "#137333"), "firewall": ("#fce8e6", "#c5221f"),
     "client": ("#fef7e0", "#b06000"),
 }
+STATIC_COLOR = "#e8710a"
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
     "wireless": ("#5f6368", 1.6, "2 4"),
@@ -22,6 +23,7 @@ _EDGE_STYLE = {
     "peering": ("#188038", 1.4, "5 3"),
     "peer-via": ("#188038", 1.4, "5 3"),  # 網経由のネイバー (機器→網、矢印なし)  # ネイバー関係 (両矢印 + プロトコル名)
     "segment": ("#0f766e", 1.5, None),
+    "static": (STATIC_COLOR, 1.6, None),  # 静的経路 (機器→ネクストホップの片矢印 + 宛先プレフィックス)
 }
 
 
@@ -34,6 +36,8 @@ def _edge_attrs(edge: RenderEdge,
                 dmap: dict[str, str] | None = None) -> tuple[str, float, str | None, float, bool]:
     """(色, 太さ, dasharray, opacity, animated)"""
     color, width, dash = _EDGE_STYLE.get(edge.type, ("#4a4a4a", 2.0, None))
+    if edge.type == "static" and edge.backup:
+        dash = "6 4"  # 副系 (フローティングスタティック) は破線
     if dmap and edge.domain and edge.emphasis is None:
         color = dmap[edge.domain]
     opacity, animated = 1.0, False
@@ -86,25 +90,6 @@ def _node_svg(p: Placed) -> list[str]:
             f'<text x="{p.cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
             f'fill="#1e293b"{opacity}>{_esc(line)}</text>')
-    parts.extend(_tags_svg(p, opacity))
-    return parts
-
-
-TAG_COLOR = "#188038"
-
-
-def _tags_svg(p: Placed, opacity: str) -> list[str]:
-    """機器で動くルーティングプロトコルの札。箱の左上の枠に掛けて並べる。"""
-    parts: list[str] = []
-    x = p.x + 8
-    for tag in p.node.tags:
-        w = text_w(tag, 10.5) + 12
-        parts.append(f'<rect x="{x:.1f}" y="{p.y - 8:.1f}" width="{w:.1f}" height="16" rx="8" '
-                     f'fill="#ffffff" stroke="{TAG_COLOR}" stroke-width="1.2"{opacity}/>')
-        parts.append(f'<text x="{x + w / 2:.1f}" y="{p.y:.1f}" text-anchor="middle" '
-                     f'dominant-baseline="central" font-size="10.5" font-weight="700" '
-                     f'fill="{TAG_COLOR}"{opacity}>{_esc(tag)}</text>')
-        x += w + 4
     return parts
 
 
@@ -177,7 +162,8 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
         for i, line in enumerate(lines):
             bold = "600" if r.edge.emphasis == "path" else "400"
             fill = ("#c5221f" if r.edge.emphasis == "path"
-                    else "#188038" if r.edge.type in ("peering", "peer-via") else "#5f6368")
+                    else "#188038" if r.edge.type in ("peering", "peer-via")
+                    else STATIC_COLOR if r.edge.type == "static" else "#5f6368")
             parts.append(
                 f'<text x="{x + w / 2:.1f}" y="{y + 13 + i * 17:.1f}" text-anchor="middle" '
                 f'font-size="12" font-style="italic" font-weight="{bold}" fill="{fill}" '
@@ -259,9 +245,49 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             groups.setdefault(key, []).extend(
                 [(p.x - pad, p.y - pad), (p.x + p.w + pad, p.y - pad),
                  (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)])
-        for corners in groups.values():
+        for corners in _merge_row_groups(layout, members, groups):
             parts.extend(_one_hull(graph, dom, corners, dmap, used_labels))
     return parts, [p for lbl in band_labels for p in lbl]
+
+
+def _merge_row_groups(layout, members: set[str],
+                      groups: dict[str, list[tuple[float, float]]]) -> list[list[tuple[float, float]]]:
+    """拠点を畳んだ図で、同じ段に隣り合う所属ノード (拠点・雲) の囲みを1つにまとめる。
+
+    拠点ごとに別の囲みにすると、同じドメインの拠点が並ぶ図 (支店共通 AS 等) で
+    囲みとドメイン名が拠点の数だけ並んで読めない。間に所属しないノードを挟まず、
+    拠点の枠も持たない (機器レベルの図ではない) 囲み同士だけをまとめる。
+    """
+    def bbox(cs):
+        xs, ys = [x for x, _ in cs], [y for _, y in cs]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    mergeable = {k for k in groups
+                 if k in layout.placed and layout.placed[k].node.site is None}
+    others = [(q.x, q.y, q.x + q.w, q.y + q.h) for nid, q in layout.placed.items()
+              if nid not in members]
+    rows = [[k] for k in groups]
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(rows)):
+            for j in range(i + 1, len(rows)):
+                if not all(k in mergeable for k in rows[i] + rows[j]):
+                    continue
+                a = bbox([c for k in rows[i] for c in groups[k]])
+                b = bbox([c for k in rows[j] for c in groups[k]])
+                if abs(a[1] - b[1]) > 1 or abs(a[3] - b[3]) > 1:
+                    continue  # 別の段
+                u = (min(a[0], b[0]), a[1], max(a[2], b[2]), a[3])
+                if any(o[0] < u[2] and u[0] < o[2] and o[1] < u[3] and u[1] < o[3]
+                       for o in others):
+                    continue  # 間に所属しないノードがある
+                rows[i] += rows.pop(j)
+                merged = True
+                break
+            if merged:
+                break
+    return [[c for k in row for c in groups[k]] for row in rows]
 
 
 def _band_label(graph: RenderGraph, layout, dom: str, color: str,
@@ -492,6 +518,8 @@ def _note_text(layout, r: RoutedEdge) -> str:
         p = layout.placed.get(nid)
         return p.node.label.split("\n")[0] if p else nid
     label = " ".join((r.edge.label or "").split("\n"))
+    if r.edge.type == "static":
+        return f"{name(r.edge.src)} → {name(r.edge.dst)}：{label}"
     return f"{name(r.edge.src)} – {name(r.edge.dst)}：{label}"
 
 
@@ -530,8 +558,15 @@ def _hull_top(graph: RenderGraph, layout) -> float:
     return min(tops) if tops else float("inf")
 
 
+STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
+STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
+
+
 def _legend_names(graph: RenderGraph) -> list[str]:
-    return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels)
+    static = [STATIC_LEGEND] if any(e.type == "static" and not e.backup for e in graph.edges) else []
+    if any(e.type == "static" and e.backup for e in graph.edges):
+        static.append(STATIC_BACKUP_LEGEND)
+    return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
 
 
 def _legend_width(graph: RenderGraph) -> float:
@@ -574,6 +609,21 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
         parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(name)}</text>')
+    if STATIC_LEGEND in names:
+        ly = y + 38 + names.index(STATIC_LEGEND) * 20
+        mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
+        parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
+                     f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
+    if STATIC_BACKUP_LEGEND in names:
+        ly = y + 38 + (len(names) - 1) * 20
+        mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
+        parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
+                     f'stroke="{STATIC_COLOR}" stroke-width="1.6" stroke-dasharray="6 4" '
+                     f'marker-end="url(#{mid})"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(STATIC_BACKUP_LEGEND)}</text>')
     return parts
 
 
@@ -634,7 +684,7 @@ def render_svg(graph: RenderGraph) -> str:
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     if graph.note:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
-    if graph.domains or graph.tunnels:
+    if _legend_names(graph):
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)

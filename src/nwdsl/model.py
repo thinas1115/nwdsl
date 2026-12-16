@@ -62,6 +62,41 @@ class Interface(StrictModel):
         return _check_cidr(v, "interface.ipv4") if v is not None else None
 
 
+class StaticRoute(StrictModel):
+    """構成図で伝えたい静的経路 (デフォルトルートの出口・フローティングスタティックの主系/副系など)。
+
+    全経路を書く前提ではない。全経路はルーティング表・パラメータシートの役割。
+    """
+
+    prefix: str = Field(description="宛先ネットワーク (CIDR形式。デフォルトルートは 0.0.0.0/0)")
+    next_hop: str = Field(
+        description="ネクストホップの IPv4 アドレス。図では、このアドレスを持つ機器、または"
+                    "このアドレスを含むサブネットの IF から先の機器・網へ矢印を引く")
+    distance: Optional[int] = Field(
+        default=None, ge=1, le=255,
+        description="アドミニストレーティブディスタンス。指定するとフローティングスタティック"
+                    "(副系) とみなし、図では破線の矢印にして「(AD 250)」のように添える")
+    description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
+
+    @field_validator("prefix")
+    @classmethod
+    def _prefix(cls, v: str) -> str:
+        try:
+            ipaddress.ip_network(v, strict=True)
+        except ValueError as exc:
+            raise ValueError(f"static_routes.prefix はネットワークアドレス (例: 10.2.0.0/16, 0.0.0.0/0) で指定してください: {v}") from exc
+        return v
+
+    @field_validator("next_hop")
+    @classmethod
+    def _next_hop(cls, v: str) -> str:
+        try:
+            ipaddress.ip_address(v)
+        except ValueError as exc:
+            raise ValueError(f"static_routes.next_hop は IPv4 アドレス (例: 203.0.113.9) で指定してください: {v}") from exc
+        return v
+
+
 class Device(StrictModel):
     id: str = Field(description="機器ID (clouds と合わせて一意)")
     site: str = Field(description="設置拠点ID (sites を参照)")
@@ -72,6 +107,10 @@ class Device(StrictModel):
         default=None, description="冗長グループ名 (HSRP/VRRPペア・スタック等で同名を指定)")
     description: Optional[str] = Field(default=None, description="補足")
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
+    static_routes: list[StaticRoute] = Field(
+        default_factory=list,
+        description="図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう"
+                    "橙色の矢印 (宛先プレフィックス付き) として描かれる")
 
     @field_validator("mgmt_ipv4")
     @classmethod
@@ -118,8 +157,8 @@ class Domain(StrictModel):
     name: str = Field(description="表示名 (例: OSPF Area 0, BGP AS 65001, EIGRP AS 100)。凡例・面塗りラベルに使用")
     protocol: Optional[RoutingProtocol] = Field(
         default=None,
-        description="ドメインのルーティングプロトコル。指定すると所属機器 (members と、"
-                    "このドメインの link の両端) にプロトコル名の札が付く")
+        description="ドメインのルーティングプロトコル。図には出さない (範囲の囲み・色と"
+                    "表示名で示す) が、構成を機械可読にするため書いておく")
     members: list[str] = Field(
         default_factory=list,
         description="所属する機器・網のID、または \"機器ID:IF名\"。BGP の AS のように機器ごとに"
@@ -163,7 +202,7 @@ class Link(StrictModel):
     media: Optional[str] = Field(
         default=None,
         description="ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示")
-    description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical では両端の機器の札になる)")
+    description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical ではネイバー関係の線のラベルになる)")
 
 
 class Segment(StrictModel):

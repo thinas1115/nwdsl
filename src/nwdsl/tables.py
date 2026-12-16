@@ -138,6 +138,16 @@ def segments_table(doc: Document) -> str:
     return _table(["セグメントID", "拠点", "VLAN", "ネットワーク", "名称", "ゲートウェイ", "備考"], rows)
 
 
+def static_routes_table(doc: Document) -> str:
+    from .graph import resolve_next_hop
+    rows = []
+    for dev in doc.devices:
+        for r in dev.static_routes:
+            _, target, out_if = resolve_next_hop(doc, dev, r)
+            rows.append([dev.id, r.prefix, r.next_hop, out_if, target, r.distance, r.description])
+    return _table(["機器", "宛先", "ネクストホップ", "出力IF", "行き先", "AD", "説明"], rows)
+
+
 _SECTIONS = [
     ("sites", "拠点一覧", sites_table),
     ("devices", "機器一覧", devices_table),
@@ -145,6 +155,7 @@ _SECTIONS = [
     ("circuits", "回線一覧", circuits_table),
     ("links", "接続一覧", links_table),
     ("segments", "セグメント一覧", segments_table),
+    ("routes", "静的経路一覧", static_routes_table),
 ]
 
 SECTION_IDS = [s[0] for s in _SECTIONS]
@@ -157,6 +168,8 @@ def render_tables(doc: Document, sections: list[str] | None = None) -> str:
     if doc.network.description:
         parts.append(doc.network.description)
     for sec_id, title, fn in _SECTIONS:
+        if sec_id == "routes" and not sections and not any(d.static_routes for d in doc.devices):
+            continue  # 静的経路の無い構成では既定の出力に空の表を出さない
         if sec_id in selected:
             parts.append(f"## {title}\n\n{fn(doc)}")
     return "\n\n".join(parts) + "\n"

@@ -26,27 +26,27 @@ classes: {
   edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
 }
 
-n_site__hube: "東日本ハブ" {class: node-site}
-n_site__br03: "支店03" {class: node-site}
-n_cloud__ipvpn: "　IP-VPN網　" {class: node-cloud}
-n_site__hubw: "西日本ハブ" {class: node-site}
-n_site__br04: "支店04" {class: node-site}
-n_site__br05: "支店05" {class: node-site}
-n_site__br06: "支店06" {class: node-site}
-n_site__br07: "支店07" {class: node-site}
-n_site__br08: "支店08" {class: node-site}
-n_site__br09: "支店09" {class: node-site}
-n_site__br10: "支店10" {class: node-site}
-n_site__br11: "支店11" {class: node-site}
-n_site__br12: "支店12" {class: node-site}
-n_site__br13: "支店13" {class: node-site}
-n_site__br14: "支店14" {class: node-site}
-n_site__br15: "支店15" {class: node-site}
-n_site__br16: "支店16" {class: node-site}
-n_site__br17: "支店17" {class: node-site}
-n_site__br18: "支店18" {class: node-site}
-n_site__br19: "支店19" {class: node-site}
-n_site__br20: "支店20" {class: node-site}
+n_site__hube: "東日本ハブ\n〔BGP AS 65000 (ハブ)〕" {class: node-site}
+n_site__br03: "支店03\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_cloud__ipvpn: "　IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud}
+n_site__hubw: "西日本ハブ\n〔BGP AS 65000 (ハブ)〕" {class: node-site}
+n_site__br04: "支店04\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br05: "支店05\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br06: "支店06\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br07: "支店07\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br08: "支店08\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br09: "支店09\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br10: "支店10\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br11: "支店11\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br12: "支店12\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br13: "支店13\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br14: "支店14\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br15: "支店15\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br16: "支店16\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br17: "支店17\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br18: "支店18\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br19: "支店19\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
+n_site__br20: "支店20\n〔BGP AS 65100 (支店共通)〕" {class: node-site}
 
 n_cloud__ipvpn -- n_site__hube: "BGP" {class: edge-peer-via}
 n_cloud__ipvpn -- n_site__br03: "BGP" {class: edge-peer-via}
@@ -68,3 +68,11 @@ n_cloud__ipvpn -- n_site__br17: "BGP" {class: edge-peer-via}
 n_cloud__ipvpn -- n_site__br18: "BGP" {class: edge-peer-via}
 n_cloud__ipvpn -- n_site__br19: "BGP" {class: edge-peer-via}
 n_cloud__ipvpn -- n_site__br20: "BGP" {class: edge-peer-via}
+
+_legend: "凡例" {
+  near: bottom-center
+  style.fill: "#ffffff"; style.stroke: "#c3ccd6"
+  d0: "〔〕 BGP AS 65100 (支店共通)" {shape: text; style.font-color: "#e8710a"; style.bold: true}
+  d1: "〔〕 事業者 AS (IP-VPN)" {shape: text; style.font-color: "#0b8043"; style.bold: true}
+  d2: "〔〕 BGP AS 65000 (ハブ)" {shape: text; style.font-color: "#8430ce"; style.bold: true}
+}

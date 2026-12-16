@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from .graph import RenderGraph, RenderNode, domain_colors
+from .graph import RenderGraph, RenderNode, domain_colors, frozen_view
 
 _NODE_CLASSES = """\
 classes: {
@@ -50,9 +50,6 @@ def _label(text: str) -> str:
 
 def _node_label(node: RenderNode) -> str:
     label = node.label
-    if node.tags:
-        # D2 は箱に札を掛けられないため、プロトコル名を最終行に〔〕で添える
-        label += "\n" + " ".join(f"〔{t}〕" for t in node.tags)
     if node.emphasis == "failed":
         label = f"✕障害\n{label}"
     # cloud 形状はCJKラベルの幅を詰めすぎて文字がはみ出すため余白を足す
@@ -130,15 +127,13 @@ def _with_domain_marks(graph: RenderGraph) -> RenderGraph:
             text = f"{graph.domains.get(dom, dom)} ({ifname})"
             if text not in marks.setdefault(nid, []):
                 marks[nid].append(text)
-    # ドメイン名と同じプロトコルの札 (〔BGP AS 65001〕に対する〔BGP〕等) は重ねて出さない
-    nodes = [replace(n, label=n.label + "\n" + " ".join(f"〔{m}〕" for m in marks[n.id]),
-                     tags=[t for t in n.tags if not any(m.startswith(t) for m in marks[n.id])])
+    nodes = [replace(n, label=n.label + "\n" + " ".join(f"〔{m}〕" for m in marks[n.id]))
              if n.id in marks else n for n in graph.nodes]
     return replace(graph, nodes=nodes)
 
 
 def render_d2(graph: RenderGraph) -> str:
-    graph = _with_domain_marks(graph)
+    graph = _with_domain_marks(frozen_view(graph))
     lines: list[str] = []
     lines.append(f'title: |md\n  # {graph.title}\n| {{near: top-center}}')
     # WAN(クラウド)を上・LANを下に描く。エッジは graph 側で WAN側→LAN側 に

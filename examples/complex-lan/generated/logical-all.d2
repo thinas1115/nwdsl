@@ -33,7 +33,7 @@ s_hq: "本社" {
   n_hq_core01: "hq-core01\nCatalyst 9500\nTe1/0/1: 10.1.255.2/29\nTe1/0/2: 10.1.254.1/30\nVlan10: 10.1.10.2/24\nVlan20: 10.1.20.2/24" {class: role-l3switch; width: 270}
   n_hq_fw02: "hq-fw02\nPalo Alto PA-3410" {class: role-firewall}
   n_hq_core02: "hq-core02\nCatalyst 9500\nTe1/0/1: 10.1.255.3/29\nTe1/0/2: 10.1.254.2/30\nVlan10: 10.1.10.3/24\nVlan20: 10.1.20.3/24" {class: role-l3switch; width: 180}
-  n_hq_rt01: "hq-rt01\nCisco ISR4451" {class: role-router}
+  n_hq_rt01: "hq-rt01\nCisco ISR4451\n〔BGP AS 65001〕" {class: role-router}
   n_seg__hq_server: "本社サーバ\nVLAN 10 / 10.1.10.0/24" {class: node-segment; width: 180}
   n_seg__hq_client: "本社クライアント\nVLAN 20 / 10.1.20.0/24" {class: node-segment; width: 180}
   n_seg__hq_dmz: "DMZ\nVLAN 100 / 192.168.100.0/24" {class: node-segment}
@@ -42,11 +42,11 @@ s_hq: "本社" {
 s_osk: "大阪支店" {
   class: group-site
   label.near: outside-top-left
-  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/0/0: 172.16.255.5/30\nGi0/1/0: 10.9.1.1/24" {class: role-router}
+  n_osk_rt01: "osk-rt01\nCisco ISR1100\nGi0/0/0: 172.16.255.5/30\nGi0/1/0: 10.9.1.1/24\n〔BGP AS 65002〕" {class: role-router}
   n_seg__osk_lan: "大阪LAN\nVLAN 1 / 10.9.1.0/24" {class: node-segment}
 }
 
-n_ipvpn: "　NTT Com IP-VPN網　" {class: node-cloud; width: 180}
+n_ipvpn: "　NTT Com IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud; width: 180}
 
 s_hq.n_hq_fw01 -- s_hq.n_hq_core01: "OSPF Area 0" {class: edge-logical; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"; style.stroke: "#e8710a"}
 s_hq.n_hq_fw02 -- s_hq.n_hq_core02: "OSPF Area 0" {class: edge-logical; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"; style.stroke: "#e8710a"}
@@ -64,4 +64,7 @@ _legend: "凡例" {
   near: bottom-center
   style.fill: "#ffffff"; style.stroke: "#c3ccd6"
   d0: "━━ OSPF Area 0" {shape: text; style.font-color: "#e8710a"; style.bold: true}
+  d1: "〔〕 事業者 AS (IP-VPN)" {shape: text; style.font-color: "#0b8043"; style.bold: true}
+  d2: "〔〕 BGP AS 65001" {shape: text; style.font-color: "#8430ce"; style.bold: true}
+  d3: "〔〕 BGP AS 65002" {shape: text; style.font-color: "#00838f"; style.bold: true}
 }

@@ -1,25 +1,25 @@
 flowchart TB
-  site__hube["東日本ハブ"]
-  site__br03["支店03"]
-  cloud__ipvpn(("IP-VPN網"))
-  site__hubw["西日本ハブ"]
-  site__br04["支店04"]
-  site__br05["支店05"]
-  site__br06["支店06"]
-  site__br07["支店07"]
-  site__br08["支店08"]
-  site__br09["支店09"]
-  site__br10["支店10"]
-  site__br11["支店11"]
-  site__br12["支店12"]
-  site__br13["支店13"]
-  site__br14["支店14"]
-  site__br15["支店15"]
-  site__br16["支店16"]
-  site__br17["支店17"]
-  site__br18["支店18"]
-  site__br19["支店19"]
-  site__br20["支店20"]
+  site__hube["東日本ハブ<br>〔BGP AS 65000 (ハブ)〕"]
+  site__br03["支店03<br>〔BGP AS 65100 (支店共通)〕"]
+  cloud__ipvpn(("IP-VPN網<br>〔事業者 AS (IP-VPN)〕"))
+  site__hubw["西日本ハブ<br>〔BGP AS 65000 (ハブ)〕"]
+  site__br04["支店04<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br05["支店05<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br06["支店06<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br07["支店07<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br08["支店08<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br09["支店09<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br10["支店10<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br11["支店11<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br12["支店12<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br13["支店13<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br14["支店14<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br15["支店15<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br16["支店16<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br17["支店17<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br18["支店18<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br19["支店19<br>〔BGP AS 65100 (支店共通)〕"]
+  site__br20["支店20<br>〔BGP AS 65100 (支店共通)〕"]
   cloud__ipvpn ---|"BGP"| site__hube
   cloud__ipvpn ---|"BGP"| site__br03
   cloud__ipvpn ---|"BGP"| site__hubw
@@ -40,6 +40,11 @@ flowchart TB
   cloud__ipvpn ---|"BGP"| site__br18
   cloud__ipvpn ---|"BGP"| site__br19
   cloud__ipvpn ---|"BGP"| site__br20
+  subgraph legend["凡例"]
+    lg0(["BGP AS 65100 (支店共通)"])
+    lg1(["事業者 AS (IP-VPN)"])
+    lg2(["BGP AS 65000 (ハブ)"])
+  end
 
   classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
   classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
@@ -56,3 +61,9 @@ flowchart TB
   class site__hube,site__br03,site__hubw,site__br04,site__br05,site__br06,site__br07,site__br08,site__br09,site__br10,site__br11,site__br12,site__br13,site__br14,site__br15,site__br16,site__br17,site__br18,site__br19,site__br20 node_site
   class cloud__ipvpn node_cloud
   linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
+  classDef dom0 fill:#ffffff,stroke:#e8710a,color:#e8710a
+  class lg0 dom0
+  classDef dom1 fill:#ffffff,stroke:#0b8043,color:#0b8043
+  class lg1 dom1
+  classDef dom2 fill:#ffffff,stroke:#8430ce,color:#8430ce
+  class lg2 dom2

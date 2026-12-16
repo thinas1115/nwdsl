@@ -214,6 +214,14 @@
           },
           "title": "Interfaces",
           "type": "array"
+        },
+        "static_routes": {
+          "description": "図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう橙色の矢印 (宛先プレフィックス付き) として描かれる",
+          "items": {
+            "$ref": "#/$defs/StaticRoute"
+          },
+          "title": "Static Routes",
+          "type": "array"
         }
       },
       "required": [
@@ -257,7 +265,7 @@
             }
           ],
           "default": null,
-          "description": "ドメインのルーティングプロトコル。指定すると所属機器 (members と、このドメインの link の両端) にプロトコル名の札が付く",
+          "description": "ドメインのルーティングプロトコル。図には出さない (範囲の囲み・色と表示名で示す) が、構成を機械可読にするため書いておく",
           "title": "Protocol"
         },
         "members": {
@@ -480,7 +488,7 @@
             }
           ],
           "default": null,
-          "description": "補足 (tunnel では図の線ラベル、logical では両端の機器の札になる)",
+          "description": "補足 (tunnel では図の線ラベル、logical ではネイバー関係の線のラベルになる)",
           "title": "Description"
         }
       },
@@ -755,6 +763,56 @@
         "name"
       ],
       "title": "Site",
+      "type": "object"
+    },
+    "StaticRoute": {
+      "additionalProperties": false,
+      "description": "構成図で伝えたい静的経路 (デフォルトルートの出口・フローティングスタティックの主系/副系など)。\n\n全経路を書く前提ではない。全経路はルーティング表・パラメータシートの役割。",
+      "properties": {
+        "prefix": {
+          "description": "宛先ネットワーク (CIDR形式。デフォルトルートは 0.0.0.0/0)",
+          "title": "Prefix",
+          "type": "string"
+        },
+        "next_hop": {
+          "description": "ネクストホップの IPv4 アドレス。図では、このアドレスを持つ機器、またはこのアドレスを含むサブネットの IF から先の機器・網へ矢印を引く",
+          "title": "Next Hop",
+          "type": "string"
+        },
+        "distance": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "アドミニストレーティブディスタンス。指定するとフローティングスタティック(副系) とみなし、図では破線の矢印にして「(AD 250)」のように添える",
+          "title": "Distance"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "補足 (表にのみ表示)",
+          "title": "Description"
+        }
+      },
+      "required": [
+        "prefix",
+        "next_hop"
+      ],
+      "title": "StaticRoute",
       "type": "object"
     },
     "View": {
