@@ -29,23 +29,24 @@ def test_vip_must_be_address():
         Fhrp(protocol="hsrp", vip="10.1.10.0/24", role="active")
 
 
-def test_gateway_ifs_carry_ip_role_and_group():
+def test_gateway_ifs_meet_at_virtual_gateway():
     graph = _logical(load_document(LAN))
-    gw = {(e.src, e.dst): e for e in graph.edges if e.type == "segment"}
-    act, stb = gw[("hq-core01", "seg__hq-server")], gw[("hq-core02", "seg__hq-server")]
-    assert (act.src_label, act.src_note) == ("Vlan10", ".2 Active Pri 110")
-    assert (stb.src_label, stb.src_note) == ("Vlan10", ".3 Standby Pri 100")
-    assert act.fhrp_group == stb.fhrp_group == "VIP 10.1.10.1\nHSRP 10"
-    # セグメントの箱には VIP を書かない (括りに書く)
+    vip = next(n for n in graph.nodes if n.kind == "vip" and "10.1.10.1" in n.label)
+    assert vip.label == "VIP 10.1.10.1\nHSRP 10"
+    into = {e.src: e for e in graph.edges if e.dst == vip.id}
+    assert (into["hq-core01"].src_label, into["hq-core01"].src_note) == ("Vlan10", ".2 Active Pri 110")
+    assert (into["hq-core02"].src_label, into["hq-core02"].src_note) == ("Vlan10", ".3 Standby Pri 100")
+    # 仮想ゲートウェイからセグメントへ1本。GW からセグメントへの直結は無い
+    assert [e.dst for e in graph.edges if e.src == vip.id] == ["seg__hq-server"]
+    assert not any(e.src == "hq-core01" and e.dst == "seg__hq-server" for e in graph.edges)
     assert "VIP" not in _seg(graph, "hq-server").label
 
 
-def test_svg_bundles_gateway_ifs_with_vip():
+def test_svg_draws_virtual_gateway():
     svg = render_svg(_logical(load_document(LAN)))
-    assert svg.count("<ellipse") >= 2 + 1  # 2グループの括り + 凡例の見本
     assert ">VIP 10.1.10.1<" in svg and ">HSRP 10<" in svg
     assert ">.3 Standby Pri 100<" in svg
-    assert "VIP を共有する IF" in svg
+    assert "GW 冗長の仮想ゲートウェイ (VIP)" in svg
 
 
 def test_vrrp_roles_are_master_backup():
@@ -56,6 +57,9 @@ def test_vrrp_roles_are_master_backup():
 
 def test_frozen_engines_ignore_fhrp():
     from nwdsl.render_d2 import render_d2
+    graph = frozen_view(_logical(load_document(LAN)))
+    assert not any(n.kind == "vip" for n in graph.nodes)
+    assert any(e.src == "hq-core02" and e.dst == "seg__hq-server" for e in graph.edges)
     d2 = render_d2(_logical(load_document(LAN)))
     assert "VIP" not in d2 and "Standby" not in d2
 
