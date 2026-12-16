@@ -6,13 +6,66 @@
 from __future__ import annotations
 
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
-from .svg_layout import PORT_LINE_H, Placed, RoutedEdge, layout_view, port_text_w, text_w
+from .svg_layout import ICON_W, PORT_LINE_H, has_role_icon, Placed, RoutedEdge, layout_view, port_text_w, text_w
 
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
     "l2switch": ("#e6f4ea", "#137333"), "firewall": ("#fce8e6", "#c5221f"),
     "client": ("#fef7e0", "#b06000"),
+    "loadbalancer": ("#f3e8fd", "#7b1fa2"), "wlc": ("#e0f7fa", "#00838f"),
+    "ap": ("#e0f7fa", "#00838f"), "server": ("#eceff1", "#455a64"),
 }
+ROLE_NAMES = {"router": "ルータ", "l3switch": "L3 スイッチ", "l2switch": "L2 スイッチ",
+              "firewall": "ファイアウォール", "loadbalancer": "ロードバランサ",
+              "wlc": "無線 LAN コントローラ", "ap": "無線 AP", "server": "サーバ",
+              "client": "端末"}
+
+
+def _role_icon(role: str, x: float, y: float, color: str, opacity: str = "") -> str:
+    """機器種別のアイコン (20x20、左上 x,y)。ルータは丸に矢印、スイッチは四角に矢印など、
+    構成図で一般的な形を線画で描く。"""
+    sw = f'stroke="{color}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"'
+    arrow = lambda x1, y1, x2, y2: (  # noqa: E731
+        f'<path d="M{x1},{y1} L{x2},{y2}" {sw}/>'
+        + (f'<path d="M{x2 - 3 * (1 if x2 > x1 else -1)},{y2 - 3} L{x2},{y2} '
+           f'L{x2 - 3 * (1 if x2 > x1 else -1)},{y2 + 3}" {sw}/>' if y1 == y2 else
+           f'<path d="M{x2 - 3},{y2 - 3 * (1 if y2 > y1 else -1)} L{x2},{y2} '
+           f'L{x2 + 3},{y2 - 3 * (1 if y2 > y1 else -1)}" {sw}/>'))
+    body = {
+        # ルータ: 円 + 十字の矢印
+        "router": f'<circle cx="10" cy="10" r="9" {sw}/>' + arrow(10, 10, 10, 3) + arrow(10, 10, 10, 17)
+                  + arrow(10, 10, 3, 10) + arrow(10, 10, 17, 10),
+        # L3 スイッチ: 四角 + 十字の矢印
+        "l3switch": f'<rect x="1" y="1" width="18" height="18" rx="2" {sw}/>' + arrow(10, 10, 10, 4)
+                    + arrow(10, 10, 10, 16) + arrow(10, 10, 4, 10) + arrow(10, 10, 16, 10),
+        # L2 スイッチ: 四角 + 左右の矢印2本
+        "l2switch": f'<rect x="1" y="1" width="18" height="18" rx="2" {sw}/>' + arrow(4, 7, 16, 7)
+                    + arrow(16, 13, 4, 13),
+        # ファイアウォール: レンガの壁
+        "firewall": f'<rect x="1" y="3" width="18" height="14" {sw}/>'
+                    f'<path d="M1,7.7 H19 M1,12.3 H19 M7,3 V7.7 M13,3 V7.7 M4,7.7 V12.3 M10,7.7 V12.3 '
+                    f'M16,7.7 V12.3 M7,12.3 V17 M13,12.3 V17" {sw}/>',
+        # ロードバランサ: 円 + 1本から3本へ分かれる矢印
+        "loadbalancer": f'<circle cx="10" cy="10" r="9" {sw}/>'
+                        f'<path d="M3,10 H8 M8,10 L15,5 M8,10 H15 M8,10 L15,15" {sw}/>',
+        # 無線 LAN コントローラ: 四角 + 電波
+        "wlc": f'<rect x="1" y="9" width="18" height="10" rx="2" {sw}/>'
+               f'<path d="M6,6 A6,6 0 0 1 14,6 M8,3.5 A3,3 0 0 1 12,3.5" {sw}/>'
+               f'<circle cx="10" cy="14" r="1.3" fill="{color}"/>',
+        # 無線 AP: 点 + 電波
+        "ap": f'<circle cx="10" cy="14" r="1.8" fill="{color}"/>'
+              f'<path d="M5.5,10.5 A6,6 0 0 1 14.5,10.5 M2.5,7.5 A10,10 0 0 1 17.5,7.5" {sw}/>'
+              f'<path d="M10,14 V19 M6,19 H14" {sw}/>',
+        # サーバ: 縦長の筐体 + スロット
+        "server": f'<rect x="4" y="1" width="12" height="18" rx="1.5" {sw}/>'
+                  f'<path d="M7,5 H13 M7,8.5 H13 M7,12 H13" {sw}/>'
+                  f'<circle cx="10" cy="15.8" r="1" fill="{color}"/>',
+        # 端末: モニタ
+        "client": f'<rect x="1" y="2" width="18" height="12" rx="1.5" {sw}/>'
+                  f'<path d="M10,14 V17 M6,18 H14" {sw}/>',
+    }[role]
+    return f'<g transform="translate({x:.1f},{y:.1f})"{opacity}>{body}</g>'
+
 STATIC_COLOR = "#e8710a"
 NAT_COLOR = "#ad1457"  # 機器の箱に書き添える NAT の行
 _EDGE_STYLE = {
@@ -97,12 +150,18 @@ def _node_svg(p: Placed) -> list[str]:
     lines = label.split("\n")
     total = len(lines)
     y0 = p.y + p.h / 2 - (total - 1) * 8
+    cx = p.cx
+    if has_role_icon(n):
+        # 機器種別のアイコンを左端 (1行目の高さ) に置き、文字はその右の範囲の中央に揃える
+        icolor = "#9aa0a6" if n.kind == "external-device" else stroke
+        parts.append(_role_icon(n.role, p.x + 8, y0 - 10, icolor, opacity))
+        cx += ICON_W / 2
     accent_from = total - n.accent_lines if n.accent_lines else total
     for i, line in enumerate(lines):
         weight = "600" if i == 0 else "400"
         fill = NAT_COLOR if i >= accent_from else "#1e293b"
         parts.append(
-            f'<text x="{p.cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
+            f'<text x="{cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
             f'fill="{fill}"{opacity}>{_esc(line)}</text>')
     return parts
@@ -596,7 +655,14 @@ def _legend_names(graph: RenderGraph) -> list[str]:
         static.append(STATIC_BACKUP_LEGEND)
     if any(n.kind == "vip" for n in graph.nodes):
         static.append(FHRP_LEGEND)
-    return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
+    return ([graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
+            + [ROLE_NAMES[r] for r in _legend_roles(graph)])
+
+
+def _legend_roles(graph: RenderGraph) -> list[str]:
+    """凡例に載せる機器種別 (図に出てくるものだけ、ROLE_NAMES の順)。"""
+    present = {n.role for n in graph.nodes if has_role_icon(n)}
+    return [r for r in ROLE_NAMES if r in present]
 
 
 def _legend_width(graph: RenderGraph) -> float:
@@ -646,6 +712,13 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
+    for role in _legend_roles(graph):
+        ly = y + 38 + names.index(ROLE_NAMES[role]) * 20
+        color = _ROLE_FILL[role][1]
+        parts.append(f'<g transform="translate({x + 18:.1f},{ly - 12:.1f}) scale(0.8)">'
+                     f'{_role_icon(role, 0, 0, color)}</g>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(ROLE_NAMES[role])}</text>')
     if FHRP_LEGEND in names:
         ly = y + 38 + names.index(FHRP_LEGEND) * 20
         parts.append(f'<ellipse cx="{x + 26:.1f}" cy="{ly - 4:.1f}" rx="14" ry="7" '

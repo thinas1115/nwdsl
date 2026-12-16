@@ -1,0 +1,111 @@
+# device-types: 機器種別の見分け (アイコンと配色) の例
+#   devices[].role ごとに、箱の左端に機器種別のアイコンを描き、凡例に種別名を載せる。
+#   ルータ / L3 スイッチ / L2 スイッチ / ファイアウォール / ロードバランサ /
+#   無線 LAN コントローラ / 無線 AP / サーバ / 端末 を1つずつ置いた小さな拠点。
+nwdsl: "0.1"
+
+network:
+  name: device-types
+  description: インターネット出口・公開サーバ (負荷分散)・無線 LAN を持つ小さな本社
+
+sites:
+  - {id: hq, name: 本社}
+
+devices:
+  - id: rt01
+    site: hq
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 203.0.113.2/29}
+      - {name: Gi0/0/1, ipv4: 10.255.0.1/30}
+  - id: fw01
+    site: hq
+    role: firewall
+    platform: FortiGate 200F
+    interfaces:
+      - {name: wan1, ipv4: 10.255.0.2/30}
+      - {name: dmz, ipv4: 192.168.10.1/24, segment: dmz}
+      - {name: internal1, ipv4: 10.255.1.1/30}
+  - id: lb01
+    site: hq
+    role: loadbalancer
+    platform: F5 BIG-IP i2800
+    interfaces:
+      - {name: "1.1", ipv4: 192.168.10.5/24, segment: dmz}
+      - {name: "1.2"}
+      - {name: "1.3"}
+  - id: web01
+    site: hq
+    role: server
+    platform: 公開 Web
+    interfaces:
+      - {name: eth0, ipv4: 192.168.10.11/24, segment: dmz}
+  - id: web02
+    site: hq
+    role: server
+    platform: 公開 Web
+    interfaces:
+      - {name: eth0, ipv4: 192.168.10.12/24, segment: dmz}
+  - id: core01
+    site: hq
+    role: l3switch
+    platform: Catalyst 9300
+    interfaces:
+      - {name: Te1/1/1, ipv4: 10.255.1.2/30}
+      - {name: Gi1/0/1}
+      - {name: Gi1/0/2}
+      - {name: Vlan20, ipv4: 10.1.20.1/24, segment: office}
+  - id: wlc01
+    site: hq
+    role: wlc
+    platform: Catalyst 9800-L
+    interfaces:
+      - {name: Te0/1/0}
+  - id: acc01
+    site: hq
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+      - {name: Gi1/0/2}
+      - {name: Gi1/0/3}
+  - id: ap01
+    site: hq
+    role: ap
+    platform: Catalyst 9120
+    interfaces:
+      - {name: Gi0}
+  - id: pc01
+    site: hq
+    role: client
+    platform: 事務用 PC
+    interfaces:
+      - {name: eth0, segment: office}
+
+clouds:
+  - {id: internet, name: インターネット, kind: internet}
+
+circuits:
+  - {id: c-inet, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+
+links:
+  - {type: wan-circuit, endpoints: ["rt01:Gi0/0/0", internet], circuit: c-inet}
+  - {type: lan-cable, endpoints: ["rt01:Gi0/0/1", "fw01:wan1"]}
+  - {type: lan-cable, endpoints: ["fw01:dmz", "lb01:1.1"]}
+  - {type: lan-cable, endpoints: ["lb01:1.2", "web01:eth0"]}
+  - {type: lan-cable, endpoints: ["lb01:1.3", "web02:eth0"]}
+  - {type: lan-cable, endpoints: ["fw01:internal1", "core01:Te1/1/1"]}
+  - {type: lan-cable, endpoints: ["core01:Gi1/0/1", "wlc01:Te0/1/0"]}
+  - {type: lan-cable, endpoints: ["core01:Gi1/0/2", "acc01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["acc01:Gi1/0/2", "ap01:Gi0"]}
+  - {type: lan-cable, endpoints: ["acc01:Gi1/0/3", "pc01:eth0"]}
+
+segments:
+  - {id: dmz,    site: hq, name: DMZ,  vlan: 10, ipv4: 192.168.10.0/24}
+  - {id: office, site: hq, name: 事務LAN, vlan: 20, ipv4: 10.1.20.0/24}
+
+views:
+  - id: physical
+    title: 本社 物理構成図
+    layers: [lan-cable, wan-circuit]

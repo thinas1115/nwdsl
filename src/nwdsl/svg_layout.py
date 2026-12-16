@@ -66,6 +66,15 @@ def text_w(text: str, size: float = 13.0) -> float:
     return w
 
 
+ICON_W = 26.0         # 機器の箱の左端に置く機器種別アイコンの幅
+ICON_ROLES = ("router", "l3switch", "l2switch", "firewall", "loadbalancer",
+              "wlc", "ap", "server", "client")
+
+
+def has_role_icon(node: RenderNode) -> bool:
+    return node.kind in ("device", "external-device") and node.role in ICON_ROLES
+
+
 def node_size(node: RenderNode) -> tuple[float, float]:
     lines = node.label.split("\n")
     w = max(90.0, max(text_w(s, 13) for s in lines) + 28)
@@ -73,6 +82,8 @@ def node_size(node: RenderNode) -> tuple[float, float]:
         return max(w + 40, 150), CLOUD_H
     if node.kind == "vip":  # GW 冗長の仮想ゲートウェイ (点線の楕円)
         return w + 24, 46.0
+    if has_role_icon(node):
+        w += ICON_W  # 左端に機器種別のアイコンを置く分
     h = 30 + 16 * max(0, len(lines) - 1)
     return w, max(h, 40)
 
