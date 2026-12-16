@@ -10,7 +10,7 @@ from __future__ import annotations
 import ipaddress
 from typing import Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 LinkType = Literal["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"]
 DeviceRole = Literal[
@@ -239,6 +239,44 @@ class Domain(StrictModel):
     description: Optional[str] = Field(default=None, description="補足")
 
 
+class LinkVlan(StrictModel):
+    """配線 (lan-cable) のスイッチポートの VLAN 設定。物理図の線ラベルに出す。"""
+
+    mode: Literal["access", "trunk"] = Field(description="access (1つの VLAN) / trunk (複数の VLAN を通す)")
+    vlans: str = Field(
+        description="access は VLAN ID (例: \"10\")。trunk は許可 VLAN の並び "
+                    "(例: \"10,20,100-110\"、全許可は \"all\")")
+    native: Optional[int] = Field(default=None, ge=1, le=4094,
+                                  description="ネイティブ VLAN (trunk のみ。例: 99)")
+
+    @field_validator("vlans")
+    @classmethod
+    def _vlans(cls, v: str) -> str:
+        v = v.replace(" ", "")
+        if v == "all":
+            return v
+        for part in v.split(","):
+            lo, _, hi = part.partition("-")
+            nums = [lo, hi] if hi else [lo]
+            if not all(n.isdigit() and 1 <= int(n) <= 4094 for n in nums):
+                raise ValueError(f"vlans は 10,20,100-110 や all の形で書いてください: {v}")
+        return v
+
+    @model_validator(mode="after")
+    def _mode(self) -> "LinkVlan":
+        if self.mode == "access" and (not self.vlans.isdigit() or self.native is not None):
+            raise ValueError("access の vlans は VLAN ID 1つで、native は指定できません")
+        return self
+
+
+def vlan_label(v: LinkVlan) -> str:
+    """線ラベルの表記。例: "Trunk VLAN 10,20 / native 99"、"Access VLAN 10"。"""
+    if v.mode == "access":
+        return f"Access VLAN {v.vlans}"
+    text = f"Trunk VLAN {v.vlans}"
+    return text + (f" / native {v.native}" if v.native is not None else "")
+
+
 class Link(StrictModel):
     """機器間・機器-網間の接続。type が線の意味を決める。
 
@@ -273,6 +311,10 @@ class Link(StrictModel):
     media: Optional[str] = Field(
         default=None,
         description="ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示")
+    vlan: Optional[LinkVlan] = Field(
+        default=None,
+        description="スイッチポートの VLAN (lan-cable のみ)。access / trunk と通す VLAN、ネイティブ VLAN。"
+                    "物理図の線ラベル (LAG は LAG 名の横) に出す")
     description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical ではネイバー関係の線のラベルになる)")
 
 

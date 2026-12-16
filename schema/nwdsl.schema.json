@@ -582,6 +582,18 @@
           "description": "ケーブル・媒体種別 (lan-cable のみ。例: UTP Cat6, SMF LR, DAC)。物理図の線ラベルに表示",
           "title": "Media"
         },
+        "vlan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkVlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "スイッチポートの VLAN (lan-cable のみ)。access / trunk と通す VLAN、ネイティブ VLAN。物理図の線ラベル (LAG は LAG 名の横) に出す"
+        },
         "description": {
           "anyOf": [
             {
@@ -601,6 +613,47 @@
         "endpoints"
       ],
       "title": "Link",
+      "type": "object"
+    },
+    "LinkVlan": {
+      "additionalProperties": false,
+      "description": "配線 (lan-cable) のスイッチポートの VLAN 設定。物理図の線ラベルに出す。",
+      "properties": {
+        "mode": {
+          "description": "access (1つの VLAN) / trunk (複数の VLAN を通す)",
+          "enum": [
+            "access",
+            "trunk"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "vlans": {
+          "description": "access は VLAN ID (例: \"10\")。trunk は許可 VLAN の並び (例: \"10,20,100-110\"、全許可は \"all\")",
+          "title": "Vlans",
+          "type": "string"
+        },
+        "native": {
+          "anyOf": [
+            {
+              "maximum": 4094,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ネイティブ VLAN (trunk のみ。例: 99)",
+          "title": "Native"
+        }
+      },
+      "required": [
+        "mode",
+        "vlans"
+      ],
+      "title": "LinkVlan",
       "type": "object"
     },
     "NatRule": {
