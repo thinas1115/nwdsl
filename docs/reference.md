@@ -52,6 +52,26 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `ipv4` | string | - | IPv4アドレス (CIDR形式。例: `10.1.0.1/24`) |
 | `segment` | string | - | 所属セグメントID (segments を参照) |
 | `description` | string | - | 用途 (表の「説明」列に表示) |
+| `fhrp` | object | - | ゲートウェイ冗長 (HSRP / VRRP)。下記 |
+
+#### devices[].interfaces[].fhrp (ゲートウェイ冗長)
+
+HSRP / VRRP などで2台が1つの仮想IPを共有するとき、冗長ペアの**各機器の同じセグメントの IF** に書く。
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `protocol` | enum | ✓ | `hsrp` / `vrrp` / `glbp` / `other` |
+| `vip` | string | ✓ | 仮想IPアドレス (端末のデフォルトゲートウェイ)。IF のサブネットに含まれること |
+| `role` | enum | ✓ | `active` / `standby` (VRRP の master / backup もこれで書く) |
+| `group` | int | - | グループ番号 (表にのみ表示) |
+| `priority` | int | - | プライオリティ 0〜255 (表にのみ表示) |
+
+```yaml
+- {name: Vlan10, ipv4: 10.1.10.2/24, segment: hq-server,
+   fhrp: {protocol: hsrp, vip: 10.1.10.1, role: active, group: 10, priority: 110}}
+```
+
+**図での描き方 (内蔵SVGのみ)**: 論理図のセグメントの箱に `VIP 10.1.10.1 (HSRP)` と `Active: hq-core01` を添え、GW からセグメントへの線を Active は実線、Standby は破線で描く。凡例に「GW 冗長の Active / Standby」が加わる。役割を IF 名の横に書かないのは、隣の IF 名と重なって読めなくなるため。`nwdsl tables` は fhrp があるとき「ゲートウェイ冗長一覧」(セグメント・仮想IP・プロトコル・グループ・機器・IF・実IP・役割・プライオリティ) を出す。`validate` は、仮想IP が IF のサブネット外ならエラー、segment が無い IF の fhrp と、同じ仮想IP の Active が1台でないときに警告を出す。D2/Mermaid は凍結しているため描かない。
 
 links の端点に書く IF は必ずここで宣言する。SVI (`Vlan10`) やトンネルIF (`Tunnel0`) も IF として書ける。
 

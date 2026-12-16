@@ -148,6 +148,19 @@ def static_routes_table(doc: Document) -> str:
     return _table(["機器", "宛先", "ネクストホップ", "出力IF", "行き先", "AD", "説明"], rows)
 
 
+def fhrp_table(doc: Document) -> str:
+    rows = []
+    for dev in doc.devices:
+        for i in dev.interfaces:
+            if i.fhrp:
+                f = i.fhrp
+                rows.append([i.segment, f.vip, f.protocol.upper(), f.group, dev.id, i.name,
+                             i.ipv4, f.role.capitalize(), f.priority])
+    rows.sort(key=lambda r: (str(r[0]), str(r[1]), r[7] != "Active"))
+    return _table(["セグメント", "仮想IP", "プロトコル", "グループ", "機器", "IF", "実IP",
+                   "役割", "プライオリティ"], rows)
+
+
 _SECTIONS = [
     ("sites", "拠点一覧", sites_table),
     ("devices", "機器一覧", devices_table),
@@ -156,6 +169,7 @@ _SECTIONS = [
     ("links", "接続一覧", links_table),
     ("segments", "セグメント一覧", segments_table),
     ("routes", "静的経路一覧", static_routes_table),
+    ("fhrp", "ゲートウェイ冗長一覧", fhrp_table),
 ]
 
 SECTION_IDS = [s[0] for s in _SECTIONS]
@@ -170,6 +184,9 @@ def render_tables(doc: Document, sections: list[str] | None = None) -> str:
     for sec_id, title, fn in _SECTIONS:
         if sec_id == "routes" and not sections and not any(d.static_routes for d in doc.devices):
             continue  # 静的経路の無い構成では既定の出力に空の表を出さない
+        if sec_id == "fhrp" and not sections and not any(
+                i.fhrp for d in doc.devices for i in d.interfaces):
+            continue
         if sec_id in selected:
             parts.append(f"## {title}\n\n{fn(doc)}")
     return "\n\n".join(parts) + "\n"

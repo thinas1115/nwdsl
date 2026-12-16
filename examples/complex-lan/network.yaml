@@ -63,8 +63,8 @@ devices:
       - {name: Te1/0/3, description: ディストリ01へ}
       - {name: Te1/0/4, description: ディストリ02へ}
       - {name: Te1/0/5, description: サーバSWへ}
-      - {name: Vlan10, description: サーバセグメントGW (HSRP VIP .1), ipv4: 10.1.10.2/24, segment: hq-server}
-      - {name: Vlan20, description: クライアントセグメントGW (HSRP VIP .1), ipv4: 10.1.20.2/24, segment: hq-client}
+      - {name: Vlan10, description: サーバセグメントGW, ipv4: 10.1.10.2/24, segment: hq-server, fhrp: {protocol: hsrp, vip: 10.1.10.1, role: active, group: 10, priority: 110}}
+      - {name: Vlan20, description: クライアントセグメントGW, ipv4: 10.1.20.2/24, segment: hq-client, fhrp: {protocol: hsrp, vip: 10.1.20.1, role: active, group: 20, priority: 110}}
   - id: hq-core02
     site: hq
     role: l3switch
@@ -76,8 +76,8 @@ devices:
       - {name: Te1/0/3, description: ディストリ01へ}
       - {name: Te1/0/4, description: ディストリ02へ}
       - {name: Te1/0/5, description: サーバSWへ}
-      - {name: Vlan10, description: サーバセグメントGW (HSRP standby), ipv4: 10.1.10.3/24, segment: hq-server}
-      - {name: Vlan20, description: クライアントセグメントGW (HSRP standby), ipv4: 10.1.20.3/24, segment: hq-client}
+      - {name: Vlan10, description: サーバセグメントGW, ipv4: 10.1.10.3/24, segment: hq-server, fhrp: {protocol: hsrp, vip: 10.1.10.1, role: standby, group: 10, priority: 100}}
+      - {name: Vlan20, description: クライアントセグメントGW, ipv4: 10.1.20.3/24, segment: hq-client, fhrp: {protocol: hsrp, vip: 10.1.20.1, role: standby, group: 20, priority: 100}}
 
   # ---- ディストリビューションスイッチ ----
   - id: hq-dist01

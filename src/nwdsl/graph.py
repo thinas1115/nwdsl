@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import Circuit, Document, View, parse_endpoint
+from .model import FHRP_LABELS, Circuit, Document, View, parse_endpoint
 
 
 @dataclass
@@ -26,6 +26,7 @@ class RenderNode:
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
+    svg_only_lines: int = 0          # label 末尾の、内蔵SVGだけに出す行数 (D2/Mermaid は凍結のため落とす)
 
 
 @dataclass
@@ -45,7 +46,7 @@ class RenderEdge:
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
-    backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
+    backup: bool = False             # 静的経路の副系・ゲートウェイ冗長の Standby。破線で描く
 
 
 @dataclass
@@ -429,9 +430,28 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     f"VLAN {seg.vlan}" if seg.vlan else None, seg.ipv4) if x)
                 if detail:
                     lines.append(detail)
+                # ゲートウェイ冗長の仮想IP (端末から見たデフォルトゲートウェイ) をセグメントに添える
+                #   IF 名の横に役割を書くと隣の IF 名と重なるので、Active の機器名はセグメント側に書く
+                vips: dict[str, list[str]] = {}
+                for dev in doc.devices:
+                    if dev.id not in nodes:
+                        continue
+                    for intf in dev.interfaces:
+                        if intf.segment == seg.id and intf.fhrp:
+                            text = (f"VIP {intf.fhrp.vip} "
+                                    f"({FHRP_LABELS.get(intf.fhrp.protocol, intf.fhrp.protocol.upper())})")
+                            actives = vips.setdefault(text, [])
+                            if intf.fhrp.role == "active":
+                                actives.append(dev.id)
+                n_base = len(lines)
+                for text, actives in vips.items():
+                    lines.append(text)
+                    if actives:
+                        lines.append("Active: " + ", ".join(actives))
                 seg_node_id = f"seg__{seg.id}"
                 add_node(RenderNode(id=seg_node_id, label="\n".join(lines),
-                                    kind="segment", site=seg.site))
+                                    kind="segment", site=seg.site,
+                                    svg_only_lines=len(lines) - n_base))
                 for dev in doc.devices:
                     if dev.id not in nodes:
                         continue
@@ -442,8 +462,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                     seg_node_id, []).append(dev.id)
                                 graph.member_ifs[(seg_node_id, dev.id)] = intf.name
                             elif _is_gateway(dev):
+                                # 冗長ペアの GW は Active を実線、Standby を破線で描く
+                                fhrp = intf.fhrp
                                 graph.edges.append(RenderEdge(
-                                    dev.id, seg_node_id, "segment", src_label=intf.name))
+                                    dev.id, seg_node_id, "segment", src_label=intf.name,
+                                    backup=bool(fhrp and fhrp.role == "standby")))
                             else:
                                 # 末端機器はセグメントの下にぶら下げる (GW→セグメント→端末の3段)
                                 graph.edges.append(RenderEdge(
@@ -574,6 +597,9 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
                 for n in (e.src, e.dst)} - used
     nodes = [n for n in graph.nodes if not (n.kind == "cloud" and n.id in only_svg)]
+    nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0)
+             if n.svg_only_lines else n for n in nodes]
+    edges = [replace(e, backup=False) if e.backup else e for e in edges]
     return replace(graph, edges=edges, nodes=nodes)
 
 

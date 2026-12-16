@@ -36,8 +36,8 @@ def _edge_attrs(edge: RenderEdge,
                 dmap: dict[str, str] | None = None) -> tuple[str, float, str | None, float, bool]:
     """(色, 太さ, dasharray, opacity, animated)"""
     color, width, dash = _EDGE_STYLE.get(edge.type, ("#4a4a4a", 2.0, None))
-    if edge.type == "static" and edge.backup:
-        dash = "6 4"  # 副系 (フローティングスタティック) は破線
+    if edge.backup and edge.type in ("static", "segment"):
+        dash = "6 4"  # 静的経路の副系 (フローティング)・ゲートウェイ冗長の Standby は破線
     if dmap and edge.domain and edge.emphasis is None:
         color = dmap[edge.domain]
     opacity, animated = 1.0, False
@@ -560,12 +560,16 @@ def _hull_top(graph: RenderGraph, layout) -> float:
 
 STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
 STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
+FHRP_ACTIVE_LEGEND = "GW 冗長の Active"
+FHRP_STANDBY_LEGEND = "GW 冗長の Standby"
 
 
 def _legend_names(graph: RenderGraph) -> list[str]:
     static = [STATIC_LEGEND] if any(e.type == "static" and not e.backup for e in graph.edges) else []
     if any(e.type == "static" and e.backup for e in graph.edges):
         static.append(STATIC_BACKUP_LEGEND)
+    if any(e.type == "segment" and e.backup for e in graph.edges):
+        static += [FHRP_ACTIVE_LEGEND, FHRP_STANDBY_LEGEND]
     return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
 
 
@@ -616,8 +620,17 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
+    for name, dash in ((FHRP_ACTIVE_LEGEND, None), (FHRP_STANDBY_LEGEND, "6 4")):
+        if name in names:
+            ly = y + 38 + names.index(name) * 20
+            color = _EDGE_STYLE["segment"][0]
+            dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+            parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
+                         f'stroke="{color}" stroke-width="1.5"{dash_attr}/>')
+            parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                         f'fill="#1e293b">{_esc(name)}</text>')
     if STATIC_BACKUP_LEGEND in names:
-        ly = y + 38 + (len(names) - 1) * 20
+        ly = y + 38 + names.index(STATIC_BACKUP_LEGEND) * 20
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" stroke-dasharray="6 4" '
