@@ -75,11 +75,50 @@ class Fhrp(StrictModel):
         return v
 
 
+class NatRule(StrictModel):
+    """NAT の変換。構成図で伝えたい変換 (インターネット出口の PAT、公開サーバの静的 NAT・
+    ポートフォワード等) だけ書く。全ルールを並べるのはパラメータシートの役割。"""
+
+    type: Literal["pat", "static", "port-forward"] = Field(
+        description="pat=多対1 (送信元をまとめて変換) / static=1対1 / port-forward=宛先ポート転送")
+    inside: str = Field(description="変換前 (内側) のアドレス。pat はネットワーク (例: 10.1.0.0/16)、"
+                                    "static / port-forward はアドレス (例: 10.1.10.5)")
+    outside: Optional[str] = Field(
+        default=None,
+        description="変換後 (外側) のアドレス。pat で省略すると outside の IF のアドレスに変換する")
+    port: Optional[str] = Field(default=None, description="port-forward のポート (例: tcp/443)")
+    description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
+
+    @field_validator("inside")
+    @classmethod
+    def _inside(cls, v: str) -> str:
+        try:
+            ipaddress.ip_network(v, strict=False)
+        except ValueError as exc:
+            raise ValueError(f"nat_rules.inside はアドレスかネットワーク (例: 10.1.0.0/16) で指定してください: {v}") from exc
+        return v
+
+    @field_validator("outside")
+    @classmethod
+    def _outside(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        try:
+            ipaddress.ip_address(v)
+        except ValueError as exc:
+            raise ValueError(f"nat_rules.outside は IPv4 アドレス (例: 203.0.113.10) で指定してください: {v}") from exc
+        return v
+
+
 class Interface(StrictModel):
     name: str = Field(description="インターフェース名 (機器内で一意。例: Gi0/0/1, eth0, Tunnel0)")
     description: Optional[str] = Field(default=None, description="用途説明")
     ipv4: Optional[str] = Field(default=None, description="IPv4アドレス (CIDR形式)")
     segment: Optional[str] = Field(default=None, description="所属セグメントID (segments を参照)")
+    nat: Optional[Literal["inside", "outside"]] = Field(
+        default=None,
+        description="NAT の内側/外側。論理図で IF の IP 一覧に (inside)/(outside) と添え、"
+                    "outside の IF を NAT の境界として示す")
     fhrp: Optional[Fhrp] = Field(
         default=None,
         description="ゲートウェイ冗長 (HSRP / VRRP)。論理図でセグメントに仮想IPを出し、"
@@ -136,6 +175,9 @@ class Device(StrictModel):
         default=None, description="冗長グループ名 (HSRP/VRRPペア・スタック等で同名を指定)")
     description: Optional[str] = Field(default=None, description="補足")
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
+    nat_rules: list[NatRule] = Field(
+        default_factory=list,
+        description="図で伝えたい NAT 変換。論理図で機器の箱に変換を書き添える")
     static_routes: list[StaticRoute] = Field(
         default_factory=list,
         description="図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう"

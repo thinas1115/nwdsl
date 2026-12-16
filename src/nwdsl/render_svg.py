@@ -14,6 +14,7 @@ _ROLE_FILL = {
     "client": ("#fef7e0", "#b06000"),
 }
 STATIC_COLOR = "#e8710a"
+NAT_COLOR = "#ad1457"  # 機器の箱に書き添える NAT の行
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
     "wireless": ("#5f6368", 1.6, "2 4"),
@@ -84,12 +85,14 @@ def _node_svg(p: Placed) -> list[str]:
     lines = label.split("\n")
     total = len(lines)
     y0 = p.y + p.h / 2 - (total - 1) * 8
+    accent_from = total - n.accent_lines if n.accent_lines else total
     for i, line in enumerate(lines):
         weight = "600" if i == 0 else "400"
+        fill = NAT_COLOR if i >= accent_from else "#1e293b"
         parts.append(
             f'<text x="{p.cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
-            f'fill="#1e293b"{opacity}>{_esc(line)}</text>')
+            f'fill="{fill}"{opacity}>{_esc(line)}</text>')
     return parts
 
 

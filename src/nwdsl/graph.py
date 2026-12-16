@@ -27,6 +27,7 @@ class RenderNode:
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
     svg_only_lines: int = 0          # label 末尾の、内蔵SVGだけに出す行数 (D2/Mermaid は凍結のため落とす)
+    accent_lines: int = 0            # label 末尾の、強調色で描く行数 (NAT)
 
 
 @dataclass
@@ -422,6 +423,13 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     ips = ips[:5] + [f"…他{len(ips) - 5}件"]
                 if ips:
                     node.label += "\n" + "\n".join(ips)
+                # 経路図・回線を含む図には出さない (静的経路と同じく L3 の図だけ)
+                nat = _nat_lines(dev) if not circuits_shown else []
+                if nat:
+                    # NAT は機器の箱に色を変えて書き添える (変換は線ではなく機器の中で起きるため)
+                    node.label += "\n" + "\n".join(nat)
+                    node.svg_only_lines += len(nat)
+                    node.accent_lines = len(nat)
             for seg in doc.segments:
                 if seg.site not in in_scope:
                     continue
@@ -586,6 +594,32 @@ def static_route_label(route) -> str:
     return f"{route.prefix} (AD {route.distance})" if route.distance else route.prefix
 
 
+NAT_TYPE_LABELS = {"pat": "PAT", "static": "静的NAT", "port-forward": "転送"}
+
+
+def _nat_lines(dev) -> list[str]:
+    """機器の箱に書き添える NAT の行。境界 (inside / outside の IF) と変換を1行ずつ。"""
+    inside = [i.name for i in dev.interfaces if i.nat == "inside"]
+    outside = [i for i in dev.interfaces if i.nat == "outside"]
+    if not dev.nat_rules and not outside:
+        return []
+    head = "NAT " + " / ".join(x for x in (
+        ("inside " + ",".join(inside)) if inside else None,
+        ("outside " + ",".join(i.name for i in outside)) if outside else None) if x)
+    lines = [head]
+    out_name = outside[0].name if outside else "outside"
+    for r in dev.nat_rules:
+        kind = NAT_TYPE_LABELS[r.type]
+        if r.type == "pat":
+            lines.append(f"{kind} {r.inside} → {r.outside or out_name}")
+        elif r.type == "static":
+            lines.append(f"{kind} {r.inside} ⇄ {r.outside or out_name}")
+        else:
+            port = f" {r.port}" if r.port else ""
+            lines.append(f"{kind} {r.outside or out_name}{port} → {r.inside}")
+    return lines
+
+
 # D2/Mermaid は凍結 (ADR-0010)。内蔵SVGで後から足した表現はここで落として従来どおりに描く
 SVG_ONLY_EDGE_TYPES = ("static",)
 
@@ -597,7 +631,8 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
                 for n in (e.src, e.dst)} - used
     nodes = [n for n in graph.nodes if not (n.kind == "cloud" and n.id in only_svg)]
-    nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0)
+    nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0,
+                     accent_lines=0)
              if n.svg_only_lines else n for n in nodes]
     edges = [replace(e, backup=False) if e.backup else e for e in edges]
     return replace(graph, edges=edges, nodes=nodes)

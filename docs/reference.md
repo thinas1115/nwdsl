@@ -41,6 +41,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `mgmt_ipv4` | string | - | 管理IP (CIDR形式) |
 | `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定。内蔵SVGエンジンでは同じ段に横並びで配置され、メンバ間の接続は水平線で直結される |
 | `interfaces` | list | - | インターフェース定義 (下記) |
+| `nat_rules` | list | - | 図で伝えたい NAT 変換 (下記「NAT」) |
 | `static_routes` | list | - | 静的経路 (下記)。論理図でネクストホップへ向かう橙色の矢印として描く |
 | `description` | string | - | 補足 |
 
@@ -53,6 +54,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `segment` | string | - | 所属セグメントID (segments を参照) |
 | `description` | string | - | 用途 (表の「説明」列に表示) |
 | `fhrp` | object | - | ゲートウェイ冗長 (HSRP / VRRP)。下記 |
+| `nat` | enum | - | `inside` / `outside`。NAT の内側・外側の IF (下記「NAT」) |
 
 #### devices[].interfaces[].fhrp (ゲートウェイ冗長)
 
@@ -107,6 +109,29 @@ static_routes:
 3. link が無く出力 IF がセグメントに属していれば、そのセグメント
 
 どれにも当たらない経路は図に描かず、`validate` が警告 (`static.next-hop-unresolved`) を出す。`nwdsl tables` は静的経路があるとき「静的経路一覧」(機器・宛先・ネクストホップ・出力IF・行き先・AD・説明) を出す。D2/Mermaid は凍結しているため静的経路を描かない。
+
+### NAT (devices[].nat_rules と interfaces[].nat)
+
+インターネット出口の PAT や公開サーバの静的 NAT・ポートフォワードなど、**構成図で伝えたい変換だけ**を書く (全ルールを並べるのはパラメータシートの役割)。境界は IF の `nat: inside / outside` で示す。
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `type` | enum | ✓ | `pat` (多対1) / `static` (1対1) / `port-forward` (宛先ポート転送) |
+| `inside` | string | ✓ | 変換前 (内側)。`pat` はネットワーク (例: `10.1.0.0/16`)、`static` / `port-forward` はアドレス1つ |
+| `outside` | string | - | 変換後 (外側) のアドレス。`pat` で省略すると outside の IF のアドレス |
+| `port` | string | - | `port-forward` のポート (例: `tcp/443`) |
+| `description` | string | - | 補足 (表にのみ表示) |
+
+```yaml
+interfaces:
+  - {name: Gi0/0/0, ipv4: 203.0.113.10/29, nat: outside}
+  - {name: Gi0/0/1, ipv4: 10.1.0.3/24, nat: inside}
+nat_rules:
+  - {type: pat, inside: 10.1.0.0/16}
+  - {type: port-forward, inside: 10.1.10.5, outside: 203.0.113.11, port: tcp/443}
+```
+
+**図での描き方 (内蔵SVGのみ)**: L3 の図 (layers に `logical` を含み `wan-circuit` を含まないビュー) で、機器の箱の IP 一覧の下に**色を変えて**書き添える。1行目が境界 (`NAT inside Gi0/0/1 / outside Gi0/0/0`)、以降が変換 (`PAT 10.1.0.0/16 → Gi0/0/0`、`静的NAT 10.1.10.6 ⇄ 203.0.113.12`、`転送 203.0.113.11 tcp/443 → 10.1.10.5`)。変換は線の上ではなく機器の中で起きるため、線ではなく箱に書く。物理図・回線図・経路図には出さない。`nwdsl tables` は「NAT 変換一覧」を出す。`validate` は outside の IF が無い nat_rules と、`static` / `port-forward` の inside がアドレス1つでないときに警告を出す。D2/Mermaid は凍結しているため描かない。
 
 ## clouds (事業者網・外部網)
 
