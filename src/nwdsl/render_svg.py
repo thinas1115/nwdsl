@@ -58,6 +58,18 @@ def _node_svg(p: Placed) -> list[str]:
     parts: list[str] = []
     opacity = ' opacity="0.3"' if n.emphasis == "dim" else ""
     label = n.label
+    if n.kind == "vip":
+        parts.append(
+            f'<ellipse cx="{p.cx:.1f}" cy="{p.y + p.h / 2:.1f}" rx="{p.w / 2:.1f}" '
+            f'ry="{p.h / 2:.1f}" fill="#e0f2f1" stroke="{FHRP_COLOR}" stroke-width="1.5" '
+            f'stroke-dasharray="5 3"{opacity}/>')
+        for i, line in enumerate(label.split("\n")):
+            weight = "700" if i == 0 else "400"
+            parts.append(
+                f'<text x="{p.cx:.1f}" y="{p.y + p.h / 2 - 8 + i * 16:.1f}" text-anchor="middle" '
+                f'dominant-baseline="central" font-size="12" font-weight="{weight}" '
+                f'fill="{FHRP_COLOR}"{opacity}>{_esc(line)}</text>')
+        return parts
     if n.kind == "cloud":
         fill, stroke, sw = "#f1f3f4", "#5f6368", 1.6
         if n.emphasis == "failed":
@@ -569,44 +581,15 @@ def _hull_top(graph: RenderGraph, layout) -> float:
 
 STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
 STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
-FHRP_LEGEND = "GW 冗長 (VIP を共有する IF を括る)"
+FHRP_LEGEND = "GW 冗長の仮想ゲートウェイ (VIP)"
 FHRP_COLOR = "#00695c"
-
-
-def _fhrp_marks(layout) -> list[str]:
-    """GW 冗長: 同じグループの GW からセグメントへの線を、セグメント直上で楕円に括り、
-    VIP とグループ名を楕円の中 (線と線の間) に書く。各 IF の実IP・役割は線の GW 側の端に書く。"""
-    groups: dict[tuple[str, str], list] = {}
-    for r in layout.routed:
-        if r.edge.fhrp_group and len(r.points) >= 2:
-            groups.setdefault((r.edge.dst, r.edge.fhrp_group), []).append(r)
-    parts: list[str] = []
-    for (_, label), members in groups.items():
-        xs = [r.points[-1][0] for r in members]
-        top = min(r.points[-1][1] for r in members)
-        lines = label.split("\n")
-        tw = max(text_w(t, 11) for t in lines)
-        lo, hi = min(xs), max(xs)
-        if len(members) == 1:  # 相方が図にいない場合も、括りと VIP は描く
-            lo, hi = lo - tw / 2 - 10, hi + tw / 2 + 10
-        cx, cy = (lo + hi) / 2, top - 22
-        rx, ry = (hi - lo) / 2 + 14, 19
-        parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry}" '
-                     f'fill="#e0f2f1" fill-opacity="0.55" stroke="{FHRP_COLOR}" '
-                     f'stroke-width="1.4" stroke-dasharray="5 3"/>')
-        for i, t in enumerate(lines):
-            ty = cy - (len(lines) - 1) * 6.5 + i * 13 + 4
-            weight = ' font-weight="700"' if i == 0 else ""
-            parts.append(f'<text x="{cx:.1f}" y="{ty:.1f}" font-size="11" text-anchor="middle"'
-                         f'{weight} fill="{FHRP_COLOR}">{_esc(t)}</text>')
-    return parts
 
 
 def _legend_names(graph: RenderGraph) -> list[str]:
     static = [STATIC_LEGEND] if any(e.type == "static" and not e.backup for e in graph.edges) else []
     if any(e.type == "static" and e.backup for e in graph.edges):
         static.append(STATIC_BACKUP_LEGEND)
-    if any(e.fhrp_group for e in graph.edges):
+    if any(n.kind == "vip" for n in graph.nodes):
         static.append(FHRP_LEGEND)
     return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
 
@@ -715,7 +698,6 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(_lag_marks(layout))
-    parts.extend(_fhrp_marks(layout))
     parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():

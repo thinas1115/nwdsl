@@ -38,7 +38,6 @@ CLOUD_H = 76
 # 段組みに影響させず、2台を結ぶ線として上から重ねる種類 (ネイバー関係・静的経路)
 OVERLAY_TYPES = ("peering", "static")
 PORT_LINE_H = 13     # 複数行の端点ラベル (IF名 + GW 冗長の実IP・役割) の行高
-FHRP_BAND_H = 36     # GW 冗長の括り (楕円) を置くため、セグメント直上のチャネルに足す高さ
 
 
 def src_port_text(e: RenderEdge) -> Optional[str]:
@@ -65,6 +64,8 @@ def node_size(node: RenderNode) -> tuple[float, float]:
     w = max(90.0, max(text_w(s, 13) for s in lines) + 28)
     if node.kind == "cloud":
         return max(w + 40, 150), CLOUD_H
+    if node.kind == "vip":  # GW 冗長の仮想ゲートウェイ (点線の楕円)
+        return w + 24, 46.0
     h = 30 + 16 * max(0, len(lines) - 1)
     return w, max(h, 40)
 
@@ -251,11 +252,6 @@ class _Sub:
                     if any(e.src == nid and e.src_note for e in self.edges):
                         slots += 1  # 実IP・役割の行は長いので、ポート間隔をラベル幅いっぱいにとる
                     widths[nid] = max(w, pitch * slots)
-                    # GW 冗長の括り: 隣り合う端の間に VIP とグループ名が収まる幅にする
-                    fh = [port_text_w(e.fhrp_group) for e in self.edges
-                          if e.dst == nid and e.fhrp_group]
-                    if fh:
-                        widths[nid] = max(widths[nid], (max(fh) + 26) * (n_in + 1))
         # 同ランク辺で直結される隣接ペアは、IF名ラベルが収まるよう間隔を広げる
         pair_gap: dict[frozenset, float] = {}
         for e in same_rank:
@@ -385,7 +381,6 @@ class _Sub:
         # その直上チャネルにラベル1行分の高さを足す (ポート名との重なり防止)
         labeled_ch: set[int] = set()
         top_extra: dict[int, float] = defaultdict(float)  # チャネル上端に足す高さ (複数行の端点ラベル)
-        fhrp_ch: set[int] = set()                         # GW 冗長の括りを置くチャネル
         for e, chain in chains:
             if e.type == "lan-cable" and (e.label or e.lag):
                 labeled_ch.add(max(rank[chain[0]], rank[chain[-1]]) - 1)
@@ -393,15 +388,13 @@ class _Sub:
             if text and rank[chain[0]] < rank[chain[-1]]:
                 top_extra[rank[chain[0]]] = max(top_extra[rank[chain[0]]],
                                                 (text.count("\n")) * PORT_LINE_H)
-            if e.fhrp_group and rank[chain[0]] < rank[chain[-1]]:
-                fhrp_ch.add(rank[chain[-1]] - 1)
         row_y: dict[int, float] = {}
         y = 0.0
         for r in range(max_rank + 1):
             row_y[r] = y
             lanes = len(channel_lanes.get(r, []))
             extra = 26 if r in labeled_ch else 0
-            extra += top_extra.get(r, 0) + (FHRP_BAND_H if r in fhrp_ch else 0)
+            extra += top_extra.get(r, 0)
             y += row_h.get(r, NODE_H) + max(CHANNEL_BASE + extra,
                                             30 + lanes * LANE_H + 16 + extra)
         ys = {nid: row_y[rank[nid]] for nid in list(self.nodes) + [n for r in rows

@@ -49,7 +49,6 @@ class RenderEdge:
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
-    fhrp_group: Optional[str] = None  # GW 冗長のグループ名 (内蔵SVGのみ。同じ値の線の端を楕円で括って書く)
 
 
 @dataclass
@@ -452,12 +451,21 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                 graph.segment_members.setdefault(
                                     seg_node_id, []).append(dev.id)
                                 graph.member_ifs[(seg_node_id, dev.id)] = intf.name
-                            elif _is_gateway(dev):
-                                note, group = (_fhrp_marks(intf, seg) if intf.fhrp
-                                               else (None, None))
+                            elif _is_gateway(dev) and intf.fhrp:
+                                # GW 冗長: 2台の IF の線を仮想ゲートウェイ (VIP) に束ね、
+                                # VIP からセグメントへ1本引く。IF の端に実IP・役割・優先度
+                                vip_id = f"vip__{seg.id}__{intf.fhrp.vip}"
+                                if vip_id not in nodes:
+                                    add_node(RenderNode(
+                                        id=vip_id, kind="vip", site=seg.site,
+                                        label=f"VIP {intf.fhrp.vip}\n{fhrp_group_label(intf.fhrp)}"))
+                                    graph.edges.append(RenderEdge(vip_id, seg_node_id, "segment"))
                                 graph.edges.append(RenderEdge(
-                                    dev.id, seg_node_id, "segment", src_label=intf.name,
-                                    src_note=note, fhrp_group=group))
+                                    dev.id, vip_id, "segment", src_label=intf.name,
+                                    src_note=_fhrp_note(intf, seg)))
+                            elif _is_gateway(dev):
+                                graph.edges.append(RenderEdge(
+                                    dev.id, seg_node_id, "segment", src_label=intf.name))
                             else:
                                 # 末端機器はセグメントの下にぶら下げる (GW→セグメント→端末の3段)
                                 graph.edges.append(RenderEdge(
@@ -588,11 +596,10 @@ def fhrp_group_label(fhrp: Fhrp) -> str:
     return f"{proto} {fhrp.group}" if fhrp.group is not None else proto
 
 
-def _fhrp_marks(intf, seg) -> tuple[str, str]:
-    """GW 冗長の IF に添える (実IP・役割・優先度の行, 括りの名前)。
+def _fhrp_note(intf, seg) -> str:
+    """GW 冗長の IF の端に添える行 (実IP・役割・優先度。例: ".2 Active Pri 110")。
 
-    実IP はセグメントのアドレスを省いた末尾 (例: .2) で書き、括りに VIP を書く。
-    構成図の一般的な描き方 (2台の LAN 側 IF を括って VIP、各 IF に実IP と Active/Standby)。
+    実IP は /24 以下の細かさならホスト部 (.2) だけ書く。VIP は仮想ゲートウェイのノードに書く。
     """
     fhrp = intf.fhrp
     ip = intf.ipv4.split("/")[0] if intf.ipv4 else None
@@ -603,9 +610,7 @@ def _fhrp_marks(intf, seg) -> tuple[str, str]:
     role = fhrp_role_label(fhrp)
     if fhrp.priority is not None:
         role += f" Pri {fhrp.priority}"
-    note = " ".join(x for x in (ip, role) if x)
-    # VIP は端末に設定する値なのでフルで書く
-    return note, f"VIP {fhrp.vip}\n{fhrp_group_label(fhrp)}"
+    return " ".join(x for x in (ip, role) if x)
 
 
 def static_route_label(route) -> str:
@@ -652,6 +657,12 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0,
                      accent_lines=0)
              if n.svg_only_lines else n for n in nodes]
+    # GW 冗長の仮想ゲートウェイ (内蔵SVGのみ) は畳み、GW からセグメントへ直接つなぐ (従来の描き方)
+    vip_to_seg = {e.src: e.dst for e in edges if e.src.startswith("vip__")}
+    if vip_to_seg:
+        edges = [replace(e, dst=vip_to_seg[e.dst], src_note=None) if e.dst in vip_to_seg else e
+                 for e in edges if e.src not in vip_to_seg]
+        nodes = [n for n in nodes if n.kind != "vip"]
     return replace(graph, edges=edges, nodes=nodes)
 
 

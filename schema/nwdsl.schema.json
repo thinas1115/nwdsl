@@ -345,7 +345,7 @@
             }
           ],
           "default": null,
-          "description": "グループ番号 (図の括りに HSRP 10 のように書く)",
+          "description": "グループ番号 (図の仮想ゲートウェイに HSRP 10 のように書く)",
           "title": "Group"
         },
         "priority": {
@@ -446,7 +446,7 @@
             }
           ],
           "default": null,
-          "description": "ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を括って VIP を書き、各 IF に実IP と Active / Standby を添える"
+          "description": "ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を仮想ゲートウェイ (VIP) に束ね、各 IF に実IP と Active / Standby を添える"
         }
       },
       "required": [

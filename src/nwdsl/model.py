@@ -62,7 +62,7 @@ class Fhrp(StrictModel):
     role: Literal["active", "standby"] = Field(
         description="この機器の役割。active (VRRP の master) / standby (VRRP の backup)。"
                     "図では IF の端に実IP と並べて書く")
-    group: Optional[int] = Field(default=None, ge=0, description="グループ番号 (図の括りに HSRP 10 のように書く)")
+    group: Optional[int] = Field(default=None, ge=0, description="グループ番号 (図の仮想ゲートウェイに HSRP 10 のように書く)")
     priority: Optional[int] = Field(default=None, ge=0, le=255, description="プライオリティ (図の IF の端に Pri 110 のように書く)")
 
     @field_validator("vip")
@@ -121,7 +121,7 @@ class Interface(StrictModel):
                     "outside の IF を NAT の境界として示す")
     fhrp: Optional[Fhrp] = Field(
         default=None,
-        description="ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を括って VIP を書き、"
+        description="ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を仮想ゲートウェイ (VIP) に束ね、"
                     "各 IF に実IP と Active / Standby を添える")
 
     @field_validator("ipv4")
