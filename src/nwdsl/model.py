@@ -119,6 +119,10 @@ class Interface(StrictModel):
         default=None,
         description="NAT の内側/外側。論理図で IF の IP 一覧に (inside)/(outside) と添え、"
                     "outside の IF を NAT の境界として示す")
+    zone: Optional[str] = Field(
+        default=None,
+        description="セキュリティゾーンID (zones を参照。FW の IF に書く)。図では、この IF の先にある"
+                    "同じ拠点の機器・セグメント・網をゾーンの範囲として囲む")
     fhrp: Optional[Fhrp] = Field(
         default=None,
         description="ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を仮想ゲートウェイ (VIP) に束ね、"
@@ -214,6 +218,20 @@ RoutingProtocol = Literal["ospf", "ospfv3", "bgp", "eigrp", "isis", "rip", "ripn
 
 PROTOCOL_LABELS = {"ospf": "OSPF", "ospfv3": "OSPFv3", "bgp": "BGP", "eigrp": "EIGRP",
                    "isis": "IS-IS", "rip": "RIP", "ripng": "RIPng"}
+
+
+ZoneLevel = Literal["untrust", "dmz", "trust", "other"]
+
+
+class Zone(StrictModel):
+    """FW のセキュリティゾーン (Untrust / DMZ / Trust 等)。所属は FW の IF の zone で決まる。"""
+
+    id: str = Field(description="ゾーンID (ファイル内で一意)")
+    name: str = Field(description="表示名 (例: Untrust, DMZ, Trust)")
+    level: ZoneLevel = Field(
+        default="other",
+        description="信頼度の区分。図の色を決める (untrust 赤 / dmz 橙 / trust 緑 / other 青)")
+    description: Optional[str] = Field(default=None, description="補足")
 
 
 class Domain(StrictModel):
@@ -414,6 +432,7 @@ class Document(StrictModel):
     links: list[Link] = Field(default_factory=list)
     segments: list[Segment] = Field(default_factory=list)
     domains: list[Domain] = Field(default_factory=list)
+    zones: list[Zone] = Field(default_factory=list)
     paths: list[Path] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
 

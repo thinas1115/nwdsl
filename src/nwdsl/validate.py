@@ -66,6 +66,10 @@ def validate_document(doc: Document) -> list[Issue]:
                 issues.append(Issue("error", "dup.interface",
                                     f"device '{dev.id}' の interface '{name}' が{n}回定義されています"))
         for intf in dev.interfaces:
+            if intf.zone is not None and intf.zone not in {z.id for z in doc.zones}:
+                issues.append(Issue("error", "ref.zone",
+                                    f"device '{dev.id}' interface '{intf.name}' の zone "
+                                    f"'{intf.zone}' が zones に存在しません"))
             if intf.segment is not None and intf.segment not in segment_ids:
                 issues.append(Issue("error", "ref.segment",
                                     f"device '{dev.id}' interface '{intf.name}' の segment "

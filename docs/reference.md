@@ -18,6 +18,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `links` | list | - | 接続 |
 | `segments` | list | - | L3セグメント |
 | `domains` | list | - | ルーティングドメイン (OSPFエリア/BGP AS/EIGRP AS/IS-ISエリア/RIP/VRF等) |
+| `zones` | list | - | FW のセキュリティゾーン (Untrust / DMZ / Trust 等) |
 | `paths` | list | - | 通信経路 (正常時/障害時) |
 | `views` | list | - | 図の描き分け定義 |
 
@@ -53,6 +54,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `ipv4` | string | - | IPv4アドレス (CIDR形式。例: `10.1.0.1/24`) |
 | `segment` | string | - | 所属セグメントID (segments を参照) |
 | `description` | string | - | 用途 (表の「説明」列に表示) |
+| `zone` | string | - | セキュリティゾーンID (zones を参照)。FW の IF に書く |
 | `fhrp` | object | - | ゲートウェイ冗長 (HSRP / VRRP)。下記 |
 | `nat` | enum | - | `inside` / `outside`。NAT の内側・外側の IF (下記「NAT」) |
 
@@ -251,6 +253,33 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 網を経由する (`via`) ネイバーは図の種類で描き方を変える。**論理だけの図** (layers に wan-circuit を含まない) では、各機器から網の雲へ緑の破線を1本ずつ引き、機器側に `description` (例: `BGP`) と WAN 側 IF を添える。同じ機器から同じ網への線は1本にまとめるので、ハブ&スポークでも線が交差しない。**回線と同じ図** (経路図など) では、回線の線と区別するため拠点・機器同士を結ぶ両矢印で描く。
 
 両矢印で描く図で、1台の機器が同じラベルで3台以上とネイバーを張る場合は、両矢印を1本ずつ引かずに**束ねて描く**。ハブから1本の幹を出し、各ピアへ枝を下ろす (ラベルはハブ側に1つだけ)。内蔵SVGは共通の幹線、D2 は小さな分岐点ノードを経由する線になる。2台以下のときは従来どおり1本ずつの両矢印。
+
+## zones (セキュリティゾーン)
+
+FW のゾーン (Untrust / DMZ / Trust 等)。所属は **FW の IF の `zone`** で決める (FW の設定と同じく、ゾーンは IF の集まり)。
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `id` | string | ✓ | ゾーンID |
+| `name` | string | ✓ | 表示名 (例: `Untrust`) |
+| `level` | enum | - | `untrust` (赤) / `dmz` (橙) / `trust` (緑) / `other` (青、default)。図の色 |
+| `description` | string | - | 補足 |
+
+```yaml
+devices:
+  - id: fw01
+    role: firewall
+    interfaces:
+      - {name: wan1, zone: untrust}
+      - {name: dmz, ipv4: 192.168.10.1/24, segment: dmz, zone: dmz}
+      - {name: internal1, zone: trust}
+zones:
+  - {id: untrust, name: Untrust, level: untrust}
+  - {id: dmz,     name: DMZ,     level: dmz}
+  - {id: trust,   name: Trust,   level: trust}
+```
+
+**図での描き方 (内蔵SVGのみ)**: ゾーンを持つ IF から配線・回線・セグメントをたどり、届いた機器・セグメント・網をゾーンの範囲として**点線の囲み** (色は `level`) で描き、枠の左上に `Untrust ゾーン` のタブを付ける。FW 自身は境界なので囲まない。FW の拠点の外へは広げない (網は囲むが、網の先の拠点は囲まない)。囲みが他のゾーンの機器を含まないよう、各段でゾーンのメンバを隣り合わせに並べ、囲みは段ごとの範囲を段差でつないだ形にする。物理図・論理図の両方に出す (拠点を畳んだ図には出さない)。`validate` は IF の `zone` が zones に無ければエラー。D2/Mermaid は凍結しているため描かない (例: `examples/device-types`、`examples/complex-lan`)。
 
 ## paths (通信経路)
 
