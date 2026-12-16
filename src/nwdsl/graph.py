@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import FHRP_LABELS, Circuit, Document, View, parse_endpoint
+from .model import FHRP_LABELS, Circuit, Document, Fhrp, View, parse_endpoint
 
 
 @dataclass
@@ -47,7 +47,9 @@ class RenderEdge:
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
-    backup: bool = False             # 静的経路の副系・ゲートウェイ冗長の Standby。破線で描く
+    backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
+    src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
+    fhrp_group: Optional[str] = None  # GW 冗長のグループ名 (内蔵SVGのみ。同じ値の線の端を楕円で括って書く)
 
 
 @dataclass
@@ -438,28 +440,9 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     f"VLAN {seg.vlan}" if seg.vlan else None, seg.ipv4) if x)
                 if detail:
                     lines.append(detail)
-                # ゲートウェイ冗長の仮想IP (端末から見たデフォルトゲートウェイ) をセグメントに添える
-                #   IF 名の横に役割を書くと隣の IF 名と重なるので、Active の機器名はセグメント側に書く
-                vips: dict[str, list[str]] = {}
-                for dev in doc.devices:
-                    if dev.id not in nodes:
-                        continue
-                    for intf in dev.interfaces:
-                        if intf.segment == seg.id and intf.fhrp:
-                            text = (f"VIP {intf.fhrp.vip} "
-                                    f"({FHRP_LABELS.get(intf.fhrp.protocol, intf.fhrp.protocol.upper())})")
-                            actives = vips.setdefault(text, [])
-                            if intf.fhrp.role == "active":
-                                actives.append(dev.id)
-                n_base = len(lines)
-                for text, actives in vips.items():
-                    lines.append(text)
-                    if actives:
-                        lines.append("Active: " + ", ".join(actives))
                 seg_node_id = f"seg__{seg.id}"
                 add_node(RenderNode(id=seg_node_id, label="\n".join(lines),
-                                    kind="segment", site=seg.site,
-                                    svg_only_lines=len(lines) - n_base))
+                                    kind="segment", site=seg.site))
                 for dev in doc.devices:
                     if dev.id not in nodes:
                         continue
@@ -470,11 +453,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                     seg_node_id, []).append(dev.id)
                                 graph.member_ifs[(seg_node_id, dev.id)] = intf.name
                             elif _is_gateway(dev):
-                                # 冗長ペアの GW は Active を実線、Standby を破線で描く
-                                fhrp = intf.fhrp
+                                note, group = (_fhrp_marks(intf, seg) if intf.fhrp
+                                               else (None, None))
                                 graph.edges.append(RenderEdge(
                                     dev.id, seg_node_id, "segment", src_label=intf.name,
-                                    backup=bool(fhrp and fhrp.role == "standby")))
+                                    src_note=note, fhrp_group=group))
                             else:
                                 # 末端機器はセグメントの下にぶら下げる (GW→セグメント→端末の3段)
                                 graph.edges.append(RenderEdge(
@@ -590,6 +573,41 @@ def resolve_next_hop(doc: Document, dev, route) -> tuple[Optional[str], Optional
     return None, None, None
 
 
+FHRP_ROLE_LABELS = {"vrrp": {"active": "Master", "standby": "Backup"}}
+
+
+def fhrp_role_label(fhrp: Fhrp) -> str:
+    """役割の表記。VRRP は Master / Backup、他は Active / Standby。"""
+    return FHRP_ROLE_LABELS.get(fhrp.protocol, {}).get(
+        fhrp.role, "Active" if fhrp.role == "active" else "Standby")
+
+
+def fhrp_group_label(fhrp: Fhrp) -> str:
+    """GW 冗長のグループ名 (例: "HSRP 10")。"""
+    proto = FHRP_LABELS.get(fhrp.protocol, fhrp.protocol.upper())
+    return f"{proto} {fhrp.group}" if fhrp.group is not None else proto
+
+
+def _fhrp_marks(intf, seg) -> tuple[str, str]:
+    """GW 冗長の IF に添える (実IP・役割・優先度の行, 括りの名前)。
+
+    実IP はセグメントのアドレスを省いた末尾 (例: .2) で書き、括りに VIP を書く。
+    構成図の一般的な描き方 (2台の LAN 側 IF を括って VIP、各 IF に実IP と Active/Standby)。
+    """
+    fhrp = intf.fhrp
+    ip = intf.ipv4.split("/")[0] if intf.ipv4 else None
+    if ip and seg.ipv4:
+        net = ipaddress.ip_network(seg.ipv4, strict=False)
+        if net.prefixlen >= 24 and ipaddress.ip_address(ip) in net:
+            ip = "." + ip.rsplit(".", 1)[1]
+    role = fhrp_role_label(fhrp)
+    if fhrp.priority is not None:
+        role += f" Pri {fhrp.priority}"
+    note = " ".join(x for x in (ip, role) if x)
+    # VIP は端末に設定する値なのでフルで書く
+    return note, f"VIP {fhrp.vip}\n{fhrp_group_label(fhrp)}"
+
+
 def static_route_label(route) -> str:
     return f"{route.prefix} (AD {route.distance})" if route.distance else route.prefix
 
@@ -634,7 +652,6 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0,
                      accent_lines=0)
              if n.svg_only_lines else n for n in nodes]
-    edges = [replace(e, backup=False) if e.backup else e for e in edges]
     return replace(graph, edges=edges, nodes=nodes)
 
 

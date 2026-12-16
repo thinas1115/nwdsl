@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
-from .svg_layout import Placed, RoutedEdge, layout_view, text_w
+from .svg_layout import PORT_LINE_H, Placed, RoutedEdge, layout_view, port_text_w, text_w
 
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
@@ -37,8 +37,8 @@ def _edge_attrs(edge: RenderEdge,
                 dmap: dict[str, str] | None = None) -> tuple[str, float, str | None, float, bool]:
     """(色, 太さ, dasharray, opacity, animated)"""
     color, width, dash = _EDGE_STYLE.get(edge.type, ("#4a4a4a", 2.0, None))
-    if edge.backup and edge.type in ("static", "segment"):
-        dash = "6 4"  # 静的経路の副系 (フローティング)・ゲートウェイ冗長の Standby は破線
+    if edge.type == "static" and edge.backup:
+        dash = "6 4"  # 副系 (フローティングスタティック) は破線
     if dmap and edge.domain and edge.emphasis is None:
         color = dmap[edge.domain]
     opacity, animated = 1.0, False
@@ -134,10 +134,15 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
         if plabel:
             x, y, text = plabel
-            dy = -5 if above else 13
-            parts.append(
-                f'<text x="{x + 4:.1f}" y="{y + dy:.1f}" font-size="10.5" '
-                f'font-style="italic" fill="#5f6368" opacity="{opacity}">{_esc(text)}</text>')
+            lines = text.split("\n")
+            # 1行目は IF 名 (斜体)。2行目以降は GW 冗長の実IP・役割 (正体・濃い色)
+            y0 = y - 5 - (len(lines) - 1) * PORT_LINE_H if above else y + 13
+            for i, line in enumerate(lines):
+                style = ('font-style="italic" fill="#5f6368"' if i == 0
+                         else 'font-weight="600" fill="#00695c"')
+                parts.append(
+                    f'<text x="{x + 4:.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
+                    f'{style} opacity="{opacity}">{_esc(line)}</text>')
     if r.edge.emphasis == "failed" and len(r.points) >= 2:
         # 障害・リンクダウンの線は中点に赤✕を描く
         segs = list(zip(r.points, r.points[1:]))
@@ -433,8 +438,9 @@ def _lag_marks(layout) -> list[str]:
         for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
             if plabel:
                 x, y, t = plabel
-                dy = -5 if above else 13
-                port_boxes.append((x + 4, y + dy - 10, text_w(t, 10.5), 12))
+                n = t.count("\n")
+                dy = -5 - n * PORT_LINE_H if above else 13
+                port_boxes.append((x + 4, y + dy - 10, port_text_w(t), 12 + n * PORT_LINE_H))
     label_boxes = [r.label_box for r in layout.routed if r.label_box]
     node_boxes = [(p.x, p.y, p.w, p.h) for p in layout.placed.values()]
 
@@ -563,16 +569,45 @@ def _hull_top(graph: RenderGraph, layout) -> float:
 
 STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
 STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
-FHRP_ACTIVE_LEGEND = "GW 冗長の Active"
-FHRP_STANDBY_LEGEND = "GW 冗長の Standby"
+FHRP_LEGEND = "GW 冗長 (VIP を共有する IF を括る)"
+FHRP_COLOR = "#00695c"
+
+
+def _fhrp_marks(layout) -> list[str]:
+    """GW 冗長: 同じグループの GW からセグメントへの線を、セグメント直上で楕円に括り、
+    VIP とグループ名を楕円の中 (線と線の間) に書く。各 IF の実IP・役割は線の GW 側の端に書く。"""
+    groups: dict[tuple[str, str], list] = {}
+    for r in layout.routed:
+        if r.edge.fhrp_group and len(r.points) >= 2:
+            groups.setdefault((r.edge.dst, r.edge.fhrp_group), []).append(r)
+    parts: list[str] = []
+    for (_, label), members in groups.items():
+        xs = [r.points[-1][0] for r in members]
+        top = min(r.points[-1][1] for r in members)
+        lines = label.split("\n")
+        tw = max(text_w(t, 11) for t in lines)
+        lo, hi = min(xs), max(xs)
+        if len(members) == 1:  # 相方が図にいない場合も、括りと VIP は描く
+            lo, hi = lo - tw / 2 - 10, hi + tw / 2 + 10
+        cx, cy = (lo + hi) / 2, top - 22
+        rx, ry = (hi - lo) / 2 + 14, 19
+        parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry}" '
+                     f'fill="#e0f2f1" fill-opacity="0.55" stroke="{FHRP_COLOR}" '
+                     f'stroke-width="1.4" stroke-dasharray="5 3"/>')
+        for i, t in enumerate(lines):
+            ty = cy - (len(lines) - 1) * 6.5 + i * 13 + 4
+            weight = ' font-weight="700"' if i == 0 else ""
+            parts.append(f'<text x="{cx:.1f}" y="{ty:.1f}" font-size="11" text-anchor="middle"'
+                         f'{weight} fill="{FHRP_COLOR}">{_esc(t)}</text>')
+    return parts
 
 
 def _legend_names(graph: RenderGraph) -> list[str]:
     static = [STATIC_LEGEND] if any(e.type == "static" and not e.backup for e in graph.edges) else []
     if any(e.type == "static" and e.backup for e in graph.edges):
         static.append(STATIC_BACKUP_LEGEND)
-    if any(e.type == "segment" and e.backup for e in graph.edges):
-        static += [FHRP_ACTIVE_LEGEND, FHRP_STANDBY_LEGEND]
+    if any(e.fhrp_group for e in graph.edges):
+        static.append(FHRP_LEGEND)
     return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
 
 
@@ -623,15 +658,13 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
-    for name, dash in ((FHRP_ACTIVE_LEGEND, None), (FHRP_STANDBY_LEGEND, "6 4")):
-        if name in names:
-            ly = y + 38 + names.index(name) * 20
-            color = _EDGE_STYLE["segment"][0]
-            dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
-            parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
-                         f'stroke="{color}" stroke-width="1.5"{dash_attr}/>')
-            parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
-                         f'fill="#1e293b">{_esc(name)}</text>')
+    if FHRP_LEGEND in names:
+        ly = y + 38 + names.index(FHRP_LEGEND) * 20
+        parts.append(f'<ellipse cx="{x + 26:.1f}" cy="{ly - 4:.1f}" rx="14" ry="7" '
+                     f'fill="#e0f2f1" stroke="{FHRP_COLOR}" stroke-width="1.2" '
+                     f'stroke-dasharray="4 2"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(FHRP_LEGEND)}</text>')
     if STATIC_BACKUP_LEGEND in names:
         ly = y + 38 + names.index(STATIC_BACKUP_LEGEND) * 20
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
@@ -682,6 +715,7 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(_lag_marks(layout))
+    parts.extend(_fhrp_marks(layout))
     parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():

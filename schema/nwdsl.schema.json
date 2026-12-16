@@ -326,7 +326,7 @@
           "type": "string"
         },
         "role": {
-          "description": "この機器の役割。active (VRRP の master) は実線、standby (VRRP の backup) は破線で、GW からセグメントへの線を描く",
+          "description": "この機器の役割。active (VRRP の master) / standby (VRRP の backup)。図では IF の端に実IP と並べて書く",
           "enum": [
             "active",
             "standby"
@@ -345,7 +345,7 @@
             }
           ],
           "default": null,
-          "description": "グループ番号 (表にのみ表示)",
+          "description": "グループ番号 (図の括りに HSRP 10 のように書く)",
           "title": "Group"
         },
         "priority": {
@@ -360,7 +360,7 @@
             }
           ],
           "default": null,
-          "description": "プライオリティ (表にのみ表示)",
+          "description": "プライオリティ (図の IF の端に Pri 110 のように書く)",
           "title": "Priority"
         }
       },
@@ -446,7 +446,7 @@
             }
           ],
           "default": null,
-          "description": "ゲートウェイ冗長 (HSRP / VRRP)。論理図でセグメントに仮想IPを出し、Active / Standby を線種で描き分ける"
+          "description": "ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を括って VIP を書き、各 IF に実IP と Active / Standby を添える"
         }
       },
       "required": [
