@@ -37,6 +37,19 @@ CLOUD_H = 76
 
 # 段組みに影響させず、2台を結ぶ線として上から重ねる種類 (ネイバー関係・静的経路)
 OVERLAY_TYPES = ("peering", "static")
+PORT_LINE_H = 13     # 複数行の端点ラベル (IF名 + GW 冗長の実IP・役割) の行高
+FHRP_BAND_H = 36     # GW 冗長の括り (楕円) を置くため、セグメント直上のチャネルに足す高さ
+
+
+def src_port_text(e: RenderEdge) -> Optional[str]:
+    """src 側の端点ラベル (IF名、GW 冗長なら次の行に実IP・役割)。"""
+    if e.src_label and e.src_note:
+        return f"{e.src_label}\n{e.src_note}"
+    return e.src_label
+
+
+def port_text_w(text: str) -> float:
+    return max(text_w(t, 10.5) for t in text.split("\n"))
 
 
 def text_w(text: str, size: float = 13.0) -> float:
@@ -231,10 +244,18 @@ class _Sub:
                     n_out = sum(1 for e in self.edges if e.src == nid)
                     n_in = sum(1 for e in self.edges if e.dst == nid)
                     # 端点IF名ラベルが隣同士で重ならないよう、ポート間隔をラベル幅以上にする
-                    lbls = [e.src_label for e in self.edges if e.src == nid and e.src_label]
+                    lbls = [src_port_text(e) for e in self.edges if e.src == nid and e.src_label]
                     lbls += [e.dst_label for e in self.edges if e.dst == nid and e.dst_label]
-                    pitch = max([PORT_MIN] + [text_w(t, 10.5) + 14 for t in lbls])
-                    widths[nid] = max(w, pitch * max(n_out, n_in, 1))
+                    pitch = max([PORT_MIN] + [port_text_w(t) + 14 for t in lbls])
+                    slots = max(n_out, n_in, 1)
+                    if any(e.src == nid and e.src_note for e in self.edges):
+                        slots += 1  # 実IP・役割の行は長いので、ポート間隔をラベル幅いっぱいにとる
+                    widths[nid] = max(w, pitch * slots)
+                    # GW 冗長の括り: 隣り合う端の間に VIP とグループ名が収まる幅にする
+                    fh = [port_text_w(e.fhrp_group) for e in self.edges
+                          if e.dst == nid and e.fhrp_group]
+                    if fh:
+                        widths[nid] = max(widths[nid], (max(fh) + 26) * (n_in + 1))
         # 同ランク辺で直結される隣接ペアは、IF名ラベルが収まるよう間隔を広げる
         pair_gap: dict[frozenset, float] = {}
         for e in same_rank:
@@ -363,15 +384,24 @@ class _Sub:
         # 中央ラベル付きの構内配線は、下側ノード直上の脚にラベルを置くため
         # その直上チャネルにラベル1行分の高さを足す (ポート名との重なり防止)
         labeled_ch: set[int] = set()
+        top_extra: dict[int, float] = defaultdict(float)  # チャネル上端に足す高さ (複数行の端点ラベル)
+        fhrp_ch: set[int] = set()                         # GW 冗長の括りを置くチャネル
         for e, chain in chains:
             if e.type == "lan-cable" and (e.label or e.lag):
                 labeled_ch.add(max(rank[chain[0]], rank[chain[-1]]) - 1)
+            text = src_port_text(e)
+            if text and rank[chain[0]] < rank[chain[-1]]:
+                top_extra[rank[chain[0]]] = max(top_extra[rank[chain[0]]],
+                                                (text.count("\n")) * PORT_LINE_H)
+            if e.fhrp_group and rank[chain[0]] < rank[chain[-1]]:
+                fhrp_ch.add(rank[chain[-1]] - 1)
         row_y: dict[int, float] = {}
         y = 0.0
         for r in range(max_rank + 1):
             row_y[r] = y
             lanes = len(channel_lanes.get(r, []))
             extra = 26 if r in labeled_ch else 0
+            extra += top_extra.get(r, 0) + (FHRP_BAND_H if r in fhrp_ch else 0)
             y += row_h.get(r, NODE_H) + max(CHANNEL_BASE + extra,
                                             30 + lanes * LANE_H + 16 + extra)
         ys = {nid: row_y[rank[nid]] for nid in list(self.nodes) + [n for r in rows
@@ -380,7 +410,7 @@ class _Sub:
         self.h = row_y[max_rank] + row_h.get(max_rank, NODE_H)
 
         def lane_y(ch: int, lane: int) -> float:
-            return row_y[ch] + row_h.get(ch, NODE_H) + 22 + lane * LANE_H
+            return row_y[ch] + row_h.get(ch, NODE_H) + 22 + top_extra.get(ch, 0) + lane * LANE_H
 
         for nid, node in self.nodes.items():
             _, h = node_size(node)
@@ -451,9 +481,10 @@ class _Sub:
                 pts = list(reversed(pts))  # 点列は常に e.src 起点で持つ
             routed = RoutedEdge(e, pts)
             if e.src_label:
-                routed.src_port_label = (pts[0][0], pts[0][1], e.src_label)
-                label_rects.append((pts[0][0] + 2, pts[0][1] + 2,
-                                    text_w(e.src_label, 10.5) + 4, 13))
+                text = src_port_text(e)
+                routed.src_port_label = (pts[0][0], pts[0][1], text)
+                label_rects.append((pts[0][0] + 2, pts[0][1] + 2, port_text_w(text) + 4,
+                                    13 + text.count("\n") * PORT_LINE_H))
             if e.dst_label:
                 routed.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
                 label_rects.append((pts[-1][0] + 2, pts[-1][1] - 15,

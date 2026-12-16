@@ -60,10 +60,10 @@ class Fhrp(StrictModel):
     protocol: FhrpProtocol = Field(description="プロトコル (hsrp / vrrp / glbp / other)")
     vip: str = Field(description="仮想IPアドレス (端末のデフォルトゲートウェイ。例: 10.1.10.1)")
     role: Literal["active", "standby"] = Field(
-        description="この機器の役割。active (VRRP の master) は実線、standby (VRRP の backup) は"
-                    "破線で、GW からセグメントへの線を描く")
-    group: Optional[int] = Field(default=None, ge=0, description="グループ番号 (表にのみ表示)")
-    priority: Optional[int] = Field(default=None, ge=0, le=255, description="プライオリティ (表にのみ表示)")
+        description="この機器の役割。active (VRRP の master) / standby (VRRP の backup)。"
+                    "図では IF の端に実IP と並べて書く")
+    group: Optional[int] = Field(default=None, ge=0, description="グループ番号 (図の括りに HSRP 10 のように書く)")
+    priority: Optional[int] = Field(default=None, ge=0, le=255, description="プライオリティ (図の IF の端に Pri 110 のように書く)")
 
     @field_validator("vip")
     @classmethod
@@ -82,8 +82,8 @@ class Interface(StrictModel):
     segment: Optional[str] = Field(default=None, description="所属セグメントID (segments を参照)")
     fhrp: Optional[Fhrp] = Field(
         default=None,
-        description="ゲートウェイ冗長 (HSRP / VRRP)。論理図でセグメントに仮想IPを出し、"
-                    "Active / Standby を線種で描き分ける")
+        description="ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を括って VIP を書き、"
+                    "各 IF に実IP と Active / Standby を添える")
 
     @field_validator("ipv4")
     @classmethod

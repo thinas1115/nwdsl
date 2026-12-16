@@ -63,15 +63,15 @@ HSRP / VRRP などで2台が1つの仮想IPを共有するとき、冗長ペア�
 | `protocol` | enum | ✓ | `hsrp` / `vrrp` / `glbp` / `other` |
 | `vip` | string | ✓ | 仮想IPアドレス (端末のデフォルトゲートウェイ)。IF のサブネットに含まれること |
 | `role` | enum | ✓ | `active` / `standby` (VRRP の master / backup もこれで書く) |
-| `group` | int | - | グループ番号 (表にのみ表示) |
-| `priority` | int | - | プライオリティ 0〜255 (表にのみ表示) |
+| `group` | int | - | グループ番号。括りに `HSRP 10` のように書く |
+| `priority` | int | - | プライオリティ 0〜255。IF の端に `Pri 110` のように書く |
 
 ```yaml
 - {name: Vlan10, ipv4: 10.1.10.2/24, segment: hq-server,
    fhrp: {protocol: hsrp, vip: 10.1.10.1, role: active, group: 10, priority: 110}}
 ```
 
-**図での描き方 (内蔵SVGのみ)**: 論理図のセグメントの箱に `VIP 10.1.10.1 (HSRP)` と `Active: hq-core01` を添え、GW からセグメントへの線を Active は実線、Standby は破線で描く。凡例に「GW 冗長の Active / Standby」が加わる。役割を IF 名の横に書かないのは、隣の IF 名と重なって読めなくなるため。`nwdsl tables` は fhrp があるとき「ゲートウェイ冗長一覧」(セグメント・仮想IP・プロトコル・グループ・機器・IF・実IP・役割・プライオリティ) を出す。`validate` は、仮想IP が IF のサブネット外ならエラー、segment が無い IF の fhrp と、同じ仮想IP の Active が1台でないときに警告を出す。D2/Mermaid は凍結しているため描かない。
+**図での描き方 (内蔵SVGのみ)**: 構成図の一般的な描き方にならい、論理図で**同じ仮想IPを共有する GW の線をセグメントの直上で点線の楕円に括り**、楕円の中に `VIP 10.1.10.1` とグループ名 (`HSRP 10`) を書く。各 GW の線の端には IF 名の下に実IP・役割・プライオリティ (`.2 Active Pri 110`、VRRP は `Master` / `Backup`) を添える。実IP はセグメントが /24 以下の細かさならホスト部 (`.2`) だけ、それ以外はフルで書く。セグメントの箱は VLAN とサブネットだけのまま。凡例に「GW 冗長 (VIP を共有する IF を括る)」が加わる。`nwdsl tables` は fhrp があるとき「ゲートウェイ冗長一覧」(セグメント・仮想IP・プロトコル・グループ・機器・IF・実IP・役割・プライオリティ) を出す。`validate` は、仮想IP が IF のサブネット外ならエラー、segment が無い IF の fhrp と、同じ仮想IP の Active が1台でないときに警告を出す。D2/Mermaid は凍結しているため描かない。
 
 links の端点に書く IF は必ずここで宣言する。SVI (`Vlan10`) やトンネルIF (`Tunnel0`) も IF として書ける。
 
