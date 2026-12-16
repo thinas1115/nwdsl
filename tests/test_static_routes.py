@@ -35,12 +35,23 @@ def test_prefix_must_be_network():
 def test_next_hop_resolution_and_grouping():
     doc = load_document(STATIC)
     edges = _static(_view(doc, "logical"))
-    # ISP ルーターは YAML に無い → 回線の先の網 (インターネット) へ
-    assert edges[("hq-rt01", "internet")] == "0.0.0.0/0"
+    # ISP ルーターは YAML に無い → 出力 IF の回線の先の網へ
+    assert edges[("hq-rt01", "isp-a")] == "0.0.0.0/0"
+    assert edges[("hq-rt01", "isp-b")] == "0.0.0.0/0 (AD 250)"
     # ネクストホップのアドレスを持つ機器へ
-    assert edges[("hq-rt01", "fuk-rt01")] == "172.16.10.0/24"
+    assert edges[("fuk-rt01", "hq-rt01")] == "0.0.0.0/0"
     # フローティングスタティックは AD を添える
     assert edges[("fuk-rt01", "sdi-rt01")] == "0.0.0.0/0 (AD 250)"
+
+
+def test_backup_routes_are_dashed_and_in_legend():
+    doc = load_document(STATIC)
+    graph = _view(doc, "logical")
+    backups = {(e.src, e.dst) for e in graph.edges if e.type == "static" and e.backup}
+    assert backups == {("hq-rt01", "isp-b"), ("fuk-rt01", "sdi-rt01")}
+    svg = render_svg(graph)
+    assert 'stroke="#e8710a" stroke-width="1.6" opacity="1.0" stroke-dasharray="6 4"' in svg
+    assert "静的経路の副系 (フローティング)" in svg
 
 
 def test_same_target_routes_share_one_arrow():
@@ -68,7 +79,7 @@ def test_frozen_engines_skip_static():
     doc = load_document(STATIC)
     graph = frozen_view(_view(doc, "logical"))
     assert not _static(graph)
-    assert "internet" not in {n.id for n in graph.nodes}  # 静的経路のためだけの雲は出さない
+    assert "isp-a" not in {n.id for n in graph.nodes}  # 静的経路のためだけの雲は出さない
 
 
 def test_unresolved_next_hop_warns():

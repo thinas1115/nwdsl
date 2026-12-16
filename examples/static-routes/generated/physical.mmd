@@ -8,8 +8,10 @@ flowchart TB
   subgraph sg_sdi["仙台拠点"]
     sdi_rt01["sdi-rt01<br>Cisco ISR1100"]
   end
-  internet(("インターネット"))
-  internet ---|"ISP-A 光インターネット 1G<br>(Gi0/0/0)"| hq_rt01
+  isp_a(("インターネット (ISP-A)"))
+  isp_b(("インターネット (ISP-B)"))
+  isp_a ---|"ISP-A 光インターネット 1G<br>(Gi0/0/0)"| hq_rt01
+  isp_b ---|"ISP-B 光インターネット 1G<br>(Gi0/0/4)"| hq_rt01
   hq_rt01 ---|"キャリアA 専用線 100M<br>(Gi0/0/2 - Gi0/0/0)"| fuk_rt01
   hq_rt01 ---|"キャリアA 専用線 100M<br>(Gi0/0/3 - Gi0/0/0)"| sdi_rt01
   fuk_rt01 ---|"キャリアB 専用線 (予備) 10M<br>(Gi0/0/2 - Gi0/0/2)"| sdi_rt01
@@ -27,5 +29,5 @@ flowchart TB
   classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
   classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
   class hq_rt01,fuk_rt01,sdi_rt01 role_router
-  class internet node_cloud
-  linkStyle 0,1,2,3 stroke:#1a73e8,stroke-width:4px
+  class isp_a,isp_b node_cloud
+  linkStyle 0,1,2,3,4 stroke:#1a73e8,stroke-width:4px

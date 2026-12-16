@@ -63,7 +63,10 @@ class Interface(StrictModel):
 
 
 class StaticRoute(StrictModel):
-    """静的経路 (デフォルトルート・フローティングスタティックを含む)。"""
+    """構成図で伝えたい静的経路 (デフォルトルートの出口・フローティングスタティックの主系/副系など)。
+
+    全経路を書く前提ではない。全経路はルーティング表・パラメータシートの役割。
+    """
 
     prefix: str = Field(description="宛先ネットワーク (CIDR形式。デフォルトルートは 0.0.0.0/0)")
     next_hop: str = Field(
@@ -72,7 +75,7 @@ class StaticRoute(StrictModel):
     distance: Optional[int] = Field(
         default=None, ge=1, le=255,
         description="アドミニストレーティブディスタンス。指定するとフローティングスタティック"
-                    "(バックアップ経路) とみなし、図では「(AD 250)」のように添える")
+                    "(副系) とみなし、図では破線の矢印にして「(AD 250)」のように添える")
     description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
 
     @field_validator("prefix")
@@ -106,7 +109,8 @@ class Device(StrictModel):
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
     static_routes: list[StaticRoute] = Field(
         default_factory=list,
-        description="静的経路。論理図でネクストホップへ向かう橙色の矢印 (宛先プレフィックス付き) として描かれる")
+        description="図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう"
+                    "橙色の矢印 (宛先プレフィックス付き) として描かれる")
 
     @field_validator("mgmt_ipv4")
     @classmethod

@@ -44,17 +44,21 @@ s_sdi: "仙台拠点" {
   n_sdi_rt01: "sdi-rt01\nCisco ISR1100" {class: role-router}
 }
 
-n_internet: "　インターネット　" {class: node-cloud}
+n_isp_a: "　インターネット (ISP-A)　" {class: node-cloud}
+n_isp_b: "　インターネット (ISP-B)　" {class: node-cloud}
 
 lbl_0: "ISP-A 光インターネット 1G\n(Gi0/0/0)" {class: edge-label}
-n_internet -- lbl_0 {class: edge-wan-circuit}
+n_isp_a -- lbl_0 {class: edge-wan-circuit}
 lbl_0 -- s_hq.n_hq_rt01 {class: edge-wan-circuit}
-lbl_1: "キャリアA 専用線 100M\n(Gi0/0/2 - Gi0/0/0)" {class: edge-label}
-s_hq.n_hq_rt01 -- lbl_1 {class: edge-wan-circuit}
-lbl_1 -- s_fuk.n_fuk_rt01 {class: edge-wan-circuit}
-lbl_2: "キャリアA 専用線 100M\n(Gi0/0/3 - Gi0/0/0)" {class: edge-label}
+lbl_1: "ISP-B 光インターネット 1G\n(Gi0/0/4)" {class: edge-label}
+n_isp_b -- lbl_1 {class: edge-wan-circuit}
+lbl_1 -- s_hq.n_hq_rt01 {class: edge-wan-circuit}
+lbl_2: "キャリアA 専用線 100M\n(Gi0/0/2 - Gi0/0/0)" {class: edge-label}
 s_hq.n_hq_rt01 -- lbl_2 {class: edge-wan-circuit}
-lbl_2 -- s_sdi.n_sdi_rt01 {class: edge-wan-circuit}
-lbl_3: "キャリアB 専用線 (予備) 10M\n(Gi0/0/2 - Gi0/0/2)" {class: edge-label}
-s_fuk.n_fuk_rt01 -- lbl_3 {class: edge-wan-circuit}
+lbl_2 -- s_fuk.n_fuk_rt01 {class: edge-wan-circuit}
+lbl_3: "キャリアA 専用線 100M\n(Gi0/0/3 - Gi0/0/0)" {class: edge-label}
+s_hq.n_hq_rt01 -- lbl_3 {class: edge-wan-circuit}
 lbl_3 -- s_sdi.n_sdi_rt01 {class: edge-wan-circuit}
+lbl_4: "キャリアB 専用線 (予備) 10M\n(Gi0/0/2 - Gi0/0/2)" {class: edge-label}
+s_fuk.n_fuk_rt01 -- lbl_4 {class: edge-wan-circuit}
+lbl_4 -- s_sdi.n_sdi_rt01 {class: edge-wan-circuit}

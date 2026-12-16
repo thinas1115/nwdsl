@@ -45,6 +45,7 @@ class RenderEdge:
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
+    backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
 
 
 @dataclass
@@ -451,7 +452,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     # ---- 静的経路: L3 の図 (logical を含み wan-circuit を含まない。経路図・拠点を畳んだ図は除く) で、
     #      機器からネクストホップへ橙の矢印。同じ行き先への経路は1本の矢印にまとめ、宛先を行に並べる
     if "logical" in view.layers and not circuits_shown and not view.collapse_sites:
-        grouped: dict[tuple[str, str], list[str]] = {}
+        grouped: dict[tuple[str, str, Optional[str], bool], list[str]] = {}
         for dev in doc.devices:
             if dev.id not in nodes:
                 continue
@@ -467,9 +468,13 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                             role=cloud.kind))
                     else:
                         continue
-                grouped.setdefault((dev.id, tid), []).append(static_route_label(route))
-        for (src, dst), labels in grouped.items():
-            graph.edges.append(RenderEdge(src, dst, "static", ", ".join(labels), directed=True))
+                # 同じ行き先でも出力 IF が違えば別の矢印 (2回線で同じ網へ出る主系/副系を見分けるため)
+                # 主系と副系 (distance 指定) は線種を変えるので別の矢印にする
+                grouped.setdefault((dev.id, tid, out_if, route.distance is not None), []).append(
+                    static_route_label(route))
+        for (src, dst, _, backup), labels in grouped.items():
+            graph.edges.append(RenderEdge(src, dst, "static", ", ".join(labels), directed=True,
+                                          backup=backup))
 
     graph.nodes = list(nodes.values())
     if view.order == "declared":
