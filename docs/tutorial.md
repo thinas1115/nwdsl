@@ -25,8 +25,7 @@ nwdsl --help    # 実行ポリシーでActivate.ps1が弾かれる場合は .\.v
 
 以降のコマンド例は uv 側の表記(`uv run nwdsl ...`)で統一する。pip環境の場合は先頭の `uv run` を省いて読み替える。
 
-図をSVG化する場合は [D2](https://github.com/terrastruct/d2/releases) のバイナリを入れておく(無くても内蔵SVGエンジンでこのチュートリアルは進められる)。
-Windowsは `.\scripts\install_d2.ps1` を実行するとリポジトリの `.tools\` に取得され自動検出される(`.tools\` は`.gitignore`対象なのでclone直後は各自実行が必要)。
+図は内蔵SVGエンジンが描くので、D2 などの外部ツールは要らない([ADR-0010](adr/0010-builtin-svg-canonical.md))。
 
 > **いちばん簡単な試し方**: `nwdsl serve` を実行するとブラウザで playground が開く。
 > YAML を編集すると自動で検証+描画され、このチュートリアルも画面内で読める。
@@ -82,8 +81,7 @@ uv run nwdsl validate network.yaml
 # OK: エラー 0件 / 警告 0件
 
 uv run nwdsl render network.yaml -o diagrams
-.\.tools\d2-v0.7.1\bin\d2.exe --layout=elk diagrams\physical.d2 diagrams\physical.svg
-# D2をPATHに別途インストール済みなら: d2 --layout=elk diagrams\physical.d2 diagrams\physical.svg
+# wrote diagrams\physical.svg
 ```
 
 ## 2. 拠点を増やして WAN でつなぐ
@@ -182,7 +180,7 @@ views:
     include_sites: [hq]       # 範囲を本社に絞る
 ```
 
-`nwdsl render` で4つの図ソースが生成される。**同じトポロジ定義から、レイヤ・範囲・抽象度の宣言だけで4種類の図が導出される**のが nwdsl の中心機能。
+`nwdsl render` で4つの図が生成される。**同じトポロジ定義から、レイヤ・範囲・抽象度の宣言だけで4種類の図が導出される**のが nwdsl の中心機能。
 
 - VPNトンネル(IPsec等)は `type: tunnel` で書く(端点は Tunnel IF でも機器でも可)
 - HSRP/VRRP ペアは両方の機器に同じ `redundancy_group: <名前>` を書く

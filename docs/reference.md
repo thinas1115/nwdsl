@@ -243,7 +243,7 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 | `collapse_sites` | bool | - | true で拠点を1ノードに畳む。拠点内で閉じる接続は消え、拠点間接続だけが残る (全社概要図向け) |
 | `show_l3` | bool / enum | - | L3表示 (IF IPv4一覧+セグメントノード)。`view`=このビューに現れる接続のIFのみ (`true` と同義・既定挙動) / `used`=いずれかのlinkで使用中のIF / `all`=IPv4を持つ全IF / `false`=非表示。**省略時は純粋なL3ビュー (logical を含む、または物理レイヤ抜きの tunnel のみ) で view モードが自動有効**。セグメントGWのIFは常に表示対象 |
 | `note` | string | - | タイトル下に「※ …」で表示する注記。描画範囲の断り書き (例: `他フロア・サーバ室は省略`) 向け。内蔵SVGエンジンで表示 |
-| `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。**内蔵SVGエンジンのみ有効。D2(ELK)は外部エンジンのため順序を保証できず`auto`と同じ挙動になる** |
+| `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンで有効 (D2 の簡易出力は外部エンジンのため順序を保証できず`auto`と同じ挙動になる) |
 | `description` | string | - | 補足 |
 
 典型的なビュー: 物理図=`[lan-cable, wireless, wan-circuit]` / 論理図=`[logical, tunnel]` / 全社概要図=`[wan-circuit, tunnel]` + `collapse_sites` / 拠点詳細図=`include_sites`。
@@ -301,9 +301,8 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 ```powershell
 uv run nwdsl validate examples\sample-corp\network.yaml            # 整合性検査
 uv run nwdsl validate examples\sample-corp\network.yaml --strict   # 警告もエラー扱い
-uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビュー出力
-uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format d2
-uv run nwdsl render   examples\stress\ring.yaml -o diagrams --format svg   # 内蔵SVGエンジン (D2不要, ADR-0008)
+uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビューを内蔵SVGで出力
+uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format mermaid  # 簡易出力
 uv run nwdsl tables   examples\sample-corp\network.yaml -o diagrams\tables.md      # 6表すべて
 uv run nwdsl tables   examples\sample-corp\network.yaml --section circuits         # 回線一覧のみ標準出力
 uv run nwdsl schema   -o nwdsl.schema.json
@@ -316,9 +315,8 @@ uv run nwdsl serve --port 9000 --no-browser # ポート指定 / ブラウザ自�
 ```powershell
 nwdsl validate examples\sample-corp\network.yaml            # 整合性検査
 nwdsl validate examples\sample-corp\network.yaml --strict   # 警告もエラー扱い
-nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビュー出力
-nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format d2
-nwdsl render   examples\stress\ring.yaml -o diagrams --format svg   # 内蔵SVGエンジン (D2不要, ADR-0008)
+nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビューを内蔵SVGで出力
+nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format mermaid  # 簡易出力
 nwdsl tables   examples\sample-corp\network.yaml -o diagrams\tables.md      # 6表すべて
 nwdsl tables   examples\sample-corp\network.yaml --section circuits         # 回線一覧のみ標準出力
 nwdsl schema   -o nwdsl.schema.json
@@ -326,11 +324,10 @@ nwdsl serve                          # playground (http://127.0.0.1:8321/) を�
 nwdsl serve --port 9000 --no-browser # ポート指定 / ブラウザ自動起動なし
 ```
 
-`serve` は編集→自動描画の playground。SVG プレビューには D2 バイナリが必要 (PATH または リポジトリ `.tools/` から自動検出)。D2 が無い環境では図ソースの表示のみになる。docs/ と examples/ はカレントディレクトリ基準で検出するため、リポジトリ直下での起動を推奨。
+`serve` は編集→自動描画の playground。図は内蔵SVGエンジンで描くので外部ツールは要らない (エンジンで D2 を選んだときだけ D2 バイナリを PATH または リポジトリ `.tools/` から自動検出する)。docs/ と examples/ はカレントディレクトリ基準で検出するため、リポジトリ直下での起動を推奨。
 
-`--view` / `--section` は複数回指定できる。`--format` は `d2` / `mermaid` / `all`(既定)。
+`--view` / `--section` は複数回指定できる。`--format` は `svg`(既定) / `d2` / `mermaid` / `all`(3つとも)。
 
-D2 出力の描画: `d2 --layout=elk <view>.d2 <view>.svg`(ELKレイアウト推奨)。
 PNG が必要なら Windows では Edge のヘッドレスで変換できる:
 
 ```powershell
@@ -338,17 +335,14 @@ PNG が必要なら Windows では Edge のヘッドレスで変換できる:
   --screenshot=out.png --window-size=1600,1000 --default-background-color=FFFFFFFF file:///C:/path/to/in.svg
 ```
 
-Mermaid 出力 (.mmd) は GitHub / Obsidian に貼るとそのまま描画される。
+## 描画エンジン
 
-## 描画エンジンの使い分け
+**正規の出力は内蔵SVGエンジン** ([ADR-0010](adr/0010-builtin-svg-canonical.md))。Python 内蔵で依存がなく、ノード/ラベル重なりゼロ・線のノード貫通ゼロを不変条件として全サンプル×全ビューで機械検証している ([ADR-0008](adr/0008-invariant-renderer.md))。リング・leaf-spine・多拠点概要も円環/2段/格子で描く。新しい表現 (トンネルの管、エリアや AS の範囲など) はこのエンジンにだけ実装する。
 
-| | D2 (ELK) | Mermaid | 内蔵SVG |
-|---|---|---|---|
-| 実装 | 外部バイナリ (`.tools/` or PATH) | GitHub/Obsidian/mermaid.js | Python内蔵 (依存なし) |
-| 木構造系の見た目 | ◎ 最も洗練 | △ 中規模で乱れる | ○ 直交配線・整列済み |
-| リング / leaf-spine / 多拠点概要 | ✕ 破綻 (ADR-0007) | ✕ 同様に破綻 | ◎ 円環/2段/格子で描画 |
-| 重なりの保証 | なし (回避策を実装済み) | なし | **あり** (不変条件を機械検証, ADR-0008) |
-| 用途 | 設計書の正式図 (木構造系) | Markdown埋め込み・レビュー共有 | 特殊トポロジ / D2なし環境 / 確実性優先 |
+D2 / Mermaid は**テキストで貼れる簡易出力**として現機能で凍結している。壊れない限り残すが、新しい表現には追従しないので、管や範囲などは欠けたり近似になったりする。
+
+- Mermaid (`.mmd`): GitHub / Obsidian に貼るとそのまま描画される
+- D2 (`.d2`): SVG にするには D2 v0.7 系のバイナリで `d2 --layout=elk <view>.d2 <view>.svg`。リング・leaf-spine・10拠点超の概要では配置が破綻する ([ADR-0007](adr/0007-renderer-strategy.md))
 
 ## アーキテクチャ (コンポーネントと役割)
 
@@ -385,4 +379,4 @@ View ──▶ Site (include/exclude) / Path (type: path)
 
 ## playground
 
-`nwdsl serve` で起動するローカルUI。YAML編集 (ハイライト付き) → 自動検証+描画、エンジン切替 (D2/Mermaid/内蔵SVG)、表/D2/Mermaidソースのタブ、Docsビューア (右上の「.md をコピー」でAIに読み込ませる用のMarkdown原文を取得可)。プレビューはドラッグ移動+ホイール拡大縮小。
+`nwdsl serve` で起動するローカルUI。YAML編集 (ハイライト付き) → 自動検証+描画、内蔵SVGで描画 (D2/Mermaid の簡易出力にも切替可)、表/D2/Mermaidソースのタブ、Docsビューア (右上の「.md をコピー」でAIに読み込ませる用のMarkdown原文を取得可)。プレビューはドラッグ移動+ホイール拡大縮小。

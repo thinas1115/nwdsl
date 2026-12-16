@@ -67,10 +67,18 @@ def test_cli_validate_broken(tmp_path, capsys):
 
 
 def test_cli_render_writes_files(tmp_path, capsys):
+    # 既定は正規の内蔵SVGだけ (ADR-0010)
     assert main(["render", SAMPLE, "-o", str(tmp_path)]) == 0
+    assert (tmp_path / "physical-all.svg").exists()
+    assert (tmp_path / "wan-overview.svg").exists()
+    assert not (tmp_path / "physical-all.d2").exists()
+
+
+def test_cli_render_all_formats(tmp_path):
+    assert main(["render", SAMPLE, "-o", str(tmp_path), "--format", "all"]) == 0
+    assert (tmp_path / "physical-all.svg").exists()
     assert (tmp_path / "physical-all.d2").exists()
     assert (tmp_path / "physical-all.mmd").exists()
-    assert (tmp_path / "wan-overview.d2").exists()
 
 
 def test_cli_render_unknown_view(tmp_path):
