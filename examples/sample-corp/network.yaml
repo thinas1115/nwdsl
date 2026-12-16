@@ -45,6 +45,8 @@ devices:
       - name: Tunnel0
         description: 大阪向けIPsecトンネル
         ipv4: 172.31.0.1/30
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 203.0.113.9, description: インターネットへのデフォルトルート}
   - id: hq-sw01
     site: hq
     role: l3switch
@@ -115,6 +117,9 @@ devices:
       - name: Tunnel0
         description: 本社向けIPsecトンネル
         ipv4: 172.31.0.2/30
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 198.51.100.9, description: インターネットへのデフォルトルート}
+      - {prefix: 10.1.0.0/16, next_hop: 172.31.0.1, distance: 250, description: IP-VPN 障害時に IPsec へ切り替えるバックアップ経路}
   - id: osk-sw01
     site: osk
     role: l2switch

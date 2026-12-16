@@ -225,6 +225,17 @@ def validate_document(doc: Document) -> list[Issue]:
                                 f"link {_link_label(i, link)}: domain '{link.domain}' が "
                                 f"domains に存在しません"))
 
+    # ---- static_routes ----
+    from .graph import resolve_next_hop
+    for dev in doc.devices:
+        for route in dev.static_routes:
+            kind, _, _ = resolve_next_hop(doc, dev, route)
+            if kind is None:
+                issues.append(Issue(
+                    "warning", "static.next-hop-unresolved",
+                    f"device '{dev.id}' の静的経路 {route.prefix} → {route.next_hop}: "
+                    "ネクストホップを持つ機器も、それを含むサブネットの IF も見つからないため図に描けません"))
+
     # ---- paths ----
     _check_duplicates(issues, [p.id for p in doc.paths], "paths")
     path_ids = {p.id for p in doc.paths}

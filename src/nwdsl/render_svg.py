@@ -13,6 +13,7 @@ _ROLE_FILL = {
     "l2switch": ("#e6f4ea", "#137333"), "firewall": ("#fce8e6", "#c5221f"),
     "client": ("#fef7e0", "#b06000"),
 }
+STATIC_COLOR = "#e8710a"
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
     "wireless": ("#5f6368", 1.6, "2 4"),
@@ -22,6 +23,7 @@ _EDGE_STYLE = {
     "peering": ("#188038", 1.4, "5 3"),
     "peer-via": ("#188038", 1.4, "5 3"),  # 網経由のネイバー (機器→網、矢印なし)  # ネイバー関係 (両矢印 + プロトコル名)
     "segment": ("#0f766e", 1.5, None),
+    "static": (STATIC_COLOR, 1.6, None),  # 静的経路 (機器→ネクストホップの片矢印 + 宛先プレフィックス)
 }
 
 
@@ -34,6 +36,8 @@ def _edge_attrs(edge: RenderEdge,
                 dmap: dict[str, str] | None = None) -> tuple[str, float, str | None, float, bool]:
     """(色, 太さ, dasharray, opacity, animated)"""
     color, width, dash = _EDGE_STYLE.get(edge.type, ("#4a4a4a", 2.0, None))
+    if edge.type == "static" and edge.backup:
+        dash = "6 4"  # 副系 (フローティングスタティック) は破線
     if dmap and edge.domain and edge.emphasis is None:
         color = dmap[edge.domain]
     opacity, animated = 1.0, False
@@ -158,7 +162,8 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
         for i, line in enumerate(lines):
             bold = "600" if r.edge.emphasis == "path" else "400"
             fill = ("#c5221f" if r.edge.emphasis == "path"
-                    else "#188038" if r.edge.type in ("peering", "peer-via") else "#5f6368")
+                    else "#188038" if r.edge.type in ("peering", "peer-via")
+                    else STATIC_COLOR if r.edge.type == "static" else "#5f6368")
             parts.append(
                 f'<text x="{x + w / 2:.1f}" y="{y + 13 + i * 17:.1f}" text-anchor="middle" '
                 f'font-size="12" font-style="italic" font-weight="{bold}" fill="{fill}" '
@@ -513,6 +518,8 @@ def _note_text(layout, r: RoutedEdge) -> str:
         p = layout.placed.get(nid)
         return p.node.label.split("\n")[0] if p else nid
     label = " ".join((r.edge.label or "").split("\n"))
+    if r.edge.type == "static":
+        return f"{name(r.edge.src)} → {name(r.edge.dst)}：{label}"
     return f"{name(r.edge.src)} – {name(r.edge.dst)}：{label}"
 
 
@@ -551,8 +558,15 @@ def _hull_top(graph: RenderGraph, layout) -> float:
     return min(tops) if tops else float("inf")
 
 
+STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
+STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
+
+
 def _legend_names(graph: RenderGraph) -> list[str]:
-    return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels)
+    static = [STATIC_LEGEND] if any(e.type == "static" and not e.backup for e in graph.edges) else []
+    if any(e.type == "static" and e.backup for e in graph.edges):
+        static.append(STATIC_BACKUP_LEGEND)
+    return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
 
 
 def _legend_width(graph: RenderGraph) -> float:
@@ -595,6 +609,21 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
         parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(name)}</text>')
+    if STATIC_LEGEND in names:
+        ly = y + 38 + names.index(STATIC_LEGEND) * 20
+        mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
+        parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
+                     f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
+    if STATIC_BACKUP_LEGEND in names:
+        ly = y + 38 + (len(names) - 1) * 20
+        mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
+        parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
+                     f'stroke="{STATIC_COLOR}" stroke-width="1.6" stroke-dasharray="6 4" '
+                     f'marker-end="url(#{mid})"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(STATIC_BACKUP_LEGEND)}</text>')
     return parts
 
 
@@ -655,7 +684,7 @@ def render_svg(graph: RenderGraph) -> str:
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     if graph.note:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
-    if graph.domains or graph.tunnels:
+    if _legend_names(graph):
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
