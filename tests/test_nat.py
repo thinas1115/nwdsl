@@ -61,3 +61,15 @@ def test_validate_and_table():
     rt.nat_rules.append(NatRule(type="static", inside="10.1.10.0/24", outside="203.0.113.12"))
     codes = {i.code for i in validate_document(doc)}
     assert {"nat.no-outside", "nat.inside-not-host"} <= codes
+
+
+def test_nat_and_static_out_if_addresses_shown():
+    """NAT の行や静的経路の矢印が指す IF は、線が無い論理図でも箱に IP を出す (内蔵SVGのみ)。"""
+    from nwdsl.graph import frozen_view, resolve_view
+    from nwdsl.loader import load_document
+    doc = load_document(ROOT / "examples" / "sample-corp" / "network.yaml")
+    graph = resolve_view(doc, next(v for v in doc.views if v.id == "logical-all"))
+    rt02 = next(n for n in graph.nodes if n.id == "hq-rt02")
+    assert "Gi0/0/0: 203.0.113.10/29" in rt02.label.split("\n")
+    frozen = next(n for n in frozen_view(graph).nodes if n.id == "hq-rt02")
+    assert "Gi0/0/0: 203.0.113.10/29" not in frozen.label
