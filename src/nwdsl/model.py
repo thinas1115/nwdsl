@@ -21,6 +21,7 @@ DeviceRole = Literal[
 CloudKind = Literal["wan", "internet", "other"]
 CircuitStatus = Literal["planned", "active", "decommissioned"]
 LinkStatus = Literal["up", "down"]
+NodeStatus = Literal["up", "down"]
 
 PHYSICAL_LINK_TYPES: tuple[str, ...] = ("lan-cable", "wan-circuit")
 
@@ -216,6 +217,9 @@ class Device(StrictModel):
     mgmt_ipv4: Optional[str] = Field(default=None, description="管理IPアドレス (CIDR形式)")
     redundancy_group: Optional[str] = Field(
         default=None, description="冗長グループ名 (HSRP/VRRPペア・スタック等で同名を指定)")
+    status: NodeStatus = Field(
+        default="up",
+        description="機器の運用状態。down は故障・停止中などを表し、図では箱を赤枠にして障害の✕印を付ける")
     description: Optional[str] = Field(default=None, description="補足")
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
     nat_rules: list[NatRule] = Field(
@@ -238,6 +242,9 @@ class Cloud(StrictModel):
     id: str = Field(description="網ID (devices と合わせて一意)")
     name: str = Field(description="網の表示名")
     kind: CloudKind = Field(default="wan", description="網の種別")
+    status: NodeStatus = Field(
+        default="up",
+        description="網の運用状態。down は網障害を表し、図では雲を赤枠にして障害の✕印を付ける")
     description: Optional[str] = Field(default=None, description="補足")
 
 
@@ -358,7 +365,7 @@ class Link(StrictModel):
                     "論理図で『網の雲を通るピアリング』として描かれる")
     status: LinkStatus = Field(
         default="up",
-        description="接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる")
+        description="接続の運用状態。down は障害・抜線中などを表し、図では赤破線にして障害の✕印を付ける")
     lag: Optional[str] = Field(
         default=None,
         description="所属する LAG (Port-channel) 名 (lan-cable のみ。例: Po1)。同じ値を持つ同一機器ペア間の配線を"
@@ -425,6 +432,23 @@ class Path(StrictModel):
     description: Optional[str] = Field(default=None, description="補足")
 
 
+class FailurePoint(StrictModel):
+    """想定する障害ポイント (障害ポイント一覧図と表の情報源)。
+
+    機器・網・回線・配線のどれかを target に書く。図では対象に障害の✕印と番号を付け、
+    図の下の「障害ポイント一覧」で番号と想定事象・影響を対応させる。番号は書いた順。
+    """
+
+    id: str = Field(description="障害ポイントID (ファイル内で一意)")
+    target: str = Field(
+        description="障害の対象。機器ID (devices)、網ID (clouds)、回線ID (circuits)、"
+                    "接続ID (links[].id。配線・回線の線1本) のどれか")
+    event: str = Field(description="想定事象 (例: 筐体故障、回線断、網障害)")
+    impact: Optional[str] = Field(
+        default=None, description="影響と切替動作 (例: HSRP で hq-rt02 へ切替、通信断 数秒)")
+    description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
+
+
 class View(StrictModel):
     """図の描き分け定義。フィルタと抽象度のみを宣言し、座標・色は持たない。"""
 
@@ -456,6 +480,10 @@ class View(StrictModel):
         default=False,
         description="true のとき FW のセキュリティゾーン (zones) を点線の囲みで描く (論理図のみ)。"
                     "ゾーンは見せたい図でだけ使う任意の表現なので、既定では描かない")
+    show_failure_points: bool = Field(
+        default=False,
+        description="true のとき障害ポイント一覧図にする。failure_points の対象に障害の✕印と番号を付け、"
+                    "図の下に「障害ポイント一覧」(番号 / 種別 / 対象 / 想定事象 / 影響) を描く (内蔵SVGのみ)")
     note: Optional[str] = Field(
         default=None,
         description="図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け")
@@ -481,6 +509,7 @@ class Document(StrictModel):
     domains: list[Domain] = Field(default_factory=list)
     zones: list[Zone] = Field(default_factory=list)
     paths: list[Path] = Field(default_factory=list)
+    failure_points: list[FailurePoint] = Field(default_factory=list)
     views: list[View] = Field(default_factory=list)
 
     @field_validator("nwdsl")

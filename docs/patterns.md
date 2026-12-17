@@ -309,9 +309,31 @@ views:
 
 ![IP-VPN 障害時の通信経路図](../examples/sample-corp/generated-svg/path-ipvpn-fail.svg)
 
-- 障害中・抜線中の配線や回線そのものを示したいときは、link に `status: down` を書く。赤の破線にして線の中ほどに ✕ を付ける
+- 経路とは別に、いま止まっている機器・網・配線・回線を示したいときは、それぞれに `status: down` を書く。どれも同じ障害の✕印で示す
 
-## 14. ビューの組み合わせ
+## 14. 障害ポイント一覧図
+
+想定する障害点を 1 枚の構成図に番号付きで示し、番号ごとに想定事象と影響を一覧にする。対象は機器・網・回線・配線(配線は `links[].id` で指す)。番号は書いた順に振られる。
+
+```yaml
+links:
+  - {id: cbl-hq-rt01-sw01, type: lan-cable, endpoints: ["hq-rt01:Gi0/0/1", "hq-sw01:Gi1/0/1"]}
+failure_points:
+  - {id: fp-hq-rt01,      target: hq-rt01,          event: 機器故障, impact: HSRP で hq-rt02 が Active へ}
+  - {id: fp-cbl-hq-rt01,  target: cbl-hq-rt01-sw01, event: 配線断,   impact: HSRP で hq-rt02 が Active へ}
+  - {id: fp-cct-ipvpn-hq, target: cct-ipvpn-hq,     event: 回線断,   impact: BGP 断。大阪とはインターネット VPN で継続}
+  - {id: fp-ipvpn,        target: ipvpn,            event: 網障害,   impact: 大阪はインターネット VPN へ切替}
+views:
+  - {id: failure-points, title: 障害ポイント一覧図, layers: [lan-cable, wan-circuit], show_failure_points: true}
+```
+
+`show_failure_points: true` を付けた図で、各対象に障害の✕印と赤地の番号を付け、図の下に「障害ポイント一覧」(No. / 種別 / 対象 / 想定事象 / 影響)を置く。番号と回線の番号札が混ざらないよう、この図では線のラベルを出さない。`nwdsl tables` も同じ一覧を出す。
+
+出典: [sample-corp](../examples/sample-corp/)
+
+![障害ポイント一覧図](../examples/sample-corp/generated-svg/failure-points.svg)
+
+## 15. ビューの組み合わせ
 
 用途ごとにビューを用意しておくと、設計書の図がひととおり揃う。
 

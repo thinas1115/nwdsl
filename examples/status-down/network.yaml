@@ -1,0 +1,85 @@
+# status-down: 障害が起きている機器・網・回線を構成図に出す例
+#   devices[].status / clouds[].status / links[].status に down を書くと、
+#   機器・網は箱を赤枠に、回線・配線は赤破線にして、どれも同じ障害の✕印を付ける。
+#   障害の機器・網につながる線は赤破線だけにする (✕印は障害ポイントにだけ付ける)。
+#   この例では 大阪のルータ故障 (機器)、IP-VPN 網の障害 (網)、名古屋の配線断 (配線) が同時に起きている。
+nwdsl: "0.1"
+
+network:
+  name: status-down
+  description: 本社と2拠点を IP-VPN で結ぶ構成で、機器・網・配線の障害が起きている状態
+
+sites:
+  - {id: hq, name: 本社}
+  - {id: osk, name: 大阪支店}
+  - {id: ngy, name: 名古屋営業所}
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco ISR4331
+    interfaces:
+      - {name: Gi0/0/0}
+      - {name: Gi0/0/1}
+  - id: hq-sw01
+    site: hq
+    role: l3switch
+    platform: Catalyst 9300
+    interfaces:
+      - {name: Gi1/0/1}
+  - id: osk-rt01
+    site: osk
+    role: router
+    platform: Cisco ISR1100
+    status: down
+    description: 電源故障で停止中
+    interfaces:
+      - {name: Gi0/0/0}
+      - {name: Gi0/1/0}
+  - id: osk-sw01
+    site: osk
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+  - id: ngy-rt01
+    site: ngy
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - {name: Gi0/0/0}
+      - {name: Gi0/1/0}
+  - id: ngy-sw01
+    site: ngy
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+
+clouds:
+  - id: ipvpn
+    name: IP-VPN網
+    kind: wan
+    status: down
+    description: 事業者の網障害
+
+circuits:
+  - {id: cct-hq, provider: NTTコミュニケーションズ, service: IP-VPN, bandwidth: 100M}
+  - {id: cct-osk, provider: NTTコミュニケーションズ, service: IP-VPN, bandwidth: 50M}
+  - {id: cct-ngy, provider: NTTコミュニケーションズ, service: IP-VPN, bandwidth: 50M}
+
+links:
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/0", ipvpn], circuit: cct-hq}
+  - {type: wan-circuit, endpoints: ["osk-rt01:Gi0/0/0", ipvpn], circuit: cct-osk}
+  - {type: wan-circuit, endpoints: ["ngy-rt01:Gi0/0/0", ipvpn], circuit: cct-ngy}
+  - {type: lan-cable, endpoints: ["hq-rt01:Gi0/0/1", "hq-sw01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["osk-rt01:Gi0/1/0", "osk-sw01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["ngy-rt01:Gi0/1/0", "ngy-sw01:Gi1/0/1"], status: down,
+     description: 配線断}
+
+views:
+  - id: physical
+    title: 全社物理構成図 (障害発生中)
+    layers: [lan-cable, wan-circuit]
+    order: declared

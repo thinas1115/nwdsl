@@ -300,7 +300,7 @@ uv run nwdsl tables network.yaml -o tables.md
 uv run nwdsl tables network.yaml --section interfaces --section circuits   # 一部の表だけ
 ```
 
-拠点一覧・機器一覧・インターフェース一覧・回線一覧・接続一覧・セグメント一覧が Markdown の表で出る。静的経路・ゲートウェイ冗長・NAT を書いた構成では、その一覧も加わる。インターフェース一覧の「接続先」と回線一覧の「収容先」は `links` から求めるので、図と表がずれることはない。
+拠点一覧・機器一覧・インターフェース一覧・回線一覧・接続一覧・セグメント一覧が Markdown の表で出る。静的経路・ゲートウェイ冗長・NAT・障害ポイントを書いた構成では、その一覧も加わる。インターフェース一覧の「接続先」と回線一覧の「収容先」は `links` から求めるので、図と表がずれることはない。
 
 ```
 ## 回線一覧
@@ -345,5 +345,6 @@ nwdsl: "0.1"
 - LAG、トランク、L2 構成図(VLAN)
 - OSPF のエリアなど IF 単位のルーティング範囲
 - セキュリティゾーン図
+- 障害の✕印と障害ポイント一覧図
 
 全フィールドと検証規則は [リファレンス](reference.md)、まとまった構成例は [examples/sample-corp/](../examples/sample-corp/) を参照。

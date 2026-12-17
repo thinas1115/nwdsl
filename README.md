@@ -8,16 +8,19 @@
 
 ---
 
-## 何を解決するか
+## コンセプト
 
-| 困りごと | nwdsl での扱い |
-|---|---|
-| 構成図の線が何を表すか(構内の配線か、キャリア回線か、ルーティングの隣接か、トンネルか)が図に書かれておらず、読み手が推測している | 線ごとに `links[].type` で意味を宣言する。物理図には配線と回線、論理図には L3 のつながりとルーティングだけが出る |
-| 全社概要・拠点詳細・物理・論理と図を描き分けると、同じ構成を何枚も手で直すことになる | 構成は 1 回だけ書き、どの図に何を出すかを `views` で宣言する |
-| 図と設計書の表(接続一覧・IF 一覧・回線一覧)を別々に手で管理していて、いずれずれる | 表も同じ YAML から生成する |
-| Visio などの図は機械が読めず、AI に構成を読ませたりレビューさせたりできない | スキーマ(JSON Schema)と検証のある YAML なので、人にも AI にも同じ意味で読み書きできる |
+構成図の箱と線には、NW エンジニアが頭の中で区別していることが込められている。ところが Visio や draw.io のファイルに残るのは箱と線の座標だけで、ある線が構内の LAN ケーブルなのか、キャリアとの回線契約なのか、BGP のピアなのかはどこにも書かれていない。人は経験で読み取れるが、機械には読めない。AI に設計書を書かせたり構成をレビューさせたりしようとすると、ここで行き詰まる。
 
-![全て同じ線で描かれた従来の構成図(左)と、線の意味が型として区別された構成図(右)](docs/images/concept-typed-links.png)
+nwdsl は、エンジニアが頭の中で区別しているものを、そのまま YAML の書き方にしたものである。
+
+- 物理と論理を分ける。線ごとに種類(`links[].type` の `lan-cable`、`wan-circuit`、`logical`、`tunnel` など)を書く。
+- 配線と回線契約を分ける。どの IF とどの IF がつながっているかは `links` に、事業者・回線番号・帯域などの契約は `circuits` に書く。
+- 構成と図を分ける。構成は 1 回だけ書き、どの図に何を出すかは `views` に書く。
+
+区別が YAML に書いてあるので、物理図・論理図・概要図や表はそこから機械的に作れるし、人も AI も同じ意味で読める。
+
+![全て同じ線で描かれた従来の構成図(左)と、線の種類を書き分けた構成図(右)](docs/images/concept-typed-links.png)
 
 ---
 
@@ -105,11 +108,27 @@ FW のセキュリティゾーンは、見せたいときにだけ作る別の�
 
 ### 通信経路図(正常時・障害時)
 
-指定した経路を赤の太線とホップ番号で強調し、ホップごとに経路を決めたプロトコルと理由を添える。障害時の図は、障害箇所に ✕ を付け、正常時の経路を薄く併記する。経路に関係しない機器は薄く描く。
+指定した経路を赤の太線とホップ番号で強調し、ホップごとに経路を決めたプロトコルと理由を添える。障害時の図は、障害ポイント(網・機器・回線)に障害の ✕ 印を付け、正常時の経路を薄く併記する。経路に関係しない機器は薄く描く。
 
 書き方: `paths`(`hops`、`failure`、`fallback_of`)、ビューに `type: path`　出典: [sample-corp](examples/sample-corp/)
 
 ![IP-VPN 障害時の通信経路図](examples/sample-corp/generated-svg/path-ipvpn-fail.svg)
+
+### 障害ポイント一覧図
+
+想定する障害ポイントを 1 枚の構成図に番号付きで示し、番号ごとの想定事象と影響を図の下の「障害ポイント一覧」にまとめる。機器・網・回線・配線のどれにも同じ障害の ✕ 印を付け、赤地の番号を添える。
+
+書き方: `failure_points`(`target`、`event`、`impact`)、ビューに `show_failure_points: true`　出典: [sample-corp](examples/sample-corp/)
+
+![障害ポイント一覧図](examples/sample-corp/generated-svg/failure-points.svg)
+
+### 障害中の構成図
+
+いま障害が起きている機器・網・回線・配線を構成図に出す。機器・網は赤枠にして障害の ✕ 印を付け、つながる線を赤破線にする。回線・配線は赤破線にして ✕ 印を付ける。
+
+書き方: `devices[].status: down`、`clouds[].status: down`、`links[].status: down`　出典: [status-down](examples/status-down/)
+
+![障害中の全社物理構成図](examples/status-down/generated-svg/physical.svg)
 
 ### 多拠点
 
@@ -142,8 +161,9 @@ FW のセキュリティゾーンは、見せたいときにだけ作る別の�
 | 物理・論理・概要 | トンネルの管 | `links[].type: tunnel` | WAN 概要図とトンネル |
 | 概要 | 拠点を畳む | `collapse_sites: true` | WAN 概要図とトンネル |
 | 経路 | 経路の強調・障害の ✕・正常時の併記 | `paths`、`type: path` | 通信経路図 |
+| 障害 | 障害ポイントの ✕ と番号、障害ポイント一覧 | `failure_points`、`show_failure_points: true` | 障害ポイント一覧図 |
 | 共通 | 拠点を絞った詳細図 | `include_sites` / `exclude_sites` | 構内の配線、L2 構成図 |
-| 共通 | ダウン中の接続(赤破線と ✕) | `links[].status: down` | [リファレンス](docs/reference.md) |
+| 共通 | 障害中の機器・網・回線・配線(赤枠・赤破線と ✕) | `devices[].status` / `clouds[].status` / `links[].status: down` | 障害中の構成図 |
 | 共通 | 図の注記 | `views[].note` | [リファレンス](docs/reference.md) |
 
 ---
@@ -239,7 +259,8 @@ playground のサンプル選択にも同じものが並ぶ。
 | サンプル | 規模 | 内容 |
 |---|---|---|
 | [two-site-ipsec](examples/two-site-ipsec/) | 2拠点4台 | 小規模2拠点のインターネット VPN(フレッツ + IPsec、ヤマハ機) |
-| [sample-corp](examples/sample-corp/) | 3拠点10台 | 標準サンプル。IP-VPN + インターネット VPN バックアップ、BGP、静的経路、NAT、正常時・障害時の経路 |
+| [sample-corp](examples/sample-corp/) | 3拠点10台 | 標準サンプル。IP-VPN + インターネット VPN バックアップ、BGP、静的経路、NAT、正常時・障害時の経路、障害ポイント一覧図 |
+| [status-down](examples/status-down/) | 3拠点6台 | 障害中の機器・網・配線 |
 | [hq-dc-cloud](examples/hq-dc-cloud/) | 3拠点10台 | 本社・DC・AWS のハイブリッド構成(広域イーサネット + Direct Connect + VPN バックアップ) |
 | [routing-domains](examples/routing-domains/) | 4拠点8台 | 拠点ごとに OSPF / EIGRP / IS-IS / RIP、拠点間は BGP |
 | [static-routes](examples/static-routes/) | 3拠点3台 | 静的経路の出口と主系・副系(フローティング) |

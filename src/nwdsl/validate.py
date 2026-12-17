@@ -318,6 +318,18 @@ def validate_document(doc: Document) -> list[Issue]:
                 issues.append(Issue("error", "ref.path-fallback",
                                     f"path '{path.id}' の fallback_of が自分自身を指しています"))
 
+    # ---- failure_points ----
+    _check_duplicates(issues, [f.id for f in doc.failure_points], "failure_points")
+    link_ids = {l.id for l in doc.links if l.id}
+    for fp in doc.failure_points:
+        if fp.target not in node_ids and fp.target not in circuit_by_id and fp.target not in link_ids:
+            issues.append(Issue("error", "ref.failure-point-target",
+                                f"failure_points '{fp.id}' の target '{fp.target}' が "
+                                f"devices/clouds/circuits/links に存在しません"))
+    if any(v.show_failure_points for v in doc.views) and not doc.failure_points:
+        issues.append(Issue("warning", "view.failure-points-empty",
+                            "show_failure_points のビューがありますが failure_points がありません"))
+
     # ---- views ----
     for view in doc.views:
         for attr in ("include_sites", "exclude_sites"):

@@ -106,8 +106,8 @@ def _edge_attrs(edge: RenderEdge,
         color, width, dash, animated = "#c5221f", 4.0, "10 6", True
     elif edge.emphasis == "disabled":
         color, width, dash, opacity = "#9aa0a6", 2.0, "5 5", 0.55
-    elif edge.emphasis == "failed":
-        color, dash, opacity = "#c5221f", "5 4", 0.55
+    elif edge.emphasis in ("failed", "affected"):
+        color, dash, opacity = FAIL_COLOR, "5 4", 0.55
     elif edge.emphasis == "dim":
         opacity = 0.15
     return color, width, dash, opacity, animated
@@ -133,14 +133,13 @@ def _node_svg(p: Placed) -> list[str]:
     if n.kind == "cloud":
         fill, stroke, sw = "#f1f3f4", "#5f6368", 1.6
         if n.emphasis == "failed":
-            fill, stroke, sw, label = "#fce8e6", "#c5221f", 3, f"✕障害\n{label}"
+            fill, stroke, sw = "#fce8e6", FAIL_COLOR, 3
         parts.append(
             f'<ellipse cx="{p.cx:.1f}" cy="{p.y + p.h / 2:.1f}" rx="{p.w / 2:.1f}" '
             f'ry="{p.h / 2:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{opacity}/>')
     else:
         if n.emphasis == "failed":
-            fill, stroke, sw = "#fce8e6", "#c5221f", 3.0
-            label = f"✕障害\n{label}"
+            fill, stroke, sw = "#fce8e6", FAIL_COLOR, 3.0
         elif n.kind == "segment":
             fill, stroke, sw = "#e2f5f0", "#0f766e", 1.4
         elif n.kind == "site":
@@ -172,7 +171,90 @@ def _node_svg(p: Placed) -> list[str]:
             f'<text x="{cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
             f'fill="#1e293b"{opacity}>{_esc(line)}{tag_svg}</text>')
+    if n.emphasis == "failed":
+        parts.extend(failure_mark(*node_mark_xy(p)))
     return parts
+
+
+FAIL_COLOR = "#c5221f"
+FAIL_LEGEND = "障害ポイント"
+
+
+def failure_mark(cx: float, cy: float, no: int | None = None) -> list[str]:
+    """障害の✕印。機器・網・回線・配線で同じ形 (白い丸に赤い✕)。
+    障害ポイント一覧図では右に赤地の番号を添え、図の下の一覧と番号で対応させる。"""
+    parts = [f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="9" fill="#ffffff" stroke="{FAIL_COLOR}" '
+             f'stroke-width="2"/>',
+             f'<path d="M{cx - 4.5:.1f},{cy - 4.5:.1f} L{cx + 4.5:.1f},{cy + 4.5:.1f} '
+             f'M{cx + 4.5:.1f},{cy - 4.5:.1f} L{cx - 4.5:.1f},{cy + 4.5:.1f}" '
+             f'stroke="{FAIL_COLOR}" stroke-width="2.4" stroke-linecap="round"/>']
+    if no is not None:
+        w = 8 + 7 * len(str(no))
+        parts.append(f'<rect x="{cx + 8:.1f}" y="{cy - 8:.1f}" width="{w}" height="16" rx="3" '
+                     f'fill="{FAIL_COLOR}"/>')
+        parts.append(f'<text x="{cx + 8 + w / 2:.1f}" y="{cy:.1f}" text-anchor="middle" '
+                     f'dominant-baseline="central" font-size="11" font-weight="700" '
+                     f'fill="#ffffff">{no}</text>')
+    return parts
+
+
+def node_mark_xy(p: Placed) -> tuple[float, float]:
+    """機器・網の✕印の位置: 箱の右上の角 (雲は輪郭の右上)。"""
+    if p.node.kind == "cloud":
+        return p.cx + p.w / 2 * 0.72, p.y + p.h / 2 * (1 - 0.69)
+    return p.x + p.w, p.y
+
+
+def _port_label_boxes(layout) -> list[tuple[float, float, float, float]]:
+    """IF 名 (端点ラベル) の文字の範囲 (x0, y0, x1, y1)。"""
+    boxes = []
+    for r in layout.routed:
+        for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
+            if plabel:
+                x, y, text = plabel
+                n = len(text.split("\n"))
+                y0 = y - 15 - (n - 1) * PORT_LINE_H if above else y + 2
+                boxes.append((x + 2, y0, x + 6 + port_text_w(text), y0 + 14 + (n - 1) * PORT_LINE_H))
+    return boxes
+
+
+def _seg_dist(px: float, py: float, a: tuple[float, float], b: tuple[float, float]) -> float:
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    ln = dx * dx + dy * dy
+    t = 0.0 if ln == 0 else max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / ln))
+    return ((px - a[0] - t * dx) ** 2 + (py - a[1] - t * dy) ** 2) ** 0.5
+
+
+def edge_mark_xy(r: RoutedEdge, layout, tag_w: float = 0.0) -> tuple[float, float]:
+    """線の✕印の位置。区間の中ほどを長い区間から順に試し、ほかの線・IF 名・機器の箱・
+    置いた印に重ならない所を選ぶ (曲がり角や線の合流に置くと、どの線の障害か分からないため)。
+    置き場所が無ければ最初に試した区間の中点。"""
+    # 縦の区間 (機器から立ち上がる線) を先に試す。横の区間は他の線と並んで走りやすい
+    segs = sorted(zip(r.points, r.points[1:]),
+                  key=lambda s: (abs(s[1][0] - s[0][0]) > abs(s[1][1] - s[0][1]),
+                                 -(abs(s[1][0] - s[0][0]) + abs(s[1][1] - s[0][1]))))
+    others = [(a, b) for o in layout.routed if o is not r for a, b in zip(o.points, o.points[1:])]
+    for sb in layout.site_boxes:  # 拠点の枠線にも重ねない
+        c = [(sb.x, sb.y), (sb.x + sb.w, sb.y), (sb.x + sb.w, sb.y + sb.h), (sb.x, sb.y + sb.h)]
+        others += list(zip(c, c[1:] + c[:1]))
+    labels = _port_label_boxes(layout)
+    boxes = [(q.x, q.y, q.x + q.w, q.y + q.h) for q in layout.placed.values()]
+    boxes += [(o.label_box[0], o.label_box[1], o.label_box[0] + o.label_box[2], o.label_box[1] + o.label_box[3])
+              for o in layout.routed if o.label_box and o.edge.label]
+    boxes += getattr(layout, "fail_marks", [])
+    for a, b in segs:
+        for t in (0.5, 0.35, 0.65, 0.2, 0.8):
+            x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            box = (x - 11, y - 11, x + 11 + tag_w, y + 11)
+            if any(_seg_dist(x, y, p, q) < 13 for p, q in others):
+                continue
+            if any(box[0] < c and c0 < box[2] and box[1] < d and d0 < box[3]
+                   for c0, d0, c, d in labels + boxes):
+                continue
+            layout.fail_marks = getattr(layout, "fail_marks", []) + [box]
+            return x, y
+    a, b = segs[0]
+    return (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
 
 
 NAT_FONT = 11.5
@@ -339,7 +421,7 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     parts: list[str] = []
     if tube and not skip_tube:
         parts.extend(_tube_svg(r.points, opacity))
-    if r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "disabled"):
+    if r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "affected", "disabled"):
         parts.append(f'<polyline points="{pts}" fill="none" stroke="{color}" '
                      f'stroke-width="{width}" opacity="{opacity}"{dash_attr}{marker}>{anim}</polyline>')
     for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
@@ -358,23 +440,6 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
                 parts.append(
                     f'<text x="{x + 4:.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
                     f'{style} opacity="{opacity}">{_esc(line)}</text>')
-    if r.edge.emphasis == "failed" and len(r.points) >= 2:
-        # 障害・リンクダウンの線は中点に赤✕を描く
-        segs = list(zip(r.points, r.points[1:]))
-        lengths = [abs(b[0] - a[0]) + abs(b[1] - a[1]) for a, b in segs]
-        half, acc = sum(lengths) / 2, 0.0
-        for (a, b), ln in zip(segs, lengths):
-            if acc + ln >= half and ln > 0:
-                t = (half - acc) / ln
-                mx, my = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-                break
-            acc += ln
-        else:
-            mx, my = r.points[0]
-        parts.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="9" fill="#ffffff" stroke="#c5221f" stroke-width="2"/>')
-        parts.append(f'<path d="M{mx - 4.5:.1f},{my - 4.5:.1f} L{mx + 4.5:.1f},{my + 4.5:.1f} '
-                     f'M{mx + 4.5:.1f},{my - 4.5:.1f} L{mx - 4.5:.1f},{my + 4.5:.1f}" '
-                     f'stroke="#c5221f" stroke-width="2.4" stroke-linecap="round"/>')
     if r.badge:
         parts.extend(_badge_svg(r.badge[0], r.badge[1], r.badge[2], color, opacity))
     if r.label_box and r.edge.label:
@@ -392,6 +457,69 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
                 f'font-size="12" font-style="italic" font-weight="{bold}" fill="{fill}" '
                 f'opacity="{opacity}">{_esc(line)}</text>')
     return parts
+
+
+FP_FONT = 12.0
+FP_ROW_H = 24.0
+FP_HEAD = ("No.", "種別", "対象", "想定事象", "影響")
+
+
+def _failure_point_marks(graph: RenderGraph, layout) -> list[str]:
+    """障害ポイント一覧図の印: 対象 (機器・網の箱、回線・配線の線) に✕印と番号。
+    同じ所に複数の障害ポイントがあるときは下へずらして並べる。"""
+    parts: list[str] = []
+    used: dict[tuple[int, int], int] = {}
+    for fp in graph.failure_points:
+        spots = [node_mark_xy(layout.placed[n]) for n in fp.nodes if n in layout.placed]
+        spots += [edge_mark_xy(r, layout, 8 + 7 * len(str(fp.no))) for r in layout.routed
+                  if len(r.points) >= 2 and ((fp.circuit and r.edge.circuit == fp.circuit)
+                                             or (fp.link and r.edge.link == fp.link))]
+        for x, y in spots:
+            key = (round(x), round(y))
+            k = used.get(key, 0)
+            used[key] = k + 1
+            parts.extend(failure_mark(x, y + k * 20, fp.no))
+    return parts
+
+
+def _failure_table_cols(graph: RenderGraph) -> list[float]:
+    rows = [FP_HEAD] + [("00", fp.kind, fp.target, fp.event, fp.impact or "-")
+                        for fp in graph.failure_points]
+    cols = [max(text_w(r[k], FP_FONT) for r in rows) + 16 for k in range(len(FP_HEAD))]
+    cols[0] = max(cols[0], 52)
+    return cols
+
+
+def _failure_table(graph: RenderGraph, x: float, y: float) -> tuple[list[str], float, float]:
+    """図の下の「障害ポイント一覧」(No. / 種別 / 対象 / 想定事象 / 影響)。戻り値は (部品, 幅, 高さ)。"""
+    cols = _failure_table_cols(graph)
+    w = sum(cols)
+    n = len(graph.failure_points)
+    parts = [f'<text x="{x:.1f}" y="{y + 14:.1f}" font-size="14" font-weight="700" '
+             f'fill="#1e293b">障害ポイント一覧</text>']
+    ty = y + 24
+    h = FP_ROW_H * (n + 1)
+    parts.append(f'<rect x="{x:.1f}" y="{ty:.1f}" width="{w:.1f}" height="{h:.1f}" fill="#ffffff" '
+                 f'stroke="#c3ccd6"/>')
+    parts.append(f'<rect x="{x:.1f}" y="{ty:.1f}" width="{w:.1f}" height="{FP_ROW_H}" fill="#f1f3f4" '
+                 f'stroke="#c3ccd6"/>')
+    rows = [FP_HEAD] + [(fp.no, fp.kind, fp.target, fp.event, fp.impact or "-")
+                        for fp in graph.failure_points]
+    for i, row in enumerate(rows):
+        cy = ty + i * FP_ROW_H + FP_ROW_H / 2
+        if i:
+            parts.append(f'<line x1="{x:.1f}" y1="{ty + i * FP_ROW_H:.1f}" x2="{x + w:.1f}" '
+                         f'y2="{ty + i * FP_ROW_H:.1f}" stroke="#e2e8f0"/>')
+        cx = x
+        for k, cell in enumerate(row):
+            if i and k == 0:
+                parts.extend(failure_mark(cx + 14, cy, cell))
+            else:
+                weight = ' font-weight="600"' if i == 0 else ""
+                parts.append(f'<text x="{cx + 8:.1f}" y="{cy:.1f}" dominant-baseline="central" '
+                             f'font-size="{FP_FONT}"{weight} fill="#1e293b">{_esc(str(cell))}</text>')
+            cx += cols[k]
+    return parts, w, 24 + h
 
 
 def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -881,6 +1009,9 @@ def _legend_names(graph: RenderGraph) -> list[str]:
         static.append(STATIC_BACKUP_LEGEND)
     if any(n.kind == "vip" for n in graph.nodes):
         static.append(FHRP_LEGEND)
+    if (graph.failure_points or any(n.emphasis == "failed" for n in graph.nodes)
+            or any(e.emphasis == "failed" for e in graph.edges)):
+        static.append(FAIL_LEGEND)
     return ([graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
             + [ROLE_NAMES[r] for r in _legend_roles(graph)])
 
@@ -952,6 +1083,12 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
                      f'stroke-dasharray="4 2"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(FHRP_LEGEND)}</text>')
+    if FAIL_LEGEND in names:
+        ly = y + 38 + names.index(FAIL_LEGEND) * 20
+        parts.append(f'<g transform="translate({x + 26:.1f},{ly - 4:.1f}) scale(0.8)">'
+                     + "".join(failure_mark(0, 0)) + '</g>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(FAIL_LEGEND)}</text>')
     if STATIC_BACKUP_LEGEND in names:
         ly = y + 38 + names.index(STATIC_BACKUP_LEGEND) * 20
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
@@ -1017,6 +1154,17 @@ def render_svg(graph: RenderGraph) -> str:
         parts.extend(_node_svg(p))
     parts.extend(zone_label_parts)  # ゾーン名は機器の箱より手前 (隠れないように)
     parts.extend(nat_parts)  # NAT 変換表は機器の箱より手前 (箱に隠れないように)
+    # 障害の✕印は最前面。線の印 (リンクダウン・障害回線) は線・IF 名・箱を避けて置く
+    for r in layout.routed:
+        if r.edge.emphasis == "failed" and len(r.points) >= 2:
+            parts.extend(failure_mark(*edge_mark_xy(r, layout)))
+    parts.extend(_failure_point_marks(graph, layout))
+    fp_rect = None
+    if graph.failure_points:
+        fy = max([layout.height] + [ny + nh + 16 for _, ny, _, nh in nat_rects])
+        fparts, fw, fh = _failure_table(graph, 40.0, fy)
+        parts.extend(fparts)
+        fp_rect = (40.0, fy, fw, fh)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '
         f'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
@@ -1035,6 +1183,9 @@ def render_svg(graph: RenderGraph) -> str:
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
+    if fp_rect:
+        x1 = max(x1, fp_rect[0] + fp_rect[2] + 16)
+        h = max(h, fp_rect[1] + fp_rect[3] + 20)
     for nx, ny, nw, nh in nat_rects:  # NAT 変換表が図の外にはみ出す分も描画範囲に入れる
         x0, x1 = min(x0, nx - 10), max(x1, nx + nw + 10)
         h = max(h, ny + nh + 10)

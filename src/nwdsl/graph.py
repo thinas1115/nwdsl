@@ -44,7 +44,10 @@ class RenderEdge:
     domain: Optional[str] = None     # 所属ルーティングドメイン (色分け用)
     continuation: bool = False       # via分割の後半 (domain凡例名フォールバックの重複表示を抑止。
                                       # description由来のlabelは雲の両側で意図的に揃える。ADR-0005)
-    emphasis: Optional[str] = None   # None | "path" | "disabled" | "dim" | "failed"
+    emphasis: Optional[str] = None   # None | "path" | "disabled" | "dim" | "failed" | "affected"
+    # failed = 障害ポイントそのもの (赤破線 + 障害の✕印)。affected = 障害の機器・網につながっていて
+    # 使えない線 (赤破線のみ。✕印は障害ポイントにだけ付ける)
+    link: Optional[str] = None       # 元の接続ID (links[].id。障害ポイント一覧図の印の位置に使う)
     seq: Optional[int] = None        # 経路上のホップ番号 (1始まり)
     directed: bool = False           # True なら矢印付きで描く
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
@@ -52,6 +55,19 @@ class RenderEdge:
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
     vlan_note: Optional[str] = None  # 配線の VLAN (内蔵SVGのみ。下側の機器の IF 名の上に添える)
+
+
+@dataclass
+class FailurePointMark:
+    """障害ポイント一覧図の1行 (内蔵SVGのみ)。印は nodes の箱と edges の線に付ける。"""
+    no: int
+    kind: str                     # 機器 / 網 / 回線 / 配線
+    target: str                   # 対象の表示名
+    event: str
+    impact: Optional[str] = None
+    nodes: list[str] = field(default_factory=list)     # 印を付けるノードID
+    circuit: Optional[str] = None  # 印を付ける回線ID (この回線の線すべて)
+    link: Optional[str] = None     # 印を付ける接続ID
 
 
 @dataclass
@@ -71,6 +87,7 @@ class RenderGraph:
     zones: dict[str, tuple[str, str]] = field(default_factory=dict)  # zone_id -> (表示名, level)。内蔵SVGのみ
     zone_members: dict[str, list[list[str]]] = field(default_factory=dict)  # zone_id -> 囲む node_id 列 (FW の拠点ごと)
     domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
+    failure_points: list[FailurePointMark] = field(default_factory=list)  # 障害ポイント一覧図 (内蔵SVGのみ)
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
@@ -220,7 +237,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 graph.edges.append(RenderEdge(mapped[0], mapped[1], "peering", link.description))
             else:
                 graph.edges.append(RenderEdge(mapped[0], mapped[1], link.type, label,
-                                              circuit=link.circuit, domain=link.domain))
+                                              circuit=link.circuit, domain=link.domain, link=link.id))
     else:
         # ---- 機器レベルの図 ----
         view_ifs: set[tuple[str, str]] = set()  # このビューに現れた接続のIF
@@ -295,7 +312,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                               domain=link.domain, continuation=True))
             else:
                 edge = RenderEdge(ep_nodes[0], ep_nodes[1], link.type, label,
-                                  circuit=link.circuit, domain=link.domain)
+                                  circuit=link.circuit, domain=link.domain, link=link.id)
                 if link.status == "down":
                     edge.emphasis = "failed"
                 if link.type == "lan-cable":
@@ -588,12 +605,82 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     used_domains = ({e.domain for e in graph.edges if e.domain} | set(graph.domain_members)
                     | set(graph.domain_ifs))
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
+    _mark_down_nodes(doc, graph)
+    if view.show_failure_points:
+        graph.failure_points = failure_point_marks(doc, graph)
+        # 障害ポイントの番号と回線の番号札が1枚に混ざらないよう、線のラベル (回線名・速度) は
+        # 出さない。回線名は図の下の障害ポイント一覧の「対象」に書く
+        for edge in graph.edges:
+            if edge.type in ("wan-circuit", "lan-cable"):
+                edge.label = None
     _ride_tunnels_on_circuits(graph)
     _drop_logical_under_circuits(graph)
     _bundle_parallel_cables(graph)
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
     return graph
+
+
+def _node_id_in_graph(doc: Document, graph: RenderGraph, target: str) -> Optional[str]:
+    """機器・網の ID を、この図でそれを表すノードの ID にする (拠点を畳んだ図では拠点・網のノード)。"""
+    ids = {n.id for n in graph.nodes}
+    if target in ids:
+        return target
+    dev = next((d for d in doc.devices if d.id == target), None)
+    if dev and f"site__{dev.site}" in ids:
+        return f"site__{dev.site}"
+    if f"cloud__{target}" in ids:
+        return f"cloud__{target}"
+    return None
+
+
+def _mark_down_nodes(doc: Document, graph: RenderGraph) -> None:
+    """status: down の機器・網を障害表示にし、つながる線を「使えない線」(赤破線) にする。
+    拠点を畳んだ図では拠点全体が止まるわけではないので、機器の障害は描かない。"""
+    down = {d.id for d in doc.devices if d.status == "down"} | {
+        c.id for c in doc.clouds if c.status == "down"}
+    hit = set()
+    for node in graph.nodes:
+        nid = node.id.removeprefix("cloud__") if node.kind == "cloud" else node.id
+        if nid in down and node.kind in ("device", "cloud", "external-device"):
+            node.emphasis = "failed"
+            hit.add(node.id)
+    for edge in graph.edges:
+        if edge.emphasis is None and (edge.src in hit or edge.dst in hit):
+            edge.emphasis = "affected"
+
+
+FAILURE_KIND = {"device": "機器", "cloud": "網", "circuit": "回線", "lan-cable": "配線",
+                "wireless": "無線", "wan-circuit": "回線"}
+
+
+def failure_point_marks(doc: Document, graph: RenderGraph) -> list[FailurePointMark]:
+    """障害ポイント一覧図の行。番号は failure_points に書いた順 (図に出ない対象も番号は詰めない)。"""
+    marks: list[FailurePointMark] = []
+    for no, fp in enumerate(doc.failure_points, 1):
+        mark = FailurePointMark(no=no, kind="", target=fp.target, event=fp.event, impact=fp.impact)
+        dev = next((d for d in doc.devices if d.id == fp.target), None)
+        cloud = next((c for c in doc.clouds if c.id == fp.target), None)
+        circuit = next((c for c in doc.circuits if c.id == fp.target), None)
+        link = next((l for l in doc.links if l.id and l.id == fp.target), None)
+        if dev or cloud:
+            mark.kind = FAILURE_KIND["device" if dev else "cloud"]
+            mark.target = dev.id if dev else cloud.name
+            nid = _node_id_in_graph(doc, graph, fp.target)
+            mark.nodes = [nid] if nid else []
+        elif circuit:
+            mark.kind = FAILURE_KIND["circuit"]
+            mark.target = f"{circuit.id} ({_circuit_label(circuit)})"
+            mark.circuit = circuit.id
+        elif link:
+            mark.kind = FAILURE_KIND.get(link.type, "接続")
+            a, b = (parse_endpoint(ep) for ep in link.endpoints)
+            mark.target = " – ".join(f"{n}:{i}" if i else n for n, i in (a, b))
+            if link.type == "wan-circuit" and link.circuit:
+                mark.target += f" ({link.circuit})"
+            mark.link = link.id
+        marks.append(mark)
+    return marks
 
 
 def zone_members(doc: Document) -> dict[str, dict[str, list[str]]]:
@@ -785,7 +872,9 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
         edges = [replace(e, dst=vip_to_seg[e.dst], src_note=None) if e.dst in vip_to_seg else e
                  for e in edges if e.src not in vip_to_seg]
         nodes = [n for n in nodes if n.kind != "vip"]
-    return replace(graph, edges=edges, nodes=nodes)
+    # 障害の機器・網につながる線は従来どおり障害の線として描く
+    edges = [replace(e, emphasis="failed") if e.emphasis == "affected" else e for e in edges]
+    return replace(graph, edges=edges, nodes=nodes, failure_points=[])
 
 
 def _infer_logical_if(doc: Document, dev: str, other: Optional[str],
@@ -1035,6 +1124,8 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
     for node in graph.nodes:
         if node.id in failed_nodes:
             node.emphasis = "failed"
+        elif node.emphasis == "failed":
+            pass  # status: down の機器・網 (経路の前提でなくても障害として残す)
         elif node.id not in all_path_nodes:
             node.emphasis = "dim"
 
@@ -1050,13 +1141,13 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
                 return candidate
         return None
 
-    # --- 障害回線・障害ノードに接続するWANエッジを赤破線に ---
+    # --- 障害回線は赤破線 + ✕印、障害ノードにつながる線は赤破線だけ (✕印は障害ポイントにだけ) ---
     failed_circuits = {c for c in path.failure}
     for edge in graph.edges:
         if edge.circuit is not None and edge.circuit in failed_circuits:
             edge.emphasis = "failed"
         elif failed_nodes and (edge.src in failed_nodes or edge.dst in failed_nodes):
-            edge.emphasis = "failed"
+            edge.emphasis = "affected"
 
     # --- fallback (無効化された正常経路) を灰破線に ---
     if fallback is not None:
@@ -1067,7 +1158,7 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
     for i, (prev, nxt) in enumerate(zip(path.hops, path.hops[1:])):
         edge = None
         for candidate in edges_by_pair.get(frozenset((prev.node, nxt.node)), []):
-            if candidate.emphasis in (None, "failed", "disabled"):
+            if candidate.emphasis in (None, "failed", "affected", "disabled"):
                 edge = candidate
                 break
         if edge is None:
