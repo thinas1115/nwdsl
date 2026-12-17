@@ -278,7 +278,7 @@ playground のサンプル選択にも同じものが並ぶ。
 - [リファレンス](docs/reference.md) — 全フィールド、検証規則、CLI
 - [実務パターン集](docs/patterns.md) — 冗長構成・網接続・専用線・DMZ・OSPF エリアなどの書き方
 - [FAQ](docs/faq.md) — エラーの対処とよくある質問
-- [OpenSpec 統合ガイド](docs/openspec-integration.md) — 仕様駆動のドキュメント生成に組み込む
+- [Agent Skill](skills/nwdsl/SKILL.md) — AI エージェントに network.yaml を書かせるときに使う。Claude Code なら `skills/nwdsl` を `.claude/skills/` にコピーする
 - [設計判断記録(ADR)](docs/adr/)
 
 ---
