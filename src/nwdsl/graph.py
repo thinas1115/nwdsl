@@ -565,8 +565,13 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             graph.domain_members[dom.id] = mapped
         if ifs:
             graph.domain_ifs[dom.id] = ifs
-    # セキュリティゾーン: FW の IF の先 (同じ拠点の中) にある機器・セグメント・網を囲む
-    if not view.collapse_sites:
+    # セキュリティゾーン: FW の IF の先 (同じ拠点の中) にある機器・セグメント・網を囲む。
+    # ゾーンは FW の設定 (IF の所属) という論理の概念なので、論理図にだけ出す
+    # (物理の配線・回線を含む図、経路図、拠点を畳んだ図には出さない)
+    physical_layers = {"lan-cable", "wireless", "wan-circuit"}
+    is_logical_view = (view.type != "path" and bool(view.layers)
+                       and not physical_layers & set(view.layers))
+    if is_logical_view and not view.collapse_sites:
         for zid, groups in zone_members(doc).items():
             for members in groups.values():
                 ids = [f"seg__{m[4:]}" if m.startswith("seg:") else m for m in members]

@@ -34,21 +34,33 @@ def test_zone_does_not_spread_to_other_sites():
 
 
 def test_svg_draws_zones_and_frozen_engines_do_not():
-    for vid in ("physical", "logical"):
-        svg = render_svg(_view(TYPES, vid))
-        assert svg.count('class="zone"') == 3
-        assert ">Untrust ゾーン<" in svg and ">DMZ ゾーン<" in svg and ">Trust ゾーン<" in svg
-    assert "Untrust" not in render_d2(_view(TYPES, "physical"))
+    svg = render_svg(_view(TYPES, "logical"))
+    assert svg.count('class="zone"') == 3
+    assert ">Untrust ゾーン<" in svg and ">DMZ ゾーン<" in svg and ">Trust ゾーン<" in svg
+    assert "Untrust" not in render_d2(_view(TYPES, "logical"))
+
+
+def test_zones_only_on_logical_views():
+    """ゾーンは論理の概念なので、物理図・L2 図・経路図には出さない。"""
+    for path, vid in ((TYPES, "physical"), (LAN, "physical-all"), (LAN, "hq-physical"), (LAN, "hq-l2")):
+        graph = _view(path, vid)
+        assert not graph.zone_members, vid
+        assert 'class="zone"' not in render_svg(graph), vid
+    assert _view(LAN, "logical-all").zone_members
 
 
 def test_zone_rows_keep_members_together():
-    # 物理図で DMZ (lb01 配下の web) と Trust (core01 配下) が段の中で混ざらない
+    # 論理図の各段で、同じゾーンのメンバが混ざらずに連続している
     from nwdsl.svg_layout import layout_view
-    lay = layout_view(_view(TYPES, "physical"))
-    row = sorted((p for p in lay.placed.values() if p.node.id in ("web01", "web02", "acc01", "wlc01")),
-                 key=lambda p: p.x)
-    zones = [p.node.zone for p in row]
-    assert zones == sorted(zones, key=zones.index)  # 同じゾーンが連続している
+    for path, vid in ((TYPES, "logical"), (LAN, "logical-all")):
+        lay = layout_view(_view(path, vid))
+        rows: dict = {}
+        for p in lay.placed.values():
+            if p.node.zone:
+                rows.setdefault(round(p.y), []).append(p)
+        for row in rows.values():
+            zones = [p.node.zone for p in sorted(row, key=lambda p: p.x)]
+            assert zones == sorted(zones, key=zones.index), (vid, zones)
 
 
 def test_unknown_zone_is_error():
@@ -62,7 +74,7 @@ def test_zone_labels_do_not_hide_behind_boxes():
     import re
     from nwdsl.svg_layout import layout_view
     from nwdsl.render_svg import _zone_hulls
-    for path, vid in ((TYPES, "physical"), (TYPES, "logical"), (LAN, "hq-physical"), (LAN, "logical-all")):
+    for path, vid in ((TYPES, "logical"), (LAN, "logical-all")):
         graph = _view(path, vid)
         lay = layout_view(graph)
         _, labels = _zone_hulls(graph, lay)
