@@ -1,0 +1,75 @@
+# チュートリアル 2: 支店を足して IP-VPN でつなぐ
+nwdsl: "0.1"
+
+network:
+  name: my-first-network
+
+sites:
+  - id: hq
+    name: 本社
+  - id: br1
+    name: 支店
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - name: Gi0/0/0
+        description: IP-VPN アクセス回線
+      - name: Gi0/1/0
+  - id: hq-sw01
+    site: hq
+    role: l2switch
+    platform: Cisco Catalyst 1000
+    interfaces:
+      - name: Gi1/0/1
+  - id: br1-rt01
+    site: br1
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - name: Gi0/0/0
+        description: IP-VPN アクセス回線
+      - name: Gi0/1/0
+  - id: br1-sw01
+    site: br1
+    role: l2switch
+    platform: Cisco Catalyst 1000
+    interfaces:
+      - name: Gi1/0/1
+
+clouds:
+  - id: ipvpn
+    name: IP-VPN網
+    kind: wan
+
+circuits:
+  - id: cct-ipvpn-hq
+    provider: NTTコミュニケーションズ
+    service: IP-VPN
+    circuit_id: N-000001
+    bandwidth: 100M
+  - id: cct-ipvpn-br1
+    provider: NTTコミュニケーションズ
+    service: IP-VPN
+    circuit_id: N-000002
+    bandwidth: 50M
+
+links:
+  - type: lan-cable
+    endpoints: ["hq-rt01:Gi0/1/0", "hq-sw01:Gi1/0/1"]
+  - type: lan-cable
+    endpoints: ["br1-rt01:Gi0/1/0", "br1-sw01:Gi1/0/1"]
+  - type: wan-circuit
+    endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"]
+    circuit: cct-ipvpn-hq
+  - type: wan-circuit
+    endpoints: ["br1-rt01:Gi0/0/0", "ipvpn"]
+    circuit: cct-ipvpn-br1
+
+views:
+  - id: physical
+    title: 物理構成図
+    layers: [lan-cable, wan-circuit]

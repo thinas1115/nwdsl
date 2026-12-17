@@ -1,0 +1,143 @@
+# チュートリアル 4: 図を描き分ける・通信経路を描く
+nwdsl: "0.1"
+
+network:
+  name: my-first-network
+
+sites:
+  - id: hq
+    name: 本社
+  - id: br1
+    name: 支店
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - name: Gi0/0/0
+        description: IP-VPN アクセス回線
+        ipv4: 172.16.255.1/30
+      - name: Gi0/1/0
+        description: 本社 LAN のゲートウェイ
+        ipv4: 10.1.1.1/24
+        segment: hq-lan
+  - id: hq-sw01
+    site: hq
+    role: l2switch
+    platform: Cisco Catalyst 1000
+    interfaces:
+      - name: Gi1/0/1
+      - name: Gi1/0/2
+  - id: hq-srv01
+    site: hq
+    role: server
+    platform: PowerEdge R760
+    interfaces:
+      - name: eno1
+        ipv4: 10.1.1.10/24
+        segment: hq-lan
+  - id: br1-rt01
+    site: br1
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - name: Gi0/0/0
+        description: IP-VPN アクセス回線
+        ipv4: 172.16.255.5/30
+      - name: Gi0/1/0
+        description: 支店 LAN のゲートウェイ
+        ipv4: 10.2.1.1/24
+        segment: br1-lan
+  - id: br1-sw01
+    site: br1
+    role: l2switch
+    platform: Cisco Catalyst 1000
+    interfaces:
+      - name: Gi1/0/1
+
+clouds:
+  - id: ipvpn
+    name: IP-VPN網
+    kind: wan
+
+circuits:
+  - id: cct-ipvpn-hq
+    provider: NTTコミュニケーションズ
+    service: IP-VPN
+    circuit_id: N-000001
+    bandwidth: 100M
+  - id: cct-ipvpn-br1
+    provider: NTTコミュニケーションズ
+    service: IP-VPN
+    circuit_id: N-000002
+    bandwidth: 50M
+
+segments:
+  - id: hq-lan
+    site: hq
+    name: 本社LAN
+    vlan: 1
+    ipv4: 10.1.1.0/24
+  - id: br1-lan
+    site: br1
+    name: 支店LAN
+    vlan: 1
+    ipv4: 10.2.1.0/24
+
+domains:
+  - {id: as-hq,  name: BGP AS 65001, protocol: bgp, members: [hq-rt01]}
+  - {id: as-br1, name: BGP AS 65002, protocol: bgp, members: [br1-rt01]}
+
+links:
+  - type: lan-cable
+    endpoints: ["hq-rt01:Gi0/1/0", "hq-sw01:Gi1/0/1"]
+  - type: lan-cable
+    endpoints: ["hq-srv01:eno1", "hq-sw01:Gi1/0/2"]
+  - type: lan-cable
+    endpoints: ["br1-rt01:Gi0/1/0", "br1-sw01:Gi1/0/1"]
+  - type: wan-circuit
+    endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"]
+    circuit: cct-ipvpn-hq
+  - type: wan-circuit
+    endpoints: ["br1-rt01:Gi0/0/0", "ipvpn"]
+    circuit: cct-ipvpn-br1
+  # BGP のネイバー関係。IP-VPN 網を経由して張っている
+  - type: logical
+    endpoints: ["hq-rt01", "br1-rt01"]
+    via: ipvpn
+    description: BGP
+
+paths:
+  - id: hq-br1
+    title: 本社サーバ → 支店
+    hops:
+      - node: hq-srv01
+      - node: hq-sw01
+      - node: hq-rt01
+      - node: ipvpn
+        protocol: BGP
+        note: 支店の経路を IP-VPN から学習
+      - node: br1-rt01
+      - node: br1-sw01
+
+views:
+  - id: physical
+    title: 物理構成図
+    layers: [lan-cable, wan-circuit]
+  - id: logical
+    title: 論理構成図
+    layers: [logical]
+  - id: overview
+    title: WAN 概要図
+    layers: [wan-circuit]
+    collapse_sites: true
+  - id: hq-only
+    title: 本社 物理構成図
+    layers: [lan-cable, wan-circuit]
+    include_sites: [hq]
+  - id: path-hq-br1
+    title: 通信経路 本社サーバ → 支店
+    type: path
+    path: hq-br1

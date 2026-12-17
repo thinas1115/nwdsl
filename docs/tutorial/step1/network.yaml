@@ -1,0 +1,32 @@
+# チュートリアル 1: 1拠点・2台・1本の配線
+nwdsl: "0.1"
+
+network:
+  name: my-first-network
+
+sites:
+  - id: hq
+    name: 本社
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco ISR1100
+    interfaces:
+      - name: Gi0/1/0
+  - id: hq-sw01
+    site: hq
+    role: l2switch
+    platform: Cisco Catalyst 1000
+    interfaces:
+      - name: Gi1/0/1
+
+links:
+  - type: lan-cable
+    endpoints: ["hq-rt01:Gi0/1/0", "hq-sw01:Gi1/0/1"]
+
+views:
+  - id: physical
+    title: 物理構成図
+    layers: [lan-cable]

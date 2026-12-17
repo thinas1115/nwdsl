@@ -1,6 +1,8 @@
 # リファレンス
 
-nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可読な定義は `nwdsl schema` で生成する JSON Schema、意味的制約はバリデーション規則(後半)を参照。
+nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可読な定義は `nwdsl schema` で書き出す JSON Schema、意味の検査は後半の「バリデーション規則」にまとめてある。
+
+図の描き方の説明は内蔵SVGエンジン(既定の出力)のもの。D2 / Mermaid の簡易出力は機能を凍結しているので、各項目に「D2/Mermaid は描かない」とある表現は出ない(後半の「描画エンジン」)。
 
 - 未定義のフィールドを書くとスキーマ違反になる(タイポ検出のため `extra: forbid`)
 - ID はファイル内での参照キー。命名は自由だが、機器は `拠点-役割連番` (例: `hq-rt01`) を推奨
@@ -37,10 +39,10 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 |---|---|---|---|
 | `id` | string | ✓ | 機器ID (clouds と合わせて一意) |
 | `site` | string | ✓ | 設置拠点ID (sites を参照) |
-| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `client`(PC等の利用者端末) / `other` (default)。図の配色と表の分類に使う。内蔵SVGでは `other` 以外の箱の左端に**機器種別のアイコン** (ルータは丸に十字の矢印、L3 スイッチは四角に十字の矢印、L2 スイッチは四角に左右の矢印、FW はレンガの壁、LB は分かれる矢印、WLC・AP は電波、サーバは筐体、端末はモニタ) を描き、凡例に図に出てくる種別名を載せる。配色はルータ・L3 スイッチが青、L2 スイッチが緑、FW が赤、LB が紫、WLC・AP が水色、サーバが灰、端末が橙 (例: `examples/device-types`) |
+| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `client`(PC等の利用者端末) / `other` (default)。図の配色と表の分類に使う。内蔵SVGでは `other` 以外の箱の左端に**機器種別のアイコン** (ルータは円筒に交差する矢印、L3 スイッチは四角に交差する矢印、L2 スイッチは四角に左右の矢印、FW はレンガの壁、LB は天秤、WLC は筐体に電波、AP は電波、サーバは縦長の筐体、端末はモニタ) を描き、凡例に図に出てくる種別名を載せる。配色はルータ・L3 スイッチが青、L2 スイッチが緑、FW が赤、LB が紫、WLC・AP が水色、サーバが灰、端末が橙 (例: `examples/device-types`) |
 | `platform` | string | - | 機種・型番 (図のノードの2行目に表示) |
 | `mgmt_ipv4` | string | - | 管理IP (CIDR形式) |
-| `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定。内蔵SVGエンジンでは同じ段に横並びで配置され、メンバ間の接続は水平線で直結される |
+| `redundancy_group` | string | - | 冗長グループ名。冗長ペア・スタックに同じ名前を付ける。図では同じ段に横並びで置き、メンバ間の配線は水平線で直結する。仮想IP や Active / Standby は IF の `fhrp` で書く |
 | `interfaces` | list | - | インターフェース定義 (下記) |
 | `nat_rules` | list | - | 図で伝えたい NAT 変換 (下記「NAT」) |
 | `static_routes` | list | - | 静的経路 (下記)。論理図でネクストホップへ向かう橙色の矢印として描く |
@@ -179,12 +181,12 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `endpoints` | list[2] | ✓ | 両端点 (記法は下記) |
 | `circuit` | string | - | 経由する回線契約ID (**wan-circuit では必須、他typeでは指定不可**) |
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
-| `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
-| `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
+| `via` | string | - | 経由する網ID (clouds を参照、logical / tunnel のみ)。論理図で網の雲を通る線として描く |
+| `status` | enum | - | `up` (default) / `down`。down は障害・抜線中などで止まっている接続で、図では赤破線にして線の中ほどに ✕ を付ける。障害試験や障害対応の説明図向け |
 | `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2` のように LAG 名と本数を添える。速度・媒体 (`speed` / `media`) は LAG 表記には書かず、メンバーのうち1本の線ラベルとして1回だけ表示する (メンバーごとに `description` が異なる場合はそれぞれに表示) |
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
-| `vlan` | object | - | スイッチポートの VLAN (lan-cable のみ)。`{mode: trunk, vlans: "10,20", native: 999}` / `{mode: access, vlans: "10"}`。`vlans` は trunk なら許可 VLAN の並び (`10,20,100-110`、全許可は `all`)、access なら VLAN ID 1つ。`native` は trunk のみ。内蔵SVGでは、**物理図はトランクと分かる程度**に、trunk の配線の下側の機器の IF 名の上へ `Trunk` とだけ添える (access は書かない)。VLAN まで書くのは views の `show_vlans: true` を付けた **L2 構成図**で、`Trunk VLAN 10,20 / native 999`、`Access VLAN 10` を添える (実務でも許可 VLAN・ネイティブ VLAN は物理図ではなく L2 図やポート設計表に書くため)。横に直結する配線は src 側の IF 名の下。LAG はメンバーのうち1本にだけ書く。`nwdsl tables` の接続一覧に VLAN 列が加わる (vlan を書いた構成のみ)。D2/Mermaid は凍結しているため描かない |
+| `vlan` | object | - | スイッチポートの VLAN (lan-cable のみ)。`{mode: trunk, vlans: "10,20", native: 999}` / `{mode: access, vlans: "10"}`。`vlans` は trunk なら許可 VLAN の並び (`10,20,100-110`、全許可は `all`)、access なら VLAN ID 1つ。`native` は trunk のみ。内蔵SVGでは、**物理図はトランクと分かる程度**に、trunk の配線の下側の機器の IF 名の上へ `Trunk` とだけ添える (access は書かない)。VLAN まで書くのは views の `show_vlans: true` を付けた **L2 構成図**で、`Trunk VLAN 10,20 / native 999`、`Access VLAN 10` を添える (実務でも許可 VLAN・ネイティブ VLAN は物理図ではなく L2 図やポート設計表に書くため)。横に直結する配線は endpoints の1つめの機器の IF 名の下。LAG はメンバーのうち1本にだけ書く。`nwdsl tables` の接続一覧に VLAN 列が加わる (vlan を書いた構成のみ)。D2/Mermaid は凍結しているため描かない |
 | `description` | string | - | 補足 (tunnel では図の線ラベル、logical ではネイバー関係の両矢印のラベルになる) |
 
 ### endpoints の記法
@@ -202,7 +204,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `lan-cable` | 構内の物理結線 | 黒細線 + IF名 | 同一拠点の機器IF同士。circuit不可 |
 | `wireless` | 無線LANの接続 (AP⇔端末) | 灰点線 + IF名 + 説明 (SSID等) | 同一拠点の機器IF同士。circuit不可。1つのAP無線IFに複数端末を繋げられる (ポート二重使用の検査対象外) |
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
-| `logical` | L3論理隣接 (ルーティングピア等) | 灰色の細い破線 (L3 のつながり、端に IF 名) と、ネイバー関係を示す緑の破線の両矢印 (description がプロトコル名のラベル) に分けて描く。domain 付きは L3 の線をドメイン色で描き、両矢印は足さない。端点の IF を省略すると回線・配線から補う | circuit不可。cloud端点不可 |
+| `logical` | L3 のつながりとルーティングのネイバー関係 | 緑の破線。網を経由しない隣接は機器同士を結ぶ両矢印 (`description` がラベル、端に IF 名)。`via` 付きは、論理だけの図では各機器から網の雲へ1本ずつ、回線と同じ図では網を通る灰色の破線と拠点間の両矢印。`domain` 付きはドメイン色の線 (両矢印は付けない)。端点の IF を省略すると回線・配線から補う | circuit不可。cloud端点不可 |
 | `tunnel` | オーバーレイ (IPsec/GRE等) | 紫の管 (縁取りした太い帯)。回線と同じ図では別の線にせず、通っている wan-circuit を管で包み、トンネル名と両端は凡例に出す。回線の無い側の区間は論理図に任せる (経路図では管だけを残す)。D2/Mermaid は縁取りできないため淡紫の太線 | circuit不可。cloud端点不可 |
 
 ## segments (L3セグメント)
@@ -216,9 +218,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `ipv4` | string | - | ネットワークアドレス (例: `10.1.10.0/24`。ホストビットが立っていると構文エラー) |
 | `description` | string | - | 補足 |
 
-**論理図での端末の配置**: ルーター・L3スイッチ・FW・LB、または2つ以上のセグメントに属する機器を「GW」とみなし、GW→セグメント→端末の3段で描く (端末はセグメントの下にぶら下がる)。純粋なL3ビューでは、セグメントに属する端末を物理配線 (lan-cable) で補完接続しない (論理図に物理リンクを混ぜない)。
-
-**論理図でのセグメント内包表示 (D2のみ)**: `role: server` の機器が、そのセグメントだけを参照し(他のセグメント・回線に属さない)場合、セグメントの箱の外側にGW接続として描く代わりに、セグメントの箱の中に入れ子で描画する。複数セグメントに跨る機器(L3スイッチ等)やルーターは今まで通り拠点レベルに置き、箱へはGW接続の線で繋ぐ。内蔵SVGエンジンと Mermaid では、内包対象の端末をセグメント→端末の線で繋いで描く (他の線で既に繋がっている場合を除く)。
+**論理図での端末の配置**: ルーター・L3スイッチ・FW・LB と、2つ以上のセグメントに属する機器を「GW」とみなし、GW → セグメント → 端末の3段で描く。端末 (`role: server` など、そのセグメントにだけ属する機器) はセグメントの下に線でぶら下げる。論理図には配線 (lan-cable) を混ぜないので、端末とスイッチの配線は出ない。
 
 ## domains (ルーティングドメイン)
 
@@ -258,11 +258,9 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 - **内蔵SVGのみ**: 帯・面塗りとドメイン名が描かれる。機器単位の囲みは拠点ごと (間にある無関係な機器を囲まないため)
 - **D2/Mermaid**: 面塗りができないため、`members` のドメインは機器名の下に〔BGP AS 65001〕のように添える
 
-`logical` は「L3 でつながっている」ことを示す灰色の破線 (端に IF 名) と、ネイバー関係を示す緑の破線の両矢印 (`description` がラベル、例: `BGP`) に分けて描く。
+網を経由する (`via`) ネイバーは図の種類で描き方を変える。**論理だけの図** (layers に wan-circuit を含まない) では、各機器から網の雲へ緑の破線を1本ずつ引き、機器側に `description` (例: `BGP`) と WAN 側 IF を添える。同じ機器から同じ網への線は1本にまとめるので、ハブ&スポークでも線が交差しない。**回線と同じ図** (経路図など) では、網を通る灰色の破線 (L3 のつながり) と、拠点・機器同士を結ぶ緑の破線の両矢印 (ネイバー関係) に分けて描く。
 
-網を経由する (`via`) ネイバーは図の種類で描き方を変える。**論理だけの図** (layers に wan-circuit を含まない) では、各機器から網の雲へ緑の破線を1本ずつ引き、機器側に `description` (例: `BGP`) と WAN 側 IF を添える。同じ機器から同じ網への線は1本にまとめるので、ハブ&スポークでも線が交差しない。**回線と同じ図** (経路図など) では、回線の線と区別するため拠点・機器同士を結ぶ両矢印で描く。
-
-両矢印で描く図で、1台の機器が同じラベルで3台以上とネイバーを張る場合は、両矢印を1本ずつ引かずに**束ねて描く**。ハブから1本の幹を出し、各ピアへ枝を下ろす (ラベルはハブ側に1つだけ)。内蔵SVGは共通の幹線、D2 は小さな分岐点ノードを経由する線になる。2台以下のときは従来どおり1本ずつの両矢印。
+両矢印で描く図で、1台の機器が同じラベルで3台以上とネイバーを張る場合は、両矢印を1本ずつ引かずに**束ねて描く**。ハブから1本の幹を出し、各ピアへ枝を下ろす (ラベルはハブ側に1つだけ)。2台以下のときは1本ずつの両矢印。
 
 ## zones (セキュリティゾーン)
 
@@ -295,7 +293,7 @@ views:
 
 ## paths (通信経路)
 
-正常時/障害時のトラフィックの通り道。作成者が明示し、隣接ホップ間に実在の link があることをバリデータが保証する(設計根拠は [ADR-0006](adr/0006-path-visualization.md))。
+正常時・障害時のトラフィックの通り道。通る機器と網を順に書き、隣り合うホップの間に実在の link があることを `validate` が確かめる。
 
 | フィールド | 型 | 必須 | 説明 |
 |---|---|---|---|
@@ -335,137 +333,145 @@ views:
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンで有効 (D2 の簡易出力は外部エンジンのため順序を保証できず`auto`と同じ挙動になる) |
 | `description` | string | - | 補足 |
 
-典型的なビュー: 物理図=`[lan-cable, wireless, wan-circuit]` / 論理図=`[logical, tunnel]` / 全社概要図=`[wan-circuit, tunnel]` + `collapse_sites` / 拠点詳細図=`include_sites`。
+よく使うビューの組み合わせ:
 
-物理図・論理図など複数のビューで同じ拠点を同じ左右位置に揃えたい場合は、両方のビューに `order: declared` を付けて内蔵SVGエンジンで描画する(`examples/sample-corp`で実演)。
-
-## スコープ (v0.1) — 何を入れて、何を入れないか
-
-nwdsl は「構成図・経路図・設計書表を生成するための最小NWモデル」に意図的に留めている。views は抽出・畳み込み・強調の宣言までとし、座標・色は今後も追加しない (図ツールのYAML再発明を防ぐため)。
-
-| 入れる | 入れない (v0.1では拒否) |
+| 図 | 書き方 |
 |---|---|
-| 拠点 / 機器 / IF / 回線契約 / 接続 / L3セグメント / 通信経路 / ビュー | Config全文、ACL/NAT/QoSの詳細、BGPネイバーパラメータ、監視設定、ラック・パッチパネル収容、座標指定 |
+| 物理構成図 | `layers: [lan-cable, wireless, wan-circuit]` |
+| L2 構成図 (VLAN) | `layers: [lan-cable]` + `show_vlans: true` |
+| 論理構成図 | `layers: [logical, tunnel]` |
+| セキュリティゾーン図 | `layers: [logical]` + `show_zones: true` |
+| WAN 概要図 | `layers: [wan-circuit, tunnel]` + `collapse_sites: true` |
+| 拠点の詳細図 | 上のどれかに `include_sites: [拠点ID]` |
+| 通信経路図 | `type: path` + `path: 経路ID` |
 
-検討中のバックログ (必要になった時点でADRを起こして判断):
+物理図・論理図など複数のビューで同じ拠点を同じ左右位置に揃えたい場合は、両方のビューに `order: declared` を付ける (例: `examples/sample-corp`)。
 
-- `status` ライフサイクルの devices/links/segments への拡張 (現在は circuits のみ。NW更改・拠点撤去の移行期表現に有用)
-- 大規模環境向けのファイル分割 (`include` / ディレクトリ構成)。現状は1ファイル=1ネットワーク
-- NetBox/CMDB との import/export 方向の明確化 (network.yaml を「第二のマスタ」にしないため)
+## スコープ — 何を書けて、何を書かないか
+
+nwdsl は構成図・経路図・設計書の表を作るためのモデルに留めている。views で宣言できるのは抜き出し・畳み込み・強調までで、座標や色は書けない (図ツールの設定を YAML で作り直すことになるため)。
+
+| 書ける | 書かない |
+|---|---|
+| 拠点 / 機器 / IF / 回線契約 / 接続 / セグメント / ルーティングの範囲 / 通信経路 / ビュー | Config 全文、ACL、QoS、BGP ネイバーの詳細パラメータ、監視設定、ラック・パッチパネルの収容、座標・色 |
+| 図で伝えたい静的経路・NAT 変換 (`static_routes` / `nat_rules`) | 全部の静的経路・全部の NAT ルール (ルーティング表・パラメータシートの役割) |
+| ゲートウェイ冗長 (`fhrp`)、トランクの VLAN (`vlan`)、セキュリティゾーン (`zones`) | |
 
 ## バリデーション規則
 
-`nwdsl validate` が検査する規則。error が1件でもあると exit code 1 (render / tables も中止される)。
+`nwdsl validate` が検査する規則。error が1件でもあると終了コード 1 で終わり、`render` と `tables` も止まる。`--strict` を付けると warning もエラーとして扱う。
+
+YAML の構文とスキーマ違反 (未定義のフィールド、型、IP アドレスの書式、ホストビットが立ったネットワークアドレスなど) は、この表より前の読み込みの段階でエラーになる。
 
 | コード | レベル | 内容 |
 |---|---|---|
-| `dup.id` | error | ID重複 (devices と clouds は名前空間を共有) |
-| `dup.interface` | error | 同一機器内のIF名重複 |
-| `ref.site` / `ref.segment` / `ref.circuit` / `ref.endpoint` / `ref.interface` / `ref.view-site` | error | 参照先が存在しない |
-| `endpoint.cloud-interface` | error | cloud端点にIF指定 |
-| `link.lan-endpoint` / `link.lan-cross-site` | error | lan-cable の端点・拠点制約違反 |
-| `link.circuit-required` / `link.circuit-forbidden` | error | circuit の必須/禁止違反 |
-| `link.phys-attr-forbidden` | error | speed / media / lag を lan-cable 以外に指定した |
-| `link.wireless-endpoint` / `link.wireless-cross-site` | error | wireless の端点・拠点制約違反 |
-| `link.wan-endpoint` / `link.wan-same-site` | error | wan-circuit の端点制約違反 |
-| `link.overlay-endpoint` | error | logical/tunnel の端点に cloud |
-| `link.via-forbidden` | error | via を logical/tunnel 以外で指定 |
-| `ref.via` | error | via の参照先が clouds に存在しない |
-| `link.port-reuse` | error | 同一物理ポートを複数の物理linkが使用 |
-| `ref.domain` | error | link の domain 参照先が domains に存在しない |
-| `ref.domain-member` | error | domains[].members の ID が devices / clouds に存在しない |
-| `ref.path-node` / `ref.path-failure` / `ref.path-fallback` | error | 経路の参照先が存在しない |
-| `path.hop-not-adjacent` / `path.hop-duplicate` | error | 隣接ホップを結ぶ link が無い / 連続ホップが同一 |
-| `view.path-required` / `view.path-forbidden` / `ref.view-path` | error | view の type と path 指定の不整合 |
-| `circuit.multi-use` | error | 1つの回線契約を複数linkが参照 (1契約=1結線) |
-| `circuit.unused` | warning | active な回線がどのlinkからも未参照 |
-| `circuit.decommissioned` | warning | 廃止済み回線を参照 |
+| `dup.id` | error | ID の重複 (devices と clouds は同じ名前空間) |
+| `dup.interface` | error | 同じ機器の中で IF 名が重複 |
+| `ref.site` / `ref.segment` / `ref.circuit` / `ref.endpoint` / `ref.interface` / `ref.view-site` | error | 参照先が無い |
+| `ref.zone` | error | IF の `zone` が zones に無い |
+| `ref.domain` | error | link の `domain` が domains に無い |
+| `ref.domain-member` | error | domains[].members の機器・網、または `"機器ID:IF名"` の IF が無い |
+| `ref.via` | error | `via` が clouds に無い |
+| `endpoint.cloud-interface` | error | 網の端点に IF を書いた |
+| `link.lan-endpoint` / `link.lan-cross-site` | error | lan-cable の端点が機器 IF でない / 拠点をまたぐ |
+| `link.wireless-endpoint` / `link.wireless-cross-site` | error | wireless の端点が機器 IF でない / 拠点をまたぐ |
+| `link.wan-endpoint` / `link.wan-same-site` | error | wan-circuit の端点の誤り / 同じ拠点の機器同士 |
+| `link.overlay-endpoint` | error | logical / tunnel の端点に網を書いた |
+| `link.circuit-required` / `link.circuit-forbidden` | error | wan-circuit に `circuit` が無い / それ以外に `circuit` を書いた |
+| `link.phys-attr-forbidden` | error | `speed` / `media` / `lag` を lan-cable 以外に書いた |
+| `link.vlan-forbidden` | error | `vlan` を lan-cable 以外に書いた |
+| `link.via-forbidden` | error | `via` を logical / tunnel 以外に書いた |
+| `link.port-reuse` | error | 同じ物理ポートを複数の配線・回線が使っている (無線 IF は対象外) |
+| `circuit.multi-use` | error | 1つの回線契約を複数の link が参照している (1契約 = 1結線) |
+| `fhrp.vip-subnet` | error | 仮想IP が IF のサブネットに含まれない |
+| `ref.path-node` / `ref.path-failure` / `ref.path-fallback` | error | 経路の参照先が無い |
+| `path.hop-not-adjacent` / `path.hop-duplicate` | error | 隣り合うホップを結ぶ link が無い / 同じノードが続く |
+| `view.path-required` / `view.path-forbidden` / `ref.view-path` | error | view の `type` と `path` が合わない / 経路が無い |
+| `circuit.unused` | warning | 利用中 (`active`) の回線契約をどの link も参照していない |
+| `circuit.decommissioned` | warning | 廃止済みの回線契約を参照している |
+| `fhrp.no-segment` | warning | `fhrp` を書いた IF に `segment` が無く、仮想IP を図に描けない |
+| `fhrp.active-count` | warning | 同じ仮想IP の Active が1台でない |
+| `nat.no-outside` | warning | `nat_rules` があるのに `nat: outside` の IF が無い |
+| `nat.inside-not-host` | warning | 静的NAT・静的NAPT の `inside` がアドレス1つでない |
+| `static.next-hop-unresolved` | warning | 静的経路のネクストホップの行き先が見つからず、図に描けない |
 
 ## CLI
 
-コピペで動く実行例(リポジトリ直下、自分のファイルに使うときはパスを差し替える)。
+リポジトリ直下で動く実行例。自分のファイルに使うときはパスを差し替える。
 
-**uv の場合** (`uv sync` 済みの前提)
+**uv の場合** (`uv sync` 済み)
 
 ```powershell
-uv run nwdsl validate examples\sample-corp\network.yaml            # 整合性検査
-uv run nwdsl validate examples\sample-corp\network.yaml --strict   # 警告もエラー扱い
-uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビューを内蔵SVGで出力
-uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format mermaid  # 簡易出力
-uv run nwdsl tables   examples\sample-corp\network.yaml -o diagrams\tables.md      # 6表すべて
-uv run nwdsl tables   examples\sample-corp\network.yaml --section circuits         # 回線一覧のみ標準出力
+uv run nwdsl validate examples\sample-corp\network.yaml            # 検証
+uv run nwdsl validate examples\sample-corp\network.yaml --strict   # 警告もエラーとして扱う
+uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビューを SVG で出力
+uv run nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format mermaid  # Mermaid の簡易出力
+uv run nwdsl tables   examples\sample-corp\network.yaml -o diagrams\tables.md      # すべての表
+uv run nwdsl tables   examples\sample-corp\network.yaml --section circuits         # 回線一覧だけを標準出力へ
 uv run nwdsl schema   -o nwdsl.schema.json
 uv run nwdsl serve                          # playground (http://127.0.0.1:8321/) を起動
-uv run nwdsl serve --port 9000 --no-browser # ポート指定 / ブラウザ自動起動なし
+uv run nwdsl serve --port 9000 --no-browser # ポートを指定 / ブラウザを開かない
 ```
 
-**pip の場合** (`pip install -e .` + `Activate.ps1` 済みの前提。`nwdsl` が見つからない場合は `.\.venv\Scripts\nwdsl.exe` に読み替える)
+**pip の場合** (`pip install -e .` と `Activate.ps1` 済み。`nwdsl` が見つからないときは `.\.venv\Scripts\nwdsl.exe` と読み替える)
 
 ```powershell
-nwdsl validate examples\sample-corp\network.yaml            # 整合性検査
-nwdsl validate examples\sample-corp\network.yaml --strict   # 警告もエラー扱い
-nwdsl render   examples\sample-corp\network.yaml -o diagrams                # 全ビューを内蔵SVGで出力
-nwdsl render   examples\sample-corp\network.yaml -o diagrams --view wan-overview --format mermaid  # 簡易出力
-nwdsl tables   examples\sample-corp\network.yaml -o diagrams\tables.md      # 6表すべて
-nwdsl tables   examples\sample-corp\network.yaml --section circuits         # 回線一覧のみ標準出力
+nwdsl validate examples\sample-corp\network.yaml
+nwdsl render   examples\sample-corp\network.yaml -o diagrams
+nwdsl tables   examples\sample-corp\network.yaml -o diagrams\tables.md
 nwdsl schema   -o nwdsl.schema.json
-nwdsl serve                          # playground (http://127.0.0.1:8321/) を起動
-nwdsl serve --port 9000 --no-browser # ポート指定 / ブラウザ自動起動なし
+nwdsl serve
 ```
 
-`serve` は編集→自動描画の playground。図は内蔵SVGエンジンで描くので外部ツールは要らない (エンジンで D2 を選んだときだけ D2 バイナリを PATH または リポジトリ `.tools/` から自動検出する)。docs/ と examples/ はカレントディレクトリ基準で検出するため、リポジトリ直下での起動を推奨。
+| コマンド | オプション | 説明 |
+|---|---|---|
+| `validate <file>` | `--strict` | 構文と整合性を検査する。error があると終了コード 1 |
+| `render <file>` | `-o <dir>` (既定 `diagrams`)、`--view <id>` (複数可)、`--format svg / d2 / mermaid / all` (既定 `svg`) | ビューごとに図を書き出す。ファイル名はビューID |
+| `tables <file>` | `-o <file>` (省略で標準出力)、`--section <id>` (複数可) | 設計書向けの Markdown の表を出す |
+| `schema` | `-o <file>` (省略で標準出力) | JSON Schema を出す (エディタの補完用) |
+| `serve` | `--port <n>` (既定 8321)、`--no-browser` | playground を起動する |
 
-`--view` / `--section` は複数回指定できる。`--format` は `svg`(既定) / `d2` / `mermaid` / `all`(3つとも)。
+`tables` の `--section` に指定できる表:
 
-PNG が必要なら Windows では Edge のヘッドレスで変換できる:
+| ID | 表 | 既定の出力 |
+|---|---|---|
+| `sites` | 拠点一覧 | 常に出す |
+| `devices` | 機器一覧 | 常に出す |
+| `interfaces` | インターフェース一覧 (接続先を links から求める) | 常に出す |
+| `circuits` | 回線一覧 (収容先を links から求める) | 常に出す |
+| `links` | 接続一覧 (`vlan` を書いた構成では VLAN 列が加わる) | 常に出す |
+| `segments` | セグメント一覧 | 常に出す |
+| `routes` | 静的経路一覧 | `static_routes` があるときだけ |
+| `fhrp` | ゲートウェイ冗長一覧 | `fhrp` があるときだけ |
+| `nat` | NAT 変換一覧 | `nat_rules` があるときだけ |
 
-```powershell
-& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu `
-  --screenshot=out.png --window-size=1600,1000 --default-background-color=FFFFFFFF file:///C:/path/to/in.svg
-```
+`serve` は docs/ と examples/ を今いるディレクトリから探すので、リポジトリ直下で起動する。PNG が欲しいときは playground の「.png DL」で保存できる。
 
 ## 描画エンジン
 
-**正規の出力は内蔵SVGエンジン** ([ADR-0010](adr/0010-builtin-svg-canonical.md))。Python 内蔵で依存がなく、ノード/ラベル重なりゼロ・線のノード貫通ゼロを不変条件として全サンプル×全ビューで機械検証している ([ADR-0008](adr/0008-invariant-renderer.md))。リング・leaf-spine・多拠点概要も円環/2段/格子で描く。新しい表現 (トンネルの管、エリアや AS の範囲など) はこのエンジンにだけ実装する。
+**既定の出力は内蔵SVGエンジン**。Python だけで動き、外部ツールは要らない。機器・文字が重ならないこと、線が機器の箱を突き抜けないことを、全サンプルの全ビューでテストしている。リング・leaf-spine・多拠点の概要図も円環・2段・格子に並べて描く。この文書で説明している表現はすべてこのエンジンで描ける。
 
-D2 / Mermaid は**テキストで貼れる簡易出力**として現機能で凍結している。壊れない限り残すが、新しい表現には追従しないので、管や範囲などは欠けたり近似になったりする。
+D2 / Mermaid は**テキストで貼れる簡易出力**で、機能を凍結している。新しい表現 (トンネルの管、ルーティングの範囲、静的経路、NAT、仮想ゲートウェイ、ゾーン、VLAN など) は出ないか、近い形になる。
 
-- Mermaid (`.mmd`): GitHub / Obsidian に貼るとそのまま描画される
-- D2 (`.d2`): SVG にするには D2 v0.7 系のバイナリで `d2 --layout=elk <view>.d2 <view>.svg`。リング・leaf-spine・10拠点超の概要では配置が破綻する ([ADR-0007](adr/0007-renderer-strategy.md))
+- Mermaid (`.mmd`): GitHub や Obsidian に貼るとそのまま図になる
+- D2 (`.d2`): SVG にするには D2 v0.7 系のバイナリで `d2 --layout=elk <view>.d2 <view>.svg`。リング・leaf-spine・10拠点を超える概要図では配置が崩れる
 
-## アーキテクチャ (コンポーネントと役割)
-
-```
-network.yaml ─▶ loader.py ─▶ model.py(pydantic) ─▶ validate.py ─▶ graph.py ─▶ シリアライザ群
-   (唯一のソース)  YAML読込     スキーマ=型=検証      参照/意味検査   ビュー解決    (下記)
-```
-
-| コンポーネント | 役割 |
-|---|---|
-| `model.py` | スキーマの単一ソース。pydanticモデル=型=検証=JSON Schema生成元 |
-| `loader.py` | YAML読込と構文レベル検証 (スキーマ違反を日本語で報告) |
-| `validate.py` | 意味的整合性 (参照解決・linkタイプ制約・経路の隣接性など約20規則) |
-| `graph.py` | View定義を **RenderGraph** (フォーマット非依存の中間グラフ) に解決。BFS向き付け・LAG束ね・経路オーバーレイもここ |
-| `render_d2.py` / `render_mermaid.py` / `render_svg.py` | RenderGraph を各記法にシリアライズ。意味論 (色・線種) は3者で共通 |
-| `svg_layout.py` | 内蔵SVGのレイアウトエンジン (不変条件保証, ADR-0008) |
-| `tables.py` | 設計書向け6表をMarkdown生成 (接続先・収容先はlinksから逆引き) |
-| `cli.py` / `webapp.py` | CLI 5コマンド / playground (ローカルWebサーバー) |
-
-## エンティティ関係 (参照の向き)
+## エンティティの参照関係
 
 ```
-Site ◀── Device ── Interface ──▶ Segment
+Site ◀── Device ── Interface ──▶ Segment / Zone
             ▲          ▲
             │ endpoints │ (device:interface)
-           Link ──▶ Circuit        Link ──▶ Cloud (端点として)
-            ▲
-           Path.hops (node列。隣接性はlinkで検証)
+           Link ──▶ Circuit        Link ──▶ Cloud (端点・via)
+            │
+            └──▶ Domain ◀── Domain.members (Device / Cloud / device:interface)
+           Path.hops (ノードの列。隣接は link で確かめる)
            Path.failure ──▶ Device / Cloud / Circuit
-View ──▶ Site (include/exclude) / Path (type: path)
+View ──▶ Site (include / exclude) / Path (type: path)
 ```
 
-- ID参照はすべてバリデータが検査する。逆方向の導出 (IF→接続先、Circuit→収容先) は表生成が行う
+- 参照はすべて `validate` が確かめる。逆向き (IF → 接続先、回線契約 → 収容先) は表を作るときに求める
 
 ## playground
 
-`nwdsl serve` で起動するローカルUI。YAML編集 (ハイライト付き) → 自動検証+描画、内蔵SVGで描画 (D2/Mermaid の簡易出力にも切替可)、表/D2/Mermaidソースのタブ、Docsビューア (右上の「.md をコピー」でAIに読み込ませる用のMarkdown原文を取得可)。プレビューはドラッグ移動+ホイール拡大縮小。
+`nwdsl serve` で起動するローカルの画面 (ブラウザ版は https://thinas1115.github.io/nwdsl/ )。YAML を編集すると、その場で検証して図を描き直す。図・表・D2 / Mermaid のソースをタブで切り替えられ、SVG・PNG・表を保存できる。描画は内蔵SVGが既定で、D2 / Mermaid の簡易出力にも切り替えられる。ドキュメント欄では docs/ の文書を読め、右上の「.md をコピー」で Markdown のまま取り出せる (AI に読ませる用)。プレビューはドラッグで移動、ホイールで拡大・縮小できる。

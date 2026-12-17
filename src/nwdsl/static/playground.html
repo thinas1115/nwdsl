@@ -118,6 +118,7 @@
   .md-body h3 { font-size: 15.5px; margin: 24px 0 8px; }
   .md-body p, .md-body li { color: #334155; }
   .md-body a { color: var(--brand); }
+  .md-body img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
   .md-body code { background: #edf1f7; border-radius: 5px; padding: 1.5px 6px;
                   font-family: var(--mono); font-size: .88em; color: #0f3060; }
   .md-body pre { background: #0d1b34; border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
@@ -252,9 +253,18 @@ function issuesHtml(r) {
   return html;
 }
 
-function mdToHtml(md) {
-  if (window.marked) return marked.parse(md);
-  return `<pre class="raw">${esc(md)}</pre>`;
+function mdToHtml(md, base) {
+  if (!window.marked) return `<pre class="raw">${esc(md)}</pre>`;
+  const html = marked.parse(md);
+  if (base === undefined) return html;
+  // ドキュメント内の図 (相対パス) は docs/ 以下から読む
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  t.content.querySelectorAll("img[src]").forEach((img) => {
+    const src = img.getAttribute("src");
+    if (!/^([a-z]+:|\/|#)/i.test(src)) img.setAttribute("src", "docs/" + base + src);
+  });
+  return t.innerHTML;
 }
 
 function show() {
@@ -545,7 +555,7 @@ async function showDoc(name) {
     a.classList.toggle("active", a.dataset.name === name));
   const r = await api(`/api/doc?name=${encodeURIComponent(name)}`);
   currentDocMd = r.markdown || "";
-  $("docs-body").innerHTML = r.markdown ? mdToHtml(r.markdown) : `<p>${esc(r.error || "")}</p>`;
+  $("docs-body").innerHTML = r.markdown ? mdToHtml(r.markdown, name.replace(/[^/]*$/, "")) : `<p>${esc(r.error || "")}</p>`;
   $("docs-body").scrollTop = 0;
 }
 
