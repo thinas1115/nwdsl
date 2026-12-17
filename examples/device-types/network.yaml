@@ -76,12 +76,19 @@ devices:
     platform: Catalyst 9120
     interfaces:
       - {name: Gi0}
+      - {name: Radio0}
   - id: pc01
     site: hq
     role: client
     platform: 事務用 PC
     interfaces:
       - {name: eth0, segment: office}
+  - id: pc02
+    site: hq
+    role: client
+    platform: 無線ノート PC
+    interfaces:
+      - {name: wlan0, segment: office}
 
 clouds:
   - {id: internet, name: インターネット, kind: internet}
@@ -100,6 +107,7 @@ links:
   - {type: lan-cable, endpoints: ["core01:Gi1/0/2", "acc01:Gi1/0/1"]}
   - {type: lan-cable, endpoints: ["acc01:Gi1/0/2", "ap01:Gi0"]}
   - {type: lan-cable, endpoints: ["acc01:Gi1/0/3", "pc01:eth0"]}
+  - {type: wireless, endpoints: ["ap01:Radio0", "pc02:wlan0"], description: SSID corp}
 
 zones:
   - {id: untrust, name: Untrust, level: untrust}
@@ -113,7 +121,7 @@ segments:
 views:
   - id: physical
     title: 本社 物理構成図
-    layers: [lan-cable, wan-circuit]
+    layers: [lan-cable, wireless, wan-circuit]
   - id: logical
     title: 本社 論理構成図
     layers: [logical]

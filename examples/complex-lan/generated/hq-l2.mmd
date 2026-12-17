@@ -20,8 +20,9 @@ flowchart TB
   end
   hq_rt01 --- hq_fw01
   hq_rt02 --- hq_fw02
-  hq_fw01 --- hq_core01
-  hq_fw02 --- hq_core02
+  hq_fw01 ---|"10G SMF"| hq_core01
+  hq_fw02 ---|"10G SMF"| hq_core02
+  hq_core01 ---|"10G DAC"| hq_core02
   hq_core01 --- hq_core02
   hq_core01 --- hq_dist01
   hq_core02 --- hq_dist01
@@ -55,4 +56,4 @@ flowchart TB
   class hq_core01,hq_core02,hq_dist01,hq_dist02 role_l3switch
   class hq_acc_1f01,hq_acc_1f02,hq_acc_2f01,hq_acc_2f02,hq_srv_sw01,hq_dmz_sw01 role_l2switch
   class hq_srv01,hq_srv02,hq_dmz_srv01 role_other
-  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18 stroke:#4a4a4a,stroke-width:2px
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19 stroke:#4a4a4a,stroke-width:2px

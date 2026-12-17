@@ -1,135 +1,156 @@
 # nwdsl — ネットワーク構成記述 DSL
 
-ネットワーク構成図には、実は「意味」の情報がほとんど入っていない。Visio や drawio の図は箱と線の座標の集まりで、その線が構内の LAN ケーブルなのか、キャリアとの回線契約なのか、BGP の論理隣接なのかは図のどこにも書かれておらず、読み手が文脈から推測している。人間同士なら経験で補えるが、機械には読めない。生成 AI に設計書を書かせたり構成をレビューさせたりする動きが広がるなかで、この「機械に読めない」ことが課題になってきた。
-
-nwdsl は、NW エンジニアが頭の中で区別している構造をそのまま YAML のスキーマにしたものである:
-
-- **物理と論理は別のレイヤ** — `links[].type` で線の意味を4種に型付け(lan-cable / wan-circuit / logical / tunnel)
-- **配線と回線契約は別物** — `links`(結線)と `circuits`(契約)を分離
-- **トポロジという「事実」と、図という「見せ方」は別** — `views` の宣言で1ソースから物理図・論理図・概要図・経路図を描き分け
-
-![全て同じ線で描かれた従来の構成図(左)と、線の意味が型として区別された構成図(右)](docs/images/concept-typed-links.png)
-
-この1つのソースから構成図(内蔵SVG。D2 / Mermaid の簡易出力もあり)と設計書向けの表(Markdown)を生成する(ブラウザで試せる playground も同梱: `nwdsl serve`)。図と表が同一ソースから導出されるため不整合は構造的に発生しない。スキーマとバリデータを持つ構造化記述なので、人間にも AI にも誤解なく読み書きでき、仕様駆動のドキュメント生成の土台になる。
+機器・回線・セグメント・ルーティングを YAML で書くと、物理構成図・論理構成図・WAN 概要図・L2 構成図・通信経路図と、設計書に貼る表(Markdown)を生成する。図はすべて同じ YAML から出るので、図同士も図と表も食い違わない。
 
 ![1つのYAMLソースから物理図・論理図・概要図・表を導出](docs/images/concept-one-source.png)
 
+インストールせずに試すならブラウザ版の playground: https://thinas1115.github.io/nwdsl/
+
 ---
 
-## 解決する課題
+## 何を解決するか
 
-| 課題 | nwdsl の回答 |
+| 困りごと | nwdsl での扱い |
 |---|---|
-| 構成図は用途別に描き分けが必要(全社概要/拠点詳細/物理/論理)だが、既存ダイアグラムDSLは意味情報を持てない | トポロジ定義(事実)と `views`(見せ方の宣言)を分離。レイヤ選択・拠点フィルタ・拠点畳み込みで1ソースから複数の図を導出 |
-| 機器間の「線」には複数の意味がある | `links[].type` で4種を区別: `lan-cable`(構内配線)/ `wan-circuit`(キャリア回線)/ `logical`(論理隣接)/ `tunnel`(オーバーレイ) |
-| 回線契約の管理情報が図に埋もれる | NetBox の思想に倣い `circuits`(契約: 事業者・回線番号・帯域・状態)を結線から分離 |
-| 図と表の不整合 | 表の「接続先」「回線収容先」も links から導出。手書き二重管理が発生しない |
-| 図の配置が意味と一致しない | クラウド起点BFSでエッジを向き付けし「WANが上・LANが下」を構造的に保証([ADR-0005](docs/adr/0005-layout-bfs-orientation.md))。複雑な多段LANでもスケール |
-| 正常時/障害時の通信経路を示せない | `paths` にホップ列+プロトコル注記を明示し、経路図(赤太線+ホップ番号、障害✕、迂回表示)を生成([ADR-0006](docs/adr/0006-path-visualization.md)) |
-| OSPFエリア等を回線ラベルで表すと実務の描き方と合わない | `domains` でエリア/ゾーンを宣言し、機器・回線を色分け+半透明の面塗り+凡例で表現。DSL側に色を書かせない |
-| BGP等のピアリングを論理図に描くと網(IP-VPN等)がどこにも現れない | `links[].via` でクラウドを経由させ、「網の雲を通る線」として2分割描画。論理図でも下層の伝送路が見える |
-| 論理構成図にすると孤立して見える機器が出る | L3情報(IPv4/セグメント)を持たない機器はビューの性質(`show_l3`)に応じて自動的に除外し、意味のある機器だけを表示 |
-| セグメント配下の端末(サーバ等)がどこにいるか論理図で分からない | `role: server` かつ単一セグメント参照の機器は、セグメントに属する端末としてセグメントから線で繋いで描画([ADR-0009](docs/adr/0009-segment-nesting.md)) |
+| 構成図の線が何を表すか(構内の配線か、キャリア回線か、ルーティングの隣接か、トンネルか)が図に書かれておらず、読み手が推測している | 線ごとに `links[].type` で意味を宣言する。物理図には配線と回線、論理図には L3 のつながりとルーティングだけが出る |
+| 全社概要・拠点詳細・物理・論理と図を描き分けると、同じ構成を何枚も手で直すことになる | 構成は 1 回だけ書き、どの図に何を出すかを `views` で宣言する |
+| 図と設計書の表(接続一覧・IF 一覧・回線一覧)を別々に手で管理していて、いずれずれる | 表も同じ YAML から生成する |
+| Visio などの図は機械が読めず、AI に構成を読ませたりレビューさせたりできない | スキーマ(JSON Schema)と検証のある YAML なので、人にも AI にも同じ意味で読み書きできる |
+
+![全て同じ線で描かれた従来の構成図(左)と、線の意味が型として区別された構成図(右)](docs/images/concept-typed-links.png)
 
 ---
 
-## サンプル出力
+## 構成図の例
 
-図はすべて内蔵SVGエンジンの出力([ADR-0010](docs/adr/0010-builtin-svg-canonical.md))。`examples/sample-corp/network.yaml`(3拠点 + IP-VPN + インターネットVPNバックアップ + HSRP冗長)からの生成例:
+以下はすべて `examples/` の YAML から生成した図そのもの。表現はどれも YAML に書いたときだけ出るので、要らない図には何も足されない。図の種類ごとに、その図で見せる表現と書き方を添える。
 
-**全社物理構成図**
-![物理構成図](examples/sample-corp/generated-svg/physical-all.svg)
+### 物理構成図: 拠点と回線
 
-**全社WAN概要図** (`collapse_sites`)
-![WAN概要図](examples/sample-corp/generated-svg/wan-overview.svg)
+拠点ごとに機器を囲み、キャリア回線は青の太線で描く。回線には番号札を付け、事業者・サービス・帯域・IF を図の下の対応表にまとめる。
 
-**全社論理構成図**
-![論理構成図](examples/sample-corp/generated-svg/logical-all.svg)
+書き方: `links[].type: wan-circuit`、`circuits`(回線契約)　出典: [sample-corp](examples/sample-corp/)
 
-**本社詳細図** (`include_sites`)
-![本社詳細図](examples/sample-corp/generated-svg/hq-physical.svg)
+![全社物理構成図](examples/sample-corp/generated-svg/physical-all.svg)
 
-**通信経路図 正常時** (`type: path`)
-![正常時経路](examples/sample-corp/generated-svg/path-normal.svg)
+### 物理構成図: 構内の配線
 
-**通信経路図 IP-VPN障害時** (`failure` + `fallback_of`)
-![障害時経路](examples/sample-corp/generated-svg/path-ipvpn-fail.svg)
+構内の配線は IF 名付きの細線で描き、速度・媒体(`10G SMF`)を線に添える。LAG はメンバー線を楕円で束ねて `Po1 ×2` と書き、トランクのポートには `Trunk` の印を付ける(VLAN 番号は L2 構成図に出す)。冗長ペアは同じ段に横並びにする。
 
-生成された表: [examples/sample-corp/generated/tables.md](examples/sample-corp/generated/tables.md)
+書き方: `links[].type: lan-cable`、`speed` / `media`、`lag`、`vlan`、`devices[].redundancy_group`　出典: [complex-lan](examples/complex-lan/)
 
-### OSPFエリア表示
+![本社 物理構成図](examples/complex-lan/generated-svg/hq-physical.svg)
 
-`examples/scale-50`(3拠点50台)の全社論理構成図。YAMLの`domains`定義から、エリアを色分け+半透明の面塗り+凡例で表現する。
+### 物理構成図: 機器の種別と無線
 
-![OSPFエリア](examples/scale-50/generated-svg/logical-all.svg)
+機器の箱の左端に種別のアイコンを付け、配色も種別で分ける。無線 LAN は AP と端末を点線で結び、SSID を添える。
 
-### 大規模パターン: 20拠点ハブ&スポーク
+書き方: `devices[].role`、`links[].type: wireless`　出典: [device-types](examples/device-types/)
 
-`examples/branch-20`(20拠点44台、東西DRハブ+モバイル閉域網バックアップ)のWAN概要図(`collapse_sites`)。拠点が増えても不変条件(重なりゼロ)を保ったままコンパクトに収まる。
+![機器種別と無線の物理構成図](examples/device-types/generated-svg/physical.svg)
 
-![20拠点WAN概要図](examples/branch-20/generated-svg/wan-overview.svg)
+### L2 構成図(VLAN)
 
-### 描画エンジン
+物理図と同じ配線に、トランクの許可 VLAN・ネイティブ VLAN と、アクセスポートの VLAN を添える。
 
-**正規の出力は内蔵SVGエンジン**(`--format svg`、CLI・playground とも既定)。「どのパターンでも破綻しない」ことを不変条件(ノード/ラベル重なりゼロ・線のノード貫通ゼロ)として保証し、全サンプル×全ビューで機械検証している([ADR-0008](docs/adr/0008-invariant-renderer.md))。リングは円環に、leaf-spineファブリックは2段扇状に自動配置し、拠点の左右順序も`views[].order: declared`でsites宣言順に固定できる。標準ライブラリのみで動き、D2などの外部バイナリは要らない。トンネルの管、エリアやASの範囲など、新しい表現はこのエンジンにだけ実装する。
+書き方: `links[].vlan`、ビューに `show_vlans: true`　出典: [complex-lan](examples/complex-lan/)
 
-D2 / Mermaid は**テキストで貼れる簡易出力**として現機能で凍結している(`--format d2` / `mermaid`)。壊れない限り残すが、新しい表現には追従しないので、管や範囲などは欠けたり近似になったりする([ADR-0010](docs/adr/0010-builtin-svg-canonical.md))。
+![本社 L2 構成図](examples/complex-lan/generated-svg/hq-l2.svg)
+
+### 論理構成図: ルーティング・静的経路・NAT
+
+IF の IP アドレスとセグメントを出し、セグメントに属するサーバはセグメントの下にぶら下げる。BGP の AS はルーティングの範囲として面で囲み、ネイバー関係は網を経由する緑の破線で描く。静的経路はネクストホップへの橙の矢印(副系は破線)、NAT は IF の inside / outside と機器横の変換表で示す。
+
+書き方: `segments`、`domains`、`links[].type: logical` と `via`、`devices[].static_routes`、`devices[].nat_rules` と `interfaces[].nat`　出典: [sample-corp](examples/sample-corp/)
+
+![全社論理構成図](examples/sample-corp/generated-svg/logical-all.svg)
+
+### 論理構成図: ルーティングドメイン
+
+OSPF のエリアや EIGRP・IS-IS・RIP のように IF 単位で決まる範囲は、線に沿った帯で塗る。拠点ごとに異なる IGP を BGP で束ねる構成の例。
+
+書き方: `domains`(`members` に `"機器ID:IF名"`、または `links[].domain`)　出典: [routing-domains](examples/routing-domains/)
+
+![ルーティングドメインの論理構成図](examples/routing-domains/generated-svg/logical-all.svg)
+
+### 論理構成図: ゲートウェイ冗長(HSRP / VRRP)
+
+VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点線の楕円)として描き、各ゲートウェイの IF 端に実 IP・Active / Standby・優先度を添える。
+
+書き方: `interfaces[].fhrp`　出典: [complex-lan](examples/complex-lan/)
+
+![HSRP の仮想ゲートウェイを含む論理構成図](examples/complex-lan/generated-svg/logical-all.svg)
+
+### 任意: セキュリティゾーン図
+
+FW のセキュリティゾーンは、見せたいときにだけ作る別の図で描く。FW の IF に付けたゾーンから、つながる機器・セグメント・網を点線で囲む。ゾーンは論理の概念なので、物理図や普通の論理図には出さない。
+
+書き方: `zones` と `interfaces[].zone`、ビューに `show_zones: true`(論理図のみ)　出典: [device-types](examples/device-types/)
+
+![本社 セキュリティゾーン図](examples/device-types/generated-svg/zones.svg)
+
+### WAN 概要図とトンネル
+
+拠点を 1 つの箱に畳み、拠点間の回線だけを残す。IPsec などのトンネルは、通っている回線を紫の管で包んで示す。
+
+書き方: ビューに `collapse_sites: true`、`links[].type: tunnel`　出典: [sample-corp](examples/sample-corp/)
+
+![全社WAN概要図](examples/sample-corp/generated-svg/wan-overview.svg)
+
+論理図では、トンネルを拠点のルータから網を経由する管として描く。
+
+出典: [two-site-ipsec](examples/two-site-ipsec/)
+
+![インターネット VPN の論理構成図](examples/two-site-ipsec/generated-svg/logical-all.svg)
+
+### 通信経路図(正常時・障害時)
+
+指定した経路を赤の太線とホップ番号で強調し、ホップごとに経路を決めたプロトコルと理由を添える。障害時の図は、障害箇所に ✕ を付け、正常時の経路を薄く併記する。経路に関係しない機器は薄く描く。
+
+書き方: `paths`(`hops`、`failure`、`fallback_of`)、ビューに `type: path`　出典: [sample-corp](examples/sample-corp/)
+
+![IP-VPN 障害時の通信経路図](examples/sample-corp/generated-svg/path-ipvpn-fail.svg)
+
+### 多拠点
+
+拠点が増えても、機器・文字・線が重ならないように配置する。20 拠点のハブ&スポークを WAN 概要図にした例。
+
+出典: [branch-20](examples/branch-20/)
+
+![20拠点 WAN概要図](examples/branch-20/generated-svg/wan-overview.svg)
+
+### 表現の一覧
+
+| 図 | 表現 | 書き方 | 例 |
+|---|---|---|---|
+| 共通 | 機器種別のアイコンと配色 | `devices[].role` | 機器の種別と無線 |
+| 共通 | 冗長ペアの横並び | `devices[].redundancy_group` | 構内の配線 |
+| 物理 | キャリア回線の番号札と対応表 | `links[].type: wan-circuit`、`circuits` | 拠点と回線 |
+| 物理 | 構内配線と IF 名 | `links[].type: lan-cable` | 構内の配線 |
+| 物理 | 速度・媒体 | `links[].speed` / `media` | 構内の配線 |
+| 物理 | LAG(Port-channel) | `links[].lag` | 構内の配線 |
+| 物理 | トランクの印 | `links[].vlan` | 構内の配線 |
+| 物理 | 無線 LAN | `links[].type: wireless` | 機器の種別と無線 |
+| L2 | 許可 VLAN・ネイティブ VLAN・アクセス VLAN | `links[].vlan`、`show_vlans: true` | L2 構成図 |
+| 論理 | IF の IP とセグメント、配下のサーバ | `interfaces[].ipv4` / `segment`、`segments` | ルーティング・静的経路・NAT |
+| 論理 | ルーティングの範囲(面・帯) | `domains` | ルーティング・静的経路・NAT、ルーティングドメイン |
+| 論理 | ネイバー関係(網経由) | `links[].type: logical`、`via` | ルーティング・静的経路・NAT |
+| 論理 | 静的経路(主系・副系) | `devices[].static_routes` | ルーティング・静的経路・NAT |
+| 論理 | NAT の inside / outside と変換表 | `devices[].nat_rules`、`interfaces[].nat` | ルーティング・静的経路・NAT |
+| 論理 | 仮想ゲートウェイ(HSRP / VRRP) | `interfaces[].fhrp` | ゲートウェイ冗長 |
+| ゾーン図(任意) | セキュリティゾーンの囲み | `zones`、`interfaces[].zone`、`show_zones: true` | セキュリティゾーン図 |
+| 物理・論理・概要 | トンネルの管 | `links[].type: tunnel` | WAN 概要図とトンネル |
+| 概要 | 拠点を畳む | `collapse_sites: true` | WAN 概要図とトンネル |
+| 経路 | 経路の強調・障害の ✕・正常時の併記 | `paths`、`type: path` | 通信経路図 |
+| 共通 | 拠点を絞った詳細図 | `include_sites` / `exclude_sites` | 構内の配線、L2 構成図 |
+| 共通 | ダウン中の接続(赤破線と ✕) | `links[].status: down` | [リファレンス](docs/reference.md) |
+| 共通 | 図の注記 | `views[].note` | [リファレンス](docs/reference.md) |
 
 ---
 
-## クイックスタート
+## 書き方
 
-**[uv](https://docs.astral.sh/uv/) の場合**
-
-```powershell
-uv sync                              # .venv作成 + 依存関係インストール
-
-uv run nwdsl serve                                              # ブラウザで試す (playground)
-uv run nwdsl validate examples\sample-corp\network.yaml         # 整合性検査
-uv run nwdsl render   examples\sample-corp\network.yaml -o out  # 全ビューを内蔵SVG (.svg) で出力
-uv run nwdsl tables   examples\sample-corp\network.yaml -o out\tables.md
-uv run nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用 JSON Schema
-```
-
-**pip の場合**
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\pip install -e .
-.\.venv\Scripts\Activate.ps1         # これで以降 nwdsl コマンドがそのまま通る (実行ポリシーで弾かれる場合は下記参照)
-
-nwdsl serve                                              # ブラウザで試す (playground)
-nwdsl validate examples\sample-corp\network.yaml         # 整合性検査
-nwdsl render   examples\sample-corp\network.yaml -o out  # 全ビューを内蔵SVG (.svg) で出力
-nwdsl tables   examples\sample-corp\network.yaml -o out\tables.md
-nwdsl schema   -o nwdsl.schema.json                      # エディタ補完用 JSON Schema
-```
-
-`pip install -e .` だけでは `.venv\Scripts` にPATHが通らず `nwdsl` コマンドが見つからない(`Activate.ps1` の実行が必要)。実行ポリシーで `Activate.ps1` 自体が弾かれる場合は、activateせず毎回 `.\.venv\Scripts\nwdsl.exe` とフルパスで呼ぶ(例: `.\.venv\Scripts\nwdsl.exe serve`)。
-
-`nwdsl serve` は http://127.0.0.1:8321/ にローカルの playground(標準ライブラリのみ、127.0.0.1限定)を起動する。左ペインの YAML を編集すると自動で検証+描画され、以下がブラウザ内だけで完結する。初見の人はまずこれ。
-
-- サンプル読み込み(最小構成〜50台規模、7種)とビュー切替
-- 内蔵SVGでの描画(D2 / Mermaid の簡易出力にも切替可)、パン(ドラッグ)+ズーム(ホイール)
-- SVG / 表 / D2ソース / Mermaidソース それぞれのコピー・ダウンロード
-- YAML editor のシンタックスハイライト、左右ペイン幅のドラッグ調整
-- チュートリアル・リファレンス・パターン集・FAQ・ADR の閲覧(各ページに Markdown をそのままコピーするボタンあり。AIに読み込ませる用途を想定)
-
-![playground: 左ペインのYAMLを編集すると右ペインで検証+描画がリアルタイムに更新される](docs/images/nwdsl-ui.png)
-
-インストールせずに試すなら、同じ playground を GitHub Pages に置いてある: https://thinas1115.github.io/nwdsl/
-
-Pages 版はサーバーを持たないので、nwdsl 自体を [Pyodide](https://pyodide.org/)(ブラウザ内の Python)で動かす。初回は Python の読み込みに数秒かかる。エンジンで D2 を選んだときだけ、公式の WebAssembly 版([@terrastruct/d2](https://www.npmjs.com/package/@terrastruct/d2) 0.1.33、D2 v0.7.0 系)を追加で読み込む。サイトは `scripts/build_pages.py` で書き出し、main への push で `.github/workflows/pages.yml` が公開する。
-
-D2 / Mermaid の簡易出力は `--format d2` / `--format mermaid`(`all` で3つとも)で書き出せる。Mermaid(.mmd)は GitHub / Obsidian にそのまま貼れる。D2 ソースを SVG にするには [D2](https://github.com/terrastruct/d2/releases) v0.7 系のバイナリが要る(Windows は `.\scripts\install_d2.ps1` で `.tools\` に取得、`nwdsl serve` は自動検出):
-
-```powershell
-.\.tools\d2-v0.7.1\bin\d2.exe --layout=elk out\physical-all.d2 out\physical-all.svg
-```
-
----
-
-## 記述例(抜粋)
+線の意味(`type`)を必ず書き、回線契約(`circuits`)と結線(`links`)を分け、図の描き分けは `views` で宣言する。
 
 ```yaml
 nwdsl: "0.1"
@@ -137,7 +158,6 @@ network: {name: sample-corp}
 
 sites:
   - {id: hq, name: 本社}
-  - {id: osk, name: 大阪支店}
 
 devices:
   - id: hq-rt01
@@ -145,7 +165,7 @@ devices:
     role: router
     platform: Cisco ISR4331
     interfaces:
-      - {name: Gi0/0/0, description: IP-VPNアクセス回線}
+      - {name: Gi0/0/0, ipv4: 172.16.255.1/30}
 
 clouds:
   - {id: ipvpn, name: NTT Com IP-VPN網, kind: wan}
@@ -154,90 +174,107 @@ circuits:
   - {id: cct-ipvpn-hq, provider: NTTコミュニケーションズ, service: IP-VPN, bandwidth: 100M}
 
 links:
-  - type: wan-circuit                       # 線の意味を必ず宣言する
-    endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"] # 契約(circuits)と結線(links)は分離
+  - type: wan-circuit
+    endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"]
     circuit: cct-ipvpn-hq
 
-views:
-  - id: wan-overview
-    title: 全社WAN概要図
-    layers: [wan-circuit, tunnel]
-    collapse_sites: true                    # 拠点を1ノードに畳む
-```
-
-OSPFエリア色分けと、論理図でのBGPピアリングの網経由描画:
-
-```yaml
 domains:
-  - {id: area0, name: "OSPF Area 0 (バックボーン)"}
-  - {id: area1, name: "OSPF Area 1 (本社アクセス)"}
+  - {id: as-hq, name: BGP AS 65001, protocol: bgp, members: [hq-rt01]}
 
-links:
-  - {type: logical, endpoints: ["hq-rt01", "dc-rt01"], domain: area0, description: OSPF}
-  - {type: logical, endpoints: ["dc-rt01", "aws-vgw01"], via: ipvpn, description: BGP}
+views:
+  - {id: physical, title: 物理構成図, layers: [lan-cable, wan-circuit]}
+  - {id: logical,  title: 論理構成図, layers: [logical, tunnel]}
+  - {id: overview, title: WAN概要図,  layers: [wan-circuit, tunnel], collapse_sites: true}
 ```
+
+全フィールドは [リファレンス](docs/reference.md)、冗長構成・DMZ・専用線などの書き方は [実務パターン集](docs/patterns.md) を参照。
 
 ---
 
-## サンプル一覧 (playgroundのサンプル選択にも表示される)
+## 使い方
 
-| サンプル | 規模 | 見どころ |
+### playground(ブラウザ)
+
+YAML を編集すると、その場で検証して図と表を描き直す。サンプルの読み込み、ビューの切替、SVG・PNG・表のダウンロード、ドキュメントの閲覧(Markdown のままコピーできる)もここでできる。
+
+- インストール不要: https://thinas1115.github.io/nwdsl/ (ブラウザ内の Python で動くので、初回の読み込みに数秒かかる)
+- ローカル: `nwdsl serve` で http://127.0.0.1:8321/ に起動
+
+![playground: 左で YAML を編集すると右の図がその場で描き直される](docs/images/nwdsl-ui.png)
+
+### CLI
+
+[uv](https://docs.astral.sh/uv/) の場合:
+
+```powershell
+uv sync
+uv run nwdsl validate examples\sample-corp\network.yaml          # 整合性の検査
+uv run nwdsl render   examples\sample-corp\network.yaml -o out   # 全ビューを SVG で出力
+uv run nwdsl tables   examples\sample-corp\network.yaml -o out\tables.md
+uv run nwdsl schema   -o nwdsl.schema.json                       # エディタ補完用の JSON Schema
+uv run nwdsl serve                                               # playground
+```
+
+pip の場合:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install -e .
+.\.venv\Scripts\Activate.ps1
+nwdsl validate examples\sample-corp\network.yaml
+```
+
+実行ポリシーで `Activate.ps1` が弾かれる場合は、`.\.venv\Scripts\nwdsl.exe serve` のようにフルパスで呼ぶ。
+
+生成される表の例: [examples/sample-corp/generated/tables.md](examples/sample-corp/generated/tables.md)
+
+図は内蔵の SVG エンジンで描く(外部ツール不要)。テキストで貼れる D2 / Mermaid の簡易出力(`--format d2` / `mermaid`)もあるが、機能を凍結しているので、上の例のうち管・範囲・静的経路・NAT・仮想ゲートウェイ・ゾーン・VLAN などは出ない。
+
+---
+
+## サンプル一覧
+
+playground のサンプル選択にも同じものが並ぶ。
+
+| サンプル | 規模 | 内容 |
 |---|---|---|
-| [two-site-ipsec](examples/two-site-ipsec/) | 2拠点4台 | 最小実務構成 (フレッツ+IPsecのみ、ヤマハ機、静的経路) |
-| [sample-corp](examples/sample-corp/) | 3拠点10台 | 標準サンプル (IP-VPN+VPNバックアップ+HSRP+正常/障害経路+セグメント内包表示) |
-| [hq-dc-cloud](examples/hq-dc-cloud/) | 3拠点13台 | ハイブリッド構成 (広域Ether+AWS Direct Connect+VPNバックアップ、DX障害経路) |
-| [routing-domains](examples/routing-domains/) | 4拠点8台 | ルーティングドメインの見本 (拠点ごとに OSPF / EIGRP / IS-IS / RIP、拠点間 BGP) |
-| [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段LAN (FW/コア冗長→ディストリ→アクセス、DMZ) |
-| [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク (東西DRハブ+モバイル閉域網バックアップ) |
-| [scale-50](examples/scale-50/) | 3拠点50台 | 規模検証 (本社29台の多段構成) |
-| [stress/](examples/stress/) | 合成4種 | 描画エンジンの限界検証 (leaf-spine/リング/多拠点/LAG) |
+| [two-site-ipsec](examples/two-site-ipsec/) | 2拠点4台 | 小規模2拠点のインターネット VPN(フレッツ + IPsec、ヤマハ機) |
+| [sample-corp](examples/sample-corp/) | 3拠点10台 | 標準サンプル。IP-VPN + インターネット VPN バックアップ、BGP、静的経路、NAT、正常時・障害時の経路 |
+| [hq-dc-cloud](examples/hq-dc-cloud/) | 3拠点10台 | 本社・DC・AWS のハイブリッド構成(広域イーサネット + Direct Connect + VPN バックアップ) |
+| [routing-domains](examples/routing-domains/) | 4拠点8台 | 拠点ごとに OSPF / EIGRP / IS-IS / RIP、拠点間は BGP |
+| [static-routes](examples/static-routes/) | 3拠点3台 | 静的経路の出口と主系・副系(フローティング) |
+| [device-types](examples/device-types/) | 1拠点11台 | 機器種別のアイコン、無線 LAN、セキュリティゾーン図 |
+| [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段 LAN(FW・コア冗長 → ディストリ → アクセス、DMZ)、LAG、HSRP、L2 構成図、セキュリティゾーン図 |
+| [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク(東西 DR ハブ + モバイル閉域網バックアップ) |
+| [scale-50](examples/scale-50/) | 3拠点50台 | 規模の検証(本社29台の多段構成) |
+| [stress/](examples/stress/) | 合成4種 | 描画の限界検証(leaf-spine / リング / 多拠点 / LAG) |
 
 ---
 
 ## ドキュメント
 
-- [チュートリアル](docs/tutorial.md) — 最小構成から30分で(全ステップ実機検証済み)
-- [リファレンス](docs/reference.md) — 全フィールド・バリデーション規則・CLI
-- [実務パターン集](docs/patterns.md) — 冗長構成・網接続・専用線・DMZ・OSPFエリア等10パターンの書き方
-- [FAQ](docs/faq.md) — エラーコード対処表 + よくある質問
-- [OpenSpec 統合ガイド](docs/openspec-integration.md) — 仕様駆動ドキュメント生成への組み込み
-- [設計判断記録 (ADR)](docs/adr/) — 先行事例調査、新DSL策定の判断、スキーマ設計の根拠、レンダラ戦略
-- [調査ログ](docs/notes/phase0-survey-log.md) — 検討過程の記録
-
-playground内の各ドキュメントページには、内容をそのまま Markdown でコピーするボタンがある(AIにコンテキストとして読み込ませる用途)。
+- [チュートリアル](docs/tutorial.md) — 最小構成から順に書いてみる
+- [リファレンス](docs/reference.md) — 全フィールド、検証規則、CLI
+- [実務パターン集](docs/patterns.md) — 冗長構成・網接続・専用線・DMZ・OSPF エリアなどの書き方
+- [FAQ](docs/faq.md) — エラーの対処とよくある質問
+- [OpenSpec 統合ガイド](docs/openspec-integration.md) — 仕様駆動のドキュメント生成に組み込む
+- [設計判断記録(ADR)](docs/adr/)
 
 ---
 
-## リポジトリ構成
+## 開発
 
 ```
-src/nwdsl/
-  model.py            # スキーマ定義 (pydantic, 単一ソース)
-  validate.py         # 意味的整合性検査
-  graph.py            # ビュー解決・向き付け・レイヤ/domains/via/経路のロジック (フォーマット非依存の中間表現)
-  render_svg.py       # 正規の描画エンジン (内蔵SVG)
-  render_d2.py / render_mermaid.py  # 簡易出力 (凍結、ADR-0010)
-  svg_layout.py       # 内蔵SVGのレイアウトエンジン (Sugiyama法 + 不変条件保証)
-  tables.py           # Markdown表生成
-  webapp.py + static/playground.html  # ローカルplayground (`nwdsl serve`)。Pages 版も同じ HTML を使う
-  cli.py
-tests/              # pytest (サンプル正常系 + 異常系 + レイアウト不変条件 + examples鮮度検証)
-examples/           # 7サンプル(2〜50台規模) + stress/(描画エンジン限界検証)
-scripts/regen_examples.py  # examples配下の全成果物 (d2/mmd/tables/内蔵SVG/D2コンパイル済みSVG) を一括再生成
-scripts/install_d2.ps1     # D2バイナリを .tools/ に取得 (Windows、任意)
-scripts/build_pages.py     # playground を GitHub Pages 用の静的サイトに書き出す (pages/backend.js を差し込む)
-schema/nwdsl.schema.json
-docs/               # チュートリアル・リファレンス・パターン集・FAQ・ADR
+src/nwdsl/     スキーマ(model.py)、検証、ビュー解決(graph.py)、内蔵SVG(render_svg.py / svg_layout.py)、表、CLI、playground
+examples/      サンプルと生成物(generated-svg/ が上の図)
+tests/         pytest
+docs/          ドキュメント
+scripts/       サンプルの一括再生成、Pages 版の書き出し
 ```
 
-`graph.py` やレンダラを変更したら、コミット前に必ず `python scripts/regen_examples.py` を実行して `examples/` の成果物(README埋め込み画像を含む)を再生成すること。`tests/test_examples_fresh.py` が再生成漏れを検出する(D2コンパイル済みSVGの検証はD2バイナリがある場合のみ)。
+描画やビュー解決を変えたら `python scripts/regen_examples.py` で `examples/` の生成物を作り直す(README の図もこれで更新される)。再生成漏れは `tests/test_examples_fresh.py` が検出する。
 
----
-
-## 動作環境
-
-- Python 3.11+ (pydantic v2, PyYAML)。追加インストールなしで内蔵SVGエンジン・playgroundが使える
-- D2の簡易出力をSVG化する場合のみ [D2](https://github.com/terrastruct/d2/releases) v0.7 系 (ELK同梱の単一バイナリ) が別途必要。Windowsは `.\scripts\install_d2.ps1` で `.tools\` に取得できる(`.gitignore`対象なのでclone直後は各自実行する)
+動作環境は Python 3.11 以上(pydantic v2、PyYAML)。D2 の簡易出力を SVG にするときだけ [D2](https://github.com/terrastruct/d2/releases) v0.7 系が別に要る(Windows は `.\scripts\install_d2.ps1` で取得できる)。
 
 ---
 

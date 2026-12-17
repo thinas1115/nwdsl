@@ -34,13 +34,14 @@ s_hq: "本社" {
   n_lb01: "lb01\nF5 BIG-IP i2800\n1.1: 192.168.10.5/24" {class: role-other}
   n_core01: "core01\nCatalyst 9300\nVlan20: 10.1.20.1/24" {class: role-l3switch}
   n_pc01: "pc01\n事務用 PC" {class: role-client}
+  n_pc02: "pc02\n無線ノート PC" {class: role-client}
   n_seg__dmz: "DMZ\nVLAN 10 / 192.168.10.0/24" {
     class: node-segment
     label.near: outside-top-left
     n_web01: "web01\n公開 Web\neth0: 192.168.10.11/24" {class: role-other}
     n_web02: "web02\n公開 Web\neth0: 192.168.10.12/24" {class: role-other}
   }
-  n_seg__office: "事務LAN\nVLAN 20 / 10.1.20.0/24" {class: node-segment}
+  n_seg__office: "事務LAN\nVLAN 20 / 10.1.20.0/24" {class: node-segment; width: 180}
 }
 
 s_hq.n_rt01 -- s_hq.n_fw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "wan1"}
@@ -49,3 +50,4 @@ s_hq.n_fw01 -- s_hq.n_seg__dmz {class: edge-segment; source-arrowhead.label: "dm
 s_hq.n_seg__dmz -- s_hq.n_lb01 {class: edge-segment; target-arrowhead.label: "1.1"}
 s_hq.n_core01 -- s_hq.n_seg__office {class: edge-segment; source-arrowhead.label: "Vlan20"}
 s_hq.n_seg__office -- s_hq.n_pc01 {class: edge-segment; target-arrowhead.label: "eth0"}
+s_hq.n_seg__office -- s_hq.n_pc02 {class: edge-segment; target-arrowhead.label: "wlan0"}
