@@ -101,3 +101,30 @@ def test_four_types_rows_and_checks():
                 {"type": "pat", "inside": "10.0.0.0/24"}):
         with pytest.raises(ValidationError):
             NatRule(**bad)
+
+
+def test_tables_never_overlap_boxes_or_each_other():
+    """NAT をする機器が近くに集まっても、変換表同士・機器の箱と重ならない。
+    近くに置けない表があるときは、すべての表を図の下の「NAT 変換」欄に並べる。"""
+    from nwdsl.model import NatRule
+    from nwdsl.render_svg import _nat_tables
+    from nwdsl.svg_layout import layout_view
+    doc = load_document(CORP)
+    for dev_id in ("hq-rt01", "osk-rt01", "ngy-rt01"):
+        dev = next(d for d in doc.devices if d.id == dev_id)
+        dev.interfaces[0].nat = "outside"
+        dev.nat_rules.append(NatRule(type="dynamic-napt", inside="10.0.0.0/8"))
+    layout = layout_view(_view(doc, "logical-all"))
+    parts, rects = _nat_tables(layout)
+    assert len(rects) == 4
+
+    def hit(a, b):
+        return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+    boxes = [(q.x, q.y, q.w, q.h) for q in layout.placed.values()]
+    for k, r in enumerate(rects):
+        assert not any(hit(r, b) for b in boxes)
+        assert not any(hit(r, o) for o in rects[k + 1:])
+    assert any(">NAT 変換</text>" in p for p in parts)  # 図の下の欄にまとめた
+    # 1台だけなら機器の横に置く
+    parts, _ = _nat_tables(layout_view(_view(load_document(CORP), "logical-all")))
+    assert not any(">NAT 変換</text>" in p for p in parts)
