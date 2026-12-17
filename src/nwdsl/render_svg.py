@@ -880,6 +880,9 @@ def _lag_marks(layout) -> list[str]:
         blockers = label_boxes + port_boxes + lines
         others = blockers + node_boxes + texts
         text = f"{lag} ×{len(members)}"
+        note = next((r.edge.vlan_note for r in members if r.edge.vlan_note), None)
+        if horizontal and note:
+            text += f" {note}"  # 横の LAG は IF 名の行が詰まるので、Trunk の印は LAG 名に並べる
         tw = text_w(text, 11.5)
 
         def _opts(cx, cy):
@@ -909,7 +912,9 @@ def _lag_marks(layout) -> list[str]:
         parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" '
                      f'fill="none" stroke="#1e293b" stroke-width="1.3"/>')
         parts.append(f'<text x="{choice[0]:.1f}" y="{choice[1]:.1f}" font-size="11.5" '
-                     f'font-weight="600" text-anchor="{choice[2]}" fill="#1e293b">{_esc(text)}</text>')
+                     f'font-weight="600" text-anchor="{choice[2]}" fill="#1e293b">'
+                     + (f'{_esc(f"{lag} ×{len(members)}")} <tspan fill="{VLAN_COLOR}">{_esc(note)}</tspan>'
+                        if horizontal and note else _esc(text)) + '</text>')
     return parts
 
 

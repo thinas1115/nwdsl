@@ -593,8 +593,8 @@ class _Sub:
                         routed.dst_port_label = (rp[0], rp[1] + 15, lab_r)
                     else:
                         routed.src_port_label = rp
-                if e.vlan_note:
-                    # 横に直結する配線の VLAN は src 側の IF 名の下に書く
+                if e.vlan_note and not e.lag:
+                    # 横に直結する配線の VLAN は src 側の IF 名の下に書く (LAG は LAG 名の横)
                     sx, sy, st = routed.src_port_label or (
                         (left.x + left.w, cy - 2, "") if left is sp
                         else (right.x - text_w(e.vlan_note, 10.5) - 8, cy - 2, ""))
