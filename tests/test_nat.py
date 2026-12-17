@@ -33,8 +33,8 @@ def test_logical_marks_boundary_ifs_and_draws_table():
     graph = _view(load_document(CORP), "logical-all")
     node = _node(graph, "hq-rt02")
     assert node.nat_ifs == {"Gi0/0/0": "outside", "Gi0/0/1": "inside"}
-    assert node.nat_table == [("PAT", "10.1.0.0/16", "203.0.113.10 (Gi0/0/0)"),
-                              ("転送 tcp/443", "10.1.10.5", "203.0.113.11")]
+    assert node.nat_table == [("PAT", "10.1.0.0/16", "203.0.113.10:動的 (Gi0/0/0)"),
+                              ("転送 (TCP)", "10.1.10.5:443", "203.0.113.11:443")]
     assert "PAT" not in node.label  # 箱には文字を足さない (変換表に書く)
     svg = render_svg(graph)
     assert "NAT 変換 (hq-rt02)" in svg
@@ -75,3 +75,16 @@ def test_nat_and_static_out_if_addresses_shown():
     assert "Gi0/0/0: 203.0.113.10/29" in rt02.label.split("\n")
     frozen = next(n for n in frozen_view(graph).nodes if n.id == "hq-rt02")
     assert "Gi0/0/0: 203.0.113.10/29" not in frozen.label
+
+
+def test_port_forward_inside_port_and_port_format():
+    from nwdsl.graph import nat_table_rows
+    from nwdsl.model import Device, NatRule
+    import pytest
+    dev = Device(id="r", site="s", role="router", interfaces=[{"name": "g0", "ipv4": "198.51.100.2/30", "nat": "outside"}],
+                 nat_rules=[{"type": "port-forward", "inside": "10.0.0.5", "port": "TCP/8080", "inside_port": 80},
+                            {"type": "static", "inside": "10.0.0.6", "outside": "198.51.100.3"}])
+    assert nat_table_rows(dev) == [("転送 (TCP)", "10.0.0.5:80", "198.51.100.2:8080 (g0)"),
+                                   ("静的NAT", "10.0.0.6", "198.51.100.3")]
+    with pytest.raises(Exception):
+        NatRule(type="port-forward", inside="10.0.0.5", port="443")

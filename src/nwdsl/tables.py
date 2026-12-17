@@ -174,7 +174,12 @@ def nat_table(doc: Document) -> str:
         for r in dev.nat_rules:
             out = r.outside or (f"{outside.name} ({outside.ipv4})" if outside and outside.ipv4
                                 else outside.name if outside else None)
-            rows.append([dev.id, NAT_TYPE_LABELS[r.type], r.inside, out, r.port, r.description])
+            port = r.port
+            if port and r.inside_port and str(r.inside_port) != port.split("/")[1]:
+                port = f"{port} → {r.inside_port}"
+            elif r.type == "pat":
+                port = "動的"
+            rows.append([dev.id, NAT_TYPE_LABELS[r.type], r.inside, out, port, r.description])
     return _table(["機器", "種類", "内側", "外側", "ポート", "説明"], rows)
 
 
