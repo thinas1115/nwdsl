@@ -938,15 +938,11 @@ def render_svg(graph: RenderGraph) -> str:
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
             f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
     hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
-<<<<<<< HEAD
-    parts.extend(hull_parts)  # 面塗りは拠点枠の上・線の下
-    zone_parts, zone_label_parts = _zone_hulls(graph, layout)
-    parts.extend(zone_parts)
-=======
     # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
     hull_label_parts = [p for p in hull_parts if p.startswith('<text class="domain-label"')]
     parts.extend(p for p in hull_parts if not p.startswith('<text class="domain-label"'))
->>>>>>> claude/project-thread-wdylc1-devtype
+    zone_parts, zone_label_parts = _zone_hulls(graph, layout)
+    parts.extend(zone_parts)
     _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
