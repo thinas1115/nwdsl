@@ -515,9 +515,10 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 # 主系と副系 (distance 指定) は線種を変えるので別の矢印にする
                 grouped.setdefault((dev.id, tid, out_if, route.distance is not None), []).append(
                     static_route_label(route))
-        for (src, dst, _, backup), labels in grouped.items():
+        # 矢印の根元に出力 IF 名を添える (どの IF から出ていく経路か読めるように)
+        for (src, dst, out_if, backup), labels in grouped.items():
             graph.edges.append(RenderEdge(src, dst, "static", ", ".join(labels), directed=True,
-                                          backup=backup))
+                                          backup=backup, src_label=out_if))
 
     graph.nodes = list(nodes.values())
     if view.order == "declared":

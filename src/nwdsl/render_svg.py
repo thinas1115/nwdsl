@@ -430,6 +430,10 @@ def _band_label(graph: RenderGraph, layout, dom: str, color: str,
             f'fill="{color}">{_esc(name)}</text>']
 
 
+# 線の上に重ねる文字の白縁 (下の線に文字が埋もれないように)
+HALO = 'stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"'
+
+
 def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
                 used_labels: list[tuple[float, float, float]]) -> list[str]:
     name = graph.domains[dom]
@@ -437,8 +441,8 @@ def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
     while any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw for ux, uy, uw in used_labels):
         ly += 18
     used_labels.append((lx, ly, lw))
-    return [f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" font-weight="600" '
-            f'fill="{color}" opacity="0.85">{_esc(name)}</text>']
+    return [f'<text class="domain-label" x="{lx:.1f}" y="{ly:.1f}" font-size="14" font-weight="600" '
+            f'fill="{color}" opacity="0.85" {HALO}>{_esc(name)}</text>']
 
 
 def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
@@ -463,8 +467,8 @@ def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
         lx, ly = bottom[0] + 6, bottom[1] + 18
     used_labels.append((lx, ly, lw))
     parts.append(
-        f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
-        f'font-weight="600" fill="{color}" opacity="0.85">'
+        f'<text class="domain-label" x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
+        f'font-weight="600" fill="{color}" opacity="0.85" {HALO}>'
         f"{_esc(name)}</text>")
     return parts
 
@@ -767,7 +771,9 @@ def render_svg(graph: RenderGraph) -> str:
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
             f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
     hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
-    parts.extend(hull_parts)  # 面塗りは拠点枠の上・線の下
+    # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
+    hull_label_parts = [p for p in hull_parts if p.startswith('<text class="domain-label"')]
+    parts.extend(p for p in hull_parts if not p.startswith('<text class="domain-label"'))
     _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
@@ -780,6 +786,7 @@ def render_svg(graph: RenderGraph) -> str:
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True))
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
+    parts.extend(hull_label_parts)
     parts.extend(_lag_marks(layout))
     nat_parts, nat_rects = _nat_tables(layout)
     parts.extend(nat_parts)
