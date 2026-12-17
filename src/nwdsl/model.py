@@ -409,6 +409,10 @@ class View(StrictModel):
                     "view=このビューに現れる接続のIFのみ (true と同義) / "
                     "used=いずれかのlinkで使用中のIF / all=IPv4を持つ全IF / false=非表示。"
                     "省略時は layers に logical を含むビューで view モードが自動有効")
+    show_vlans: bool = Field(
+        default=False,
+        description="true のとき配線の VLAN (trunk の許可 VLAN・ネイティブ VLAN、access の VLAN) を"
+                    "IF 名に添える (L2 構成図向け)。false (既定) の物理図では trunk の配線に「Trunk」とだけ書く")
     note: Optional[str] = Field(
         default=None,
         description="図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け")

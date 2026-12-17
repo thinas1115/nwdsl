@@ -252,6 +252,11 @@ views:
     title: 本社 物理構成図
     layers: [lan-cable, wan-circuit]
     include_sites: [hq]
+  - id: hq-l2
+    title: 本社 L2 構成図 (VLAN)
+    layers: [lan-cable]
+    include_sites: [hq]
+    show_vlans: true
   - id: logical-all
     title: 全社論理構成図
     layers: [logical]
