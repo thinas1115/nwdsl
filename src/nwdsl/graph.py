@@ -50,6 +50,8 @@ class RenderEdge:
     link: Optional[str] = None       # 元の接続ID (links[].id。障害ポイント一覧図の印の位置に使う)
     seq: Optional[int] = None        # 経路上のホップ番号 (1始まり)
     directed: bool = False           # True なら矢印付きで描く
+    reverse_arrow: bool = False      # True なら矢印を src 側に描く (dst→src へ進む経路のホップ)。
+                                      # レイアウトの向き付けのため src/dst は入れ替えない
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
@@ -1219,11 +1221,12 @@ def _resolve_path_view(doc: Document, view: View) -> RenderGraph:
         edge.emphasis = "path"
         edge.seq = i + 1
         edge.directed = True
-        # 矢印の向きは常にレイアウトの向き付け (ADR-0005) 通りの src/dst を維持する。
+        # src/dst は常にレイアウトの向き付け (ADR-0005) 通りに維持する。
         # ホップ進行方向に合わせて src/dst を入れ替えると、D2/Mermaid/内蔵SVG いずれも
         # 記述順をランク(階層位置)に使うため、経路ごとに階層が変わり正常時/障害時で
-        # 拠点・クラウドの位置がズレる原因になっていた。実際の進行方向はホップ番号
-        # (①②③...) で示す。
+        # 拠点・クラウドの位置がズレる原因になっていた。進行方向が dst→src のホップは
+        # 線の向きはそのままで矢印だけを src 側に付ける。
+        edge.reverse_arrow = edge.src == nxt.node and edge.dst == prev.node
         annotation = " ".join(x for x in (nxt.protocol, nxt.note) if x)
         edge.label = f"{_seq_mark(i)} {annotation}".strip()
 

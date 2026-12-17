@@ -41,9 +41,9 @@ flowchart TB
   hube_rt01 <-->|"BGP"| br04_rt01
   ipvpn --- br05_rt01
   hube_rt01 <-->|"BGP"| br05_rt01
-  br06_rt01 -->|"①"| br06_sw01
+  br06_rt01 ---|"①"| br06_sw01
   ipvpn ---|"NTT Com IP-VPN 100M<br>(Gi0/2)"| br06_rt01
-  mobile -->|"② BGP モバイル閉域網へ切替"| br06_rt01
+  mobile ---|"② BGP モバイル閉域網へ切替"| br06_rt01
   hube_rt01 <-->|"BGP"| br06_rt01
   ipvpn --- hubw_rt01
   hubw_rt01 <-->|"BGP"| br06_rt01

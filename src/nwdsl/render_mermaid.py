@@ -117,7 +117,12 @@ def render_mermaid(graph: RenderGraph) -> str:
         if not label_text and edge.domain and not edge.continuation:
             label_text = graph.domains.get(edge.domain)
         label = f'|"{_label(label_text)}"|' if label_text else ""
-        connector = "-->" if edge.directed else ("<-->" if edge.type == "peering" else "---")
+        # Mermaid には片側だけ src 側に矢印を付ける書き方が無く、src/dst を入れ替えると
+        # 階層がずれるため、dst→src へ進むホップは矢印なし (進行方向はホップ番号で示す)
+        if edge.directed and not edge.reverse_arrow:
+            connector = "-->"
+        else:
+            connector = "<-->" if edge.type == "peering" and not edge.directed else "---"
         lines.append(f"  {_key(edge.src)} {connector}{label} {_key(edge.dst)}")
         if edge.emphasis is not None:
             emphasis_indices.setdefault(edge.emphasis, []).append(i)
