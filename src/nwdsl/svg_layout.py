@@ -75,9 +75,16 @@ def has_role_icon(node: RenderNode) -> bool:
     return node.kind in ("device", "external-device") and node.role in ICON_ROLES
 
 
+def nat_tag(node: RenderNode, line: str) -> Optional[str]:
+    """箱の IF の行 ("Gi0/0/0: 203.0.113.10/29") に添える NAT の印 ("outside" 等)。"""
+    name = line.split(":", 1)[0]
+    return node.nat_ifs.get(name) if node.nat_ifs and ":" in line else None
+
+
 def node_size(node: RenderNode) -> tuple[float, float]:
     lines = node.label.split("\n")
-    w = max(90.0, max(text_w(s, 13) for s in lines) + 28)
+    w = max(90.0, max(text_w(s, 13) + (text_w(" " + t, 13) if (t := nat_tag(node, s)) else 0)
+                      for s in lines) + 28)
     if node.kind == "cloud":
         return max(w + 40, 150), CLOUD_H
     if node.kind == "vip":  # GW 冗長の仮想ゲートウェイ (点線の楕円)

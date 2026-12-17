@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
-from .svg_layout import ICON_W, PORT_LINE_H, has_role_icon, Placed, RoutedEdge, layout_view, port_text_w, text_w
+from .svg_layout import (ICON_W, PORT_LINE_H, Placed, RoutedEdge, has_role_icon, layout_view, nat_tag,
+                         port_text_w, text_w)
 
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
@@ -32,12 +33,15 @@ def _role_icon(role: str, x: float, y: float, color: str, opacity: str = "") -> 
            f'<path d="M{x2 - 3},{y2 - 3 * (1 if y2 > y1 else -1)} L{x2},{y2} '
            f'L{x2 + 3},{y2 - 3 * (1 if y2 > y1 else -1)}" {sw}/>'))
     body = {
-        # ルータ: 円 + 十字の矢印
-        "router": f'<circle cx="10" cy="10" r="9" {sw}/>' + arrow(10, 10, 10, 3) + arrow(10, 10, 10, 17)
-                  + arrow(10, 10, 3, 10) + arrow(10, 10, 17, 10),
-        # L3 スイッチ: 四角 + 十字の矢印
-        "l3switch": f'<rect x="1" y="1" width="18" height="18" rx="2" {sw}/>' + arrow(10, 10, 10, 4)
-                    + arrow(10, 10, 10, 16) + arrow(10, 10, 4, 10) + arrow(10, 10, 16, 10),
+        # ルータ: 円筒 (横から見た Cisco のルータ形) + 上面に交差する矢印
+        "router": f'<path d="M1,7 V13 A9,4 0 0 0 19,13 V7" {sw}/>'
+                  f'<ellipse cx="10" cy="7" rx="9" ry="4" {sw}/>'
+                  f'<path d="M5,5.5 L15,8.5 M15,5.5 L5,8.5" {sw}/>'
+                  f'<path d="M12.6,8.6 L15,8.5 L13.6,6.6 M7.4,8.6 L5,8.5 L6.4,6.6" {sw}/>',
+        # L3 スイッチ: 四角 (スイッチ) + ルータと同じ交差する矢印 (ルーティングする)
+        "l3switch": f'<rect x="1" y="1" width="18" height="18" rx="2" {sw}/>'
+                    f'<path d="M5,5 L15,15 M15,5 L5,15" {sw}/>'
+                    f'<path d="M5,8.5 V5 H8.5 M15,11.5 V15 H11.5 M11.5,5 H15 V8.5 M8.5,15 H5 V11.5" {sw}/>',
         # L2 スイッチ: 四角 + 左右の矢印2本
         "l2switch": f'<rect x="1" y="1" width="18" height="18" rx="2" {sw}/>' + arrow(4, 7, 16, 7)
                     + arrow(16, 13, 4, 13),
@@ -45,13 +49,16 @@ def _role_icon(role: str, x: float, y: float, color: str, opacity: str = "") -> 
         "firewall": f'<rect x="1" y="3" width="18" height="14" {sw}/>'
                     f'<path d="M1,7.7 H19 M1,12.3 H19 M7,3 V7.7 M13,3 V7.7 M4,7.7 V12.3 M10,7.7 V12.3 '
                     f'M16,7.7 V12.3 M7,12.3 V17 M13,12.3 V17" {sw}/>',
-        # ロードバランサ: 円 + 1本から3本へ分かれる矢印
-        "loadbalancer": f'<circle cx="10" cy="10" r="9" {sw}/>'
-                        f'<path d="M3,10 H8 M8,10 L15,5 M8,10 H15 M8,10 L15,15" {sw}/>',
-        # 無線 LAN コントローラ: 四角 + 電波
-        "wlc": f'<rect x="1" y="9" width="18" height="10" rx="2" {sw}/>'
-               f'<path d="M6,6 A6,6 0 0 1 14,6 M8,3.5 A3,3 0 0 1 12,3.5" {sw}/>'
-               f'<circle cx="10" cy="14" r="1.3" fill="{color}"/>',
+        # ロードバランサ: 天秤 (負荷を振り分けて釣り合わせる)
+        "loadbalancer": f'<path d="M10,2 V17 M6,18 H14 M3,5 H17" {sw}/>'
+                        f'<path d="M3,5 L0.8,11 H5.2 Z M17,5 L14.8,11 H19.2 Z" {sw}/>'
+                        f'<circle cx="10" cy="2.5" r="1.3" fill="{color}"/>',
+        # 無線 LAN コントローラ: 筐体 (ラック機器) の上に、配下の AP を表す電波を3つ
+        "wlc": f'<rect x="1" y="12" width="18" height="7" rx="1.5" {sw}/>'
+               f'<path d="M4,15.5 H11" {sw}/><circle cx="15" cy="15.5" r="1.1" fill="{color}"/>'
+               f'<path d="M2,7 A3,3 0 0 1 6,7 M8,5 A3,3 0 0 1 12,5 M14,7 A3,3 0 0 1 18,7" {sw}/>'
+               f'<circle cx="4" cy="8.3" r="1" fill="{color}"/><circle cx="10" cy="6.3" r="1" fill="{color}"/>'
+               f'<circle cx="16" cy="8.3" r="1" fill="{color}"/>',
         # 無線 AP: 点 + 電波
         "ap": f'<circle cx="10" cy="14" r="1.8" fill="{color}"/>'
               f'<path d="M5.5,10.5 A6,6 0 0 1 14.5,10.5 M2.5,7.5 A10,10 0 0 1 17.5,7.5" {sw}/>'
@@ -156,15 +163,98 @@ def _node_svg(p: Placed) -> list[str]:
         icolor = "#9aa0a6" if n.kind == "external-device" else stroke
         parts.append(_role_icon(n.role, p.x + 8, y0 - 10, icolor, opacity))
         cx += ICON_W / 2
-    accent_from = total - n.accent_lines if n.accent_lines else total
     for i, line in enumerate(lines):
         weight = "600" if i == 0 else "400"
-        fill = NAT_COLOR if i >= accent_from else "#1e293b"
+        # NAT の境界 IF の行には inside / outside の印を色付きで添える
+        tag = nat_tag(n, line) if i > 0 else None
+        tag_svg = (f'<tspan fill="{NAT_COLOR}" font-weight="700"> {tag}</tspan>' if tag else "")
         parts.append(
             f'<text x="{cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
-            f'fill="{fill}"{opacity}>{_esc(line)}</text>')
+            f'fill="#1e293b"{opacity}>{_esc(line)}{tag_svg}</text>')
     return parts
+
+
+NAT_FONT = 11.5
+NAT_ROW_H = 17.0
+
+
+def _nat_table_size(n: RenderNode) -> tuple[float, list[float]]:
+    head = ["種別", "内部 (inside)", "外部 (outside)"]
+    cols = [max(text_w(r[k], NAT_FONT) for r in n.nat_table + [tuple(head)]) + 14 for k in range(3)]
+    return sum(cols), cols
+
+
+def _nat_tables(layout) -> tuple[list[str], list[tuple[float, float, float, float]]]:
+    """NAT 変換表: NAT をする機器の横に小さな表を置き、点線で機器と結ぶ。
+    表は 種別 / 内部 (inside local) / 外部 (inside global) の3列 (教科書の NAT テーブルの形)。
+    置き場所は機器の右・左・下・上の順に、機器の箱・線・ラベルと重ならない所を選ぶ。"""
+    parts: list[str] = []
+    rects: list[tuple[float, float, float, float]] = []
+    blockers = [(q.x, q.y, q.w, q.h) for q in layout.placed.values()]
+    for r in layout.routed:
+        for a, b in zip(r.points, r.points[1:]):
+            blockers.append((min(a[0], b[0]) - 3, min(a[1], b[1]) - 3,
+                             abs(a[0] - b[0]) + 6, abs(a[1] - b[1]) + 6))
+        if r.label_box:
+            blockers.append(r.label_box)
+        for plabel in (r.src_port_label, r.dst_port_label):
+            if plabel:
+                blockers.append((plabel[0], plabel[1] - 16, text_w(plabel[2], 10.5) + 8, 32))
+
+    def hit(a, b):
+        return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+    for p in layout.placed.values():
+        n = p.node
+        if not n.nat_table:
+            continue
+        tw, cols = _nat_table_size(n)
+        th = NAT_ROW_H * (len(n.nat_table) + 2) + 4
+        gap = 28.0
+        cands = []
+        for k in range(0, 6):
+            dy = k * 18
+            cands += [(p.x + p.w + gap, p.y + dy), (p.x - gap - tw, p.y + dy)]
+        cands += [(p.x, p.y + p.h + gap), (p.x + p.w - tw, p.y + p.h + gap),
+                  (p.x, p.y - gap - th)]
+        spot = next((c for c in cands
+                     if not any(hit((c[0] - 4, c[1] - 4, tw + 8, th + 8), b) for b in blockers + rects)),
+                    cands[0])
+        x, y = spot
+        rects.append((x, y, tw, th))
+        # 機器との結び (点線)
+        ay = p.y + min(p.h / 2, 18)
+        if x >= p.x + p.w:
+            ax, bx, by = p.x + p.w, x, y + NAT_ROW_H / 2 + 1
+        elif x + tw <= p.x:
+            ax, bx, by = p.x, x + tw, y + NAT_ROW_H / 2 + 1
+        else:
+            ax = bx = min(max(p.cx, x + 10), x + tw - 10)
+            ay, by = (p.y + p.h, y) if y > p.y else (p.y, y + th)
+        parts.append(f'<path d="M{ax:.1f},{ay:.1f} L{bx:.1f},{by:.1f}" stroke="{NAT_COLOR}" '
+                     f'stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>')
+        parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{th:.1f}" rx="4" '
+                     f'fill="#ffffff" stroke="{NAT_COLOR}" stroke-width="1.3"/>')
+        parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{NAT_ROW_H + 2:.1f}" rx="4" '
+                     f'fill="{NAT_COLOR}"/>')
+        title = n.label.split("\n")[0]
+        parts.append(f'<text x="{x + 7:.1f}" y="{y + 13:.1f}" font-size="{NAT_FONT}" font-weight="700" '
+                     f'fill="#ffffff">NAT 変換 ({_esc(title)})</text>')
+        head = ("種別", "内部 (inside)", "外部 (outside)")
+        for ri, row in enumerate([head] + list(n.nat_table)):
+            ry = y + NAT_ROW_H * (ri + 1) + 2
+            if ri:
+                parts.append(f'<line x1="{x:.1f}" y1="{ry:.1f}" x2="{x + tw:.1f}" y2="{ry:.1f}" '
+                             f'stroke="#f3c6d9"/>')
+            cxp = x
+            for ci, cell in enumerate(row):
+                style = (f'fill="#880e4f" font-weight="600"' if ri == 0
+                         else 'fill="#1e293b"')
+                parts.append(f'<text x="{cxp + 7:.1f}" y="{ry + 12.5:.1f}" font-size="{NAT_FONT}" '
+                             f'{style}>{_esc(cell)}</text>')
+                cxp += cols[ci]
+    return parts, rects
 
 
 TUBE_COLOR = "#7b1fa2"   # 管の縁
@@ -776,6 +866,8 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(_lag_marks(layout))
+    nat_parts, nat_rects = _nat_tables(layout)
+    parts.extend(nat_parts)
     parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
@@ -798,6 +890,9 @@ def render_svg(graph: RenderGraph) -> str:
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
+    for nx, ny, nw, nh in nat_rects:  # NAT 変換表が図の外にはみ出す分も描画範囲に入れる
+        x0, x1 = min(x0, nx - 10), max(x1, nx + nw + 10)
+        h = max(h, ny + nh + 10)
     shift = note_h + hull_shift
     vw = x1 - x0
     h += shift

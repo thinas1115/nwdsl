@@ -27,7 +27,8 @@ class RenderNode:
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
     svg_only_lines: int = 0          # label 末尾の、内蔵SVGだけに出す行数 (D2/Mermaid は凍結のため落とす)
-    accent_lines: int = 0            # label 末尾の、強調色で描く行数 (NAT)
+    nat_ifs: dict[str, str] = field(default_factory=dict)  # NAT の境界 IF 名 -> "inside"|"outside" (内蔵SVGのみ)
+    nat_table: list[tuple[str, str, str]] = field(default_factory=list)  # NAT 変換 (種別, 内部, 外部) (内蔵SVGのみ)
 
 
 @dataclass
@@ -296,7 +297,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     edge.emphasis = "failed"
                 if link.type == "lan-cable":
                     edge.lag = link.lag
-                    edge.vlan_note = vlan_label(link.vlan) if link.vlan else None
+                    # 物理図ではトランクと分かる程度 (「Trunk」)、L2 構成図 (show_vlans) で VLAN まで書く
+                    if link.vlan and view.show_vlans:
+                        edge.vlan_note = vlan_label(link.vlan)
+                    elif link.vlan and link.vlan.mode == "trunk":
+                        edge.vlan_note = "Trunk"
                 if link.type in ("lan-cable", "wireless"):
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
@@ -448,12 +453,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     node.label += "\n" + "\n".join(more)
                     node.svg_only_lines += len(more)
                 # 経路図・回線を含む図には出さない (静的経路と同じく L3 の図だけ)
-                nat = _nat_lines(dev) if not circuits_shown else []
-                if nat:
-                    # NAT は機器の箱に色を変えて書き添える (変換は線ではなく機器の中で起きるため)
-                    node.label += "\n" + "\n".join(nat)
-                    node.svg_only_lines += len(nat)
-                    node.accent_lines = len(nat)
+                # NAT: 箱の IF の行に inside / outside の印、変換は箱の横の変換表に書く
+                #   (経路図・回線を含む図には出さない。静的経路と同じく L3 の図だけ)
+                if not circuits_shown:
+                    node.nat_ifs = {i.name: i.nat for i in dev.interfaces if i.nat}
+                    node.nat_table = nat_table_rows(dev)
             for seg in doc.segments:
                 if seg.site not in in_scope:
                     continue
@@ -643,27 +647,21 @@ def static_route_label(route) -> str:
 NAT_TYPE_LABELS = {"pat": "PAT", "static": "静的NAT", "port-forward": "転送"}
 
 
-def _nat_lines(dev) -> list[str]:
-    """機器の箱に書き添える NAT の行。境界 (inside / outside の IF) と変換を1行ずつ。"""
-    inside = [i.name for i in dev.interfaces if i.nat == "inside"]
-    outside = [i for i in dev.interfaces if i.nat == "outside"]
-    if not dev.nat_rules and not outside:
-        return []
-    head = "NAT " + " / ".join(x for x in (
-        ("inside " + ",".join(inside)) if inside else None,
-        ("outside " + ",".join(i.name for i in outside)) if outside else None) if x)
-    lines = [head]
-    out_name = outside[0].name if outside else "outside"
+def nat_table_rows(dev) -> list[tuple[str, str, str]]:
+    """NAT 変換表の行 (種別, 内部 = inside local, 外部 = inside global)。
+
+    外部アドレスを省いた PAT・静的 NAT は outside の IF のアドレス (例: 203.0.113.10 (Gi0/0/0))。
+    """
+    outside = next((i for i in dev.interfaces if i.nat == "outside"), None)
+    out_addr = ((f"{outside.ipv4.split('/')[0]} ({outside.name})" if outside.ipv4 else outside.name)
+                if outside else "outside")
+    rows = []
     for r in dev.nat_rules:
         kind = NAT_TYPE_LABELS[r.type]
-        if r.type == "pat":
-            lines.append(f"{kind} {r.inside} → {r.outside or out_name}")
-        elif r.type == "static":
-            lines.append(f"{kind} {r.inside} ⇄ {r.outside or out_name}")
-        else:
-            port = f" {r.port}" if r.port else ""
-            lines.append(f"{kind} {r.outside or out_name}{port} → {r.inside}")
-    return lines
+        if r.type == "port-forward" and r.port:
+            kind += f" {r.port}"
+        rows.append((kind, r.inside, r.outside or out_addr))
+    return rows
 
 
 # D2/Mermaid は凍結 (ADR-0010)。内蔵SVGで後から足した表現はここで落として従来どおりに描く
@@ -677,9 +675,9 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
                 for n in (e.src, e.dst)} - used
     nodes = [n for n in graph.nodes if not (n.kind == "cloud" and n.id in only_svg)]
-    nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0,
-                     accent_lines=0)
+    nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0)
              if n.svg_only_lines else n for n in nodes]
+    nodes = [replace(n, nat_ifs={}, nat_table=[]) if n.nat_ifs or n.nat_table else n for n in nodes]
     # GW 冗長の仮想ゲートウェイ (内蔵SVGのみ) は畳み、GW からセグメントへ直接つなぐ (従来の描き方)
     vip_to_seg = {e.src: e.dst for e in edges if e.src.startswith("vip__")}
     if vip_to_seg:
