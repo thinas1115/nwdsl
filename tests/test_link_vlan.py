@@ -70,3 +70,38 @@ def test_links_table_has_vlan_column_only_when_used():
     assert "| VLAN |" in render_tables(load_document(LAN), ["links"])
     assert "| VLAN |" not in render_tables(
         load_document(ROOT / "examples" / "sample-corp" / "network.yaml"), ["links"])
+
+
+def test_vlan_ids_expand_and_limit():
+    from nwdsl.graph import vlan_ids
+    assert vlan_ids("10,20") == [10, 20]
+    assert vlan_ids("100-102,10") == [10, 100, 101, 102]
+    assert vlan_ids("all") == []            # 全許可は色分けしない (文字だけ)
+    assert vlan_ids("100-110") == []        # 多すぎる並びも色分けしない
+
+
+L2REF = ROOT / "docs" / "reference" / "links" / "network.yaml"
+
+
+def test_l2_view_colors_vlans_and_drops_physical_details():
+    doc = load_document(L2REF)
+    g = _view(doc, "l2")
+    cables = [e for e in g.edges if e.type == "lan-cable"]
+    assert all(e.label is None for e in cables)          # 速度・媒体は物理図だけ
+    po = [e for e in cables if e.src_label == "Po1"]
+    assert len(po) == 1 and po[0].lag is None             # LAG は1本の Port-channel として描く
+    assert po[0].vlans == [10, 20, 30]
+    assert g.vlans == {10: "VLAN 10 サーバ", 20: "VLAN 20 社員", 30: "VLAN 30 無線ゲスト"}
+    core = next(n for n in g.nodes if n.id == "core01")
+    assert "Vlan10: 10.1.10.2/24" in core.label           # SVI を箱に出す
+    svg = render_svg(g)
+    assert "VLAN 20 社員" in svg and "#e8710a" in svg       # 凡例と VLAN の色
+
+
+def test_physical_view_keeps_speed_and_lag():
+    doc = load_document(L2REF)
+    g = _view(doc, "physical")
+    cables = [e for e in g.edges if e.type == "lan-cable"]
+    assert any(e.label and "10G" in e.label for e in cables)
+    assert any(e.lag == "Po1" for e in cables)
+    assert all(not e.vlans for e in cables) and not g.vlans

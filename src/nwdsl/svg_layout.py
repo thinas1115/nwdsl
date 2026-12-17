@@ -321,6 +321,8 @@ class _Sub:
         for e in same_rank:
             labels = [t for t in (e.src_label, e.dst_label) if t]
             need = sum(text_w(t, 10.5) + 12 for t in labels) + 24
+            if e.vlan_note:  # VLAN は src 側の IF 名の下に書くので、その幅も間に収める
+                need = max(need, text_w(e.vlan_note, 10.5) + 24)
             pair_gap[frozenset((e.src, e.dst))] = max(X_GAP, need)
 
         def gap(a: Optional[str], b: str) -> float:

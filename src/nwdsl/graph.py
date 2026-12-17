@@ -55,6 +55,7 @@ class RenderEdge:
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
     vlan_note: Optional[str] = None  # 配線の VLAN (内蔵SVGのみ。下側の機器の IF 名の上に添える)
+    vlans: list[int] = field(default_factory=list)  # L2 構成図で線を色分けする VLAN (内蔵SVGのみ)
 
 
 @dataclass
@@ -88,6 +89,7 @@ class RenderGraph:
     zone_members: dict[str, list[list[str]]] = field(default_factory=dict)  # zone_id -> 囲む node_id 列 (FW の拠点ごと)
     domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
     failure_points: list[FailurePointMark] = field(default_factory=list)  # 障害ポイント一覧図 (内蔵SVGのみ)
+    vlans: dict[int, str] = field(default_factory=dict)  # L2 構成図の VLAN -> 凡例の表示名 (内蔵SVGのみ)
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
@@ -151,7 +153,42 @@ def resolve_view(doc: Document, view: View) -> RenderGraph:
     """View を描画用中間グラフに解決する (type により分岐)。"""
     if view.type == "path":
         return _resolve_path_view(doc, view)
-    return _resolve_topology_view(doc, view)
+    graph = _resolve_topology_view(doc, view)
+    if view.show_vlans:
+        graph.vlans = _vlan_legend(doc, graph)
+    return graph
+
+
+MAX_VLAN_STRIPES = 6  # これより多い VLAN を通すトランクは色分けせず文字だけにする
+
+
+def vlan_ids(vlans: str) -> list[int]:
+    """許可 VLAN の並び ("10,20,100-103") を VLAN ID の列にする。
+    "all" や、色で塗り分けられないほど多い並びは空 (色分けしない)。"""
+    ids: list[int] = []
+    for part in vlans.replace(" ", "").split(","):
+        if not part:
+            continue
+        lo, _, hi = part.partition("-")
+        if not lo.isdigit() or (hi and not hi.isdigit()):
+            return []
+        ids.extend(range(int(lo), int(hi or lo) + 1))
+        if len(ids) > MAX_VLAN_STRIPES:
+            return []
+    return sorted(set(ids))
+
+
+def _vlan_legend(doc: Document, graph: RenderGraph) -> dict[int, str]:
+    """L2 構成図の凡例: 図に出てくる VLAN と、その VLAN のセグメント名。"""
+    sites = {n.site for n in graph.nodes if n.site}
+    names: dict[int, list[str]] = {}
+    for seg in doc.segments:
+        if seg.vlan is not None and seg.site in sites and seg.name:
+            names.setdefault(seg.vlan, [])
+            if seg.name not in names[seg.vlan]:
+                names[seg.vlan].append(seg.name)
+    used = sorted({v for e in graph.edges for v in e.vlans})
+    return {v: f"VLAN {v}" + (f" {' / '.join(names[v])}" if v in names else "") for v in used}
 
 
 def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
@@ -320,6 +357,10 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     # 物理図ではトランクと分かる程度 (「Trunk」)、L2 構成図 (show_vlans) で VLAN まで書く
                     if link.vlan and view.show_vlans:
                         edge.vlan_note = vlan_label(link.vlan)
+                        edge.vlans = vlan_ids(link.vlan.vlans)
+                    if view.show_vlans:
+                        # L2 構成図は VLAN を見せる図なので、速度・媒体は物理図に任せる
+                        edge.label = None
                     elif link.vlan and link.vlan.mode == "trunk":
                         edge.vlan_note = "Trunk"
                 if link.type in ("lan-cable", "wireless"):
@@ -420,6 +461,18 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 graph.edges.append(edge)
                 connected.add(dev.id)
                 connected.add(other)
+
+        # ---- L2 構成図: VLAN の SVI (配線の無い IF でセグメントに属するもの) を箱に出す ----
+        #   どの機器がその VLAN のゲートウェイかを L2 図から読めるようにする
+        if view.show_vlans and not l3_mode:
+            seg_vlan = {g.id: g.vlan for g in doc.segments if g.vlan is not None}
+            for node in nodes.values():
+                if node.kind != "device":
+                    continue
+                svis = [f"{i.name}: {i.ipv4}" for i in device_by_id[node.id].interfaces
+                        if i.ipv4 and i.segment in seg_vlan and (node.id, i.name) not in view_ifs]
+                if svis:
+                    node.label += "\n" + "\n".join(svis)
 
         # ---- L3情報の表示 (論理ビューでは自動有効、show_l3 で表示範囲を制御) ----
         if l3_mode:
@@ -613,6 +666,8 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
         for edge in graph.edges:
             if edge.type in ("wan-circuit", "lan-cable"):
                 edge.label = None
+    if view.show_vlans:
+        _collapse_lag_members(graph)
     _ride_tunnels_on_circuits(graph)
     _drop_logical_under_circuits(graph)
     _bundle_parallel_cables(graph)
@@ -970,6 +1025,24 @@ def _dedupe_duplicate_edges(graph: RenderGraph) -> None:
         seen.add(key)
         deduped.append(edge)
     graph.edges = deduped
+
+
+def _collapse_lag_members(graph: RenderGraph) -> None:
+    """L2 構成図では LAG を1本の論理ポート (Port-channel) として描く。
+    VLAN は Port-channel に設定するもので、メンバーの本数は物理図の情報なので、
+    メンバーを1本にまとめ、両端の IF 名を LAG 名にする。"""
+    seen: set[tuple] = set()
+    kept: list[RenderEdge] = []
+    for edge in graph.edges:
+        if edge.type == "lan-cable" and edge.lag:
+            key = (frozenset((edge.src, edge.dst)), edge.lag)
+            if key in seen:
+                continue
+            seen.add(key)
+            edge.src_label = edge.dst_label = edge.lag
+            edge.lag = None
+        kept.append(edge)
+    graph.edges = kept
 
 
 def _bundle_parallel_cables(graph: RenderGraph) -> None:

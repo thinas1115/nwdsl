@@ -54,7 +54,7 @@ nwdsl は、エンジニアが頭の中で区別しているものを、その�
 
 ### L2 構成図(VLAN)
 
-物理図と同じ配線に、トランクの許可 VLAN・ネイティブ VLAN と、アクセスポートの VLAN を添える。
+配線を VLAN ごとの色の線で描き、トランクの許可 VLAN・ネイティブ VLAN と、アクセスポートの VLAN を添える。速度・媒体は出さず、LAG は 1 本の Port-channel にまとめ、L3 スイッチの SVI を箱に出す。
 
 書き方: `links[].vlan`、ビューに `show_vlans: true`　出典: [complex-lan](examples/complex-lan/)
 

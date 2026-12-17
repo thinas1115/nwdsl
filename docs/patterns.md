@@ -193,7 +193,7 @@ views:
 
 ![本社 物理構成図](../examples/complex-lan/generated-svg/hq-physical.svg)
 
-許可 VLAN・ネイティブ VLAN・アクセス VLAN は、`show_vlans: true` を付けた L2 構成図にだけ出る。
+許可 VLAN・ネイティブ VLAN・アクセス VLAN は、`show_vlans: true` を付けた L2 構成図にだけ出る。L2 構成図では配線を VLAN ごとの色の線で描き、凡例に VLAN 番号とセグメント名を載せる。速度・媒体は出さず、LAG は 1 本の `Po1` にまとめ、L3 スイッチの SVI(`Vlan10` の IP)を箱に出す。
 
 ![本社 L2 構成図](../examples/complex-lan/generated-svg/hq-l2.svg)
 
