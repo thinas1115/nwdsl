@@ -254,7 +254,7 @@ def validate_document(doc: Document) -> list[Issue]:
             issues.append(Issue("warning", "nat.no-outside",
                                 f"device '{dev.id}': nat_rules があるのに nat: outside の IF がありません"))
         for r in dev.nat_rules:
-            if r.type in ("static", "port-forward") and "/" in r.inside and not r.inside.endswith("/32"):
+            if r.type in ("static-nat", "static-napt") and "/" in r.inside and not r.inside.endswith("/32"):
                 issues.append(Issue("warning", "nat.inside-not-host",
                                     f"device '{dev.id}': {r.type} の inside はアドレス1つで書いてください: {r.inside}"))
 

@@ -162,20 +162,12 @@ def fhrp_table(doc: Document) -> str:
 
 
 def nat_table(doc: Document) -> str:
-    from .graph import NAT_TYPE_LABELS
+    from .graph import nat_table_rows
     rows = []
     for dev in doc.devices:
-        outside = next((i for i in dev.interfaces if i.nat == "outside"), None)
-        for r in dev.nat_rules:
-            out = r.outside or (f"{outside.name} ({outside.ipv4})" if outside and outside.ipv4
-                                else outside.name if outside else None)
-            port = r.port
-            if port and r.inside_port and str(r.inside_port) != port.split("/")[1]:
-                port = f"{port} → {r.inside_port}"
-            elif r.type == "pat":
-                port = "動的"
-            rows.append([dev.id, NAT_TYPE_LABELS[r.type], r.inside, out, port, r.description])
-    return _table(["機器", "種類", "内側", "外側", "ポート", "説明"], rows)
+        for (kind, direction, inside, out), r in zip(nat_table_rows(dev), dev.nat_rules):
+            rows.append([dev.id, kind, direction, inside, out, r.description])
+    return _table(["機器", "種別", "向き", "内部 (inside)", "外部 (outside)", "説明"], rows)
 
 
 _SECTIONS = [
