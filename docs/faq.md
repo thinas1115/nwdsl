@@ -35,7 +35,7 @@ Windowsは `.\scripts\install_d2.ps1` を実行すると [GitHub Releases](https
 Mermaid描画はCDN (jsdelivr) から mermaid.js を取得するためオフラインでは不可。「Mermaid」タブのソースをコピーして GitHub/Obsidian に貼れば描画される。
 
 **Q. AIにDSLを書かせたい**
-Docsビューア右上の「.md をコピー」でリファレンス等の原文を取得してプロンプトに貼る。加えて `nwdsl schema -o nwdsl.schema.json` のJSON Schemaを渡すと構文ミスが減る。書かせた後は必ず `nwdsl validate --strict` を通すこと (OpenSpec統合ガイド参照)。
+Docsビューア右上の「.md をコピー」でリファレンス等の原文を取得してプロンプトに貼る。加えて `nwdsl schema -o nwdsl.schema.json` のJSON Schemaを渡すと構文ミスが減る。書かせた後は必ず `nwdsl validate --strict` を通すこと。Claude Code などのエージェントには [Agent Skill](../skills/nwdsl/SKILL.md) を入れておくと、書き方と確認の手順をまとめて渡せる。
 
 **Q. 経路 (paths) は自動計算できないの?**
 しない (設計判断、ADR-0006)。設計書に書くべきは「意図した経路」であり、明示+バリデータ検証が正。実機からのas-built取得は将来のAWX連携スコープ。
@@ -44,4 +44,12 @@ Docsビューア右上の「.md をコピー」でリファレンス等の原文
 links からの逆引き導出。手入力ではないので図と表が食い違うことは構造的にない。
 
 **Q. バージョン管理の運用は?**
-network.yaml をGit管理し、CIで `nwdsl validate --strict` + 生成物の再生成差分チェックを回す (OpenSpec統合ガイドにGitHub Actions例あり)。
+network.yaml をGit管理し、CIで `nwdsl validate --strict` + 生成物の再生成差分チェックを回す。GitHub Actions の例:
+
+```yaml
+- run: pip install git+https://github.com/thinas1115/nwdsl
+- run: nwdsl validate network/network.yaml --strict
+- run: nwdsl render network/network.yaml -o docs/diagrams
+- run: nwdsl tables network/network.yaml -o docs/tables.md
+- run: git diff --exit-code docs/   # 再生成して差分が出たら未更新
+```

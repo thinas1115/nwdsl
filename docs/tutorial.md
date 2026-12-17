@@ -249,4 +249,4 @@ nwdsl: "0.1"
 
 - 完全なサンプル(3拠点 + 冗長 + バックアップVPN): [examples/sample-corp/](../examples/sample-corp/)
 - 全フィールドの意味と制約: [reference.md](reference.md)
-- OpenSpec と組み合わせる: [openspec-integration.md](openspec-integration.md)
+- AI エージェントに書かせる: [skills/nwdsl](../skills/nwdsl/SKILL.md)
