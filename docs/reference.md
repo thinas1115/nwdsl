@@ -131,7 +131,7 @@ nat_rules:
   - {type: port-forward, inside: 10.1.10.5, outside: 203.0.113.11, port: tcp/443}
 ```
 
-**図での描き方 (内蔵SVGのみ)**: L3 の図 (layers に `logical` を含み `wan-circuit` を含まないビュー) で、機器の箱の IP 一覧の下に**色を変えて**書き添える。1行目が境界 (`NAT inside Gi0/0/1 / outside Gi0/0/0`)、以降が変換 (`PAT 10.1.0.0/16 → Gi0/0/0`、`静的NAT 10.1.10.6 ⇄ 203.0.113.12`、`転送 203.0.113.11 tcp/443 → 10.1.10.5`)。変換は線の上ではなく機器の中で起きるため、線ではなく箱に書く。物理図・回線図・経路図には出さない。`nwdsl tables` は「NAT 変換一覧」を出す。`validate` は outside の IF が無い nat_rules と、`static` / `port-forward` の inside がアドレス1つでないときに警告を出す。D2/Mermaid は凍結しているため描かない。
+**図での描き方 (内蔵SVGのみ)**: L3 の図 (layers に `logical` を含み `wan-circuit` を含まないビュー) で、教科書の NAT の図と同じく、(1) 機器の箱の IF の行に **`inside` / `outside` の印**を色付きで添え (線が無い IF でも、NAT の IF は箱に IP を出す)、(2) 機器の横に**NAT 変換表** (種別 / 内部 (inside) / 外部 (outside) の3列。例: `PAT | 10.1.0.0/16 | 203.0.113.10 (Gi0/0/0)`、`転送 tcp/443 | 10.1.10.5 | 203.0.113.11`) を置き、点線で機器と結ぶ。外部アドレスを省いた PAT は outside の IF のアドレス。表は機器の右・左・下・上の順に、箱・線・ラベルと重ならない所に置く。物理図・回線図・経路図には出さない。`nwdsl tables` は「NAT 変換一覧」を出す。`validate` は outside の IF が無い nat_rules と、`static` / `port-forward` の inside がアドレス1つでないときに警告を出す。D2/Mermaid は凍結しているため描かない。
 
 ## clouds (事業者網・外部網)
 

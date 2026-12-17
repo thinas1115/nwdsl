@@ -29,27 +29,29 @@ def test_outside_must_be_address():
         NatRule(type="pat", inside="10.1.0.0/16", outside="wan")
 
 
-def test_logical_box_lists_boundary_and_rules():
+def test_logical_marks_boundary_ifs_and_draws_table():
     graph = _view(load_document(CORP), "logical-all")
     node = _node(graph, "hq-rt02")
-    lines = node.label.split("\n")
-    assert "NAT inside Gi0/0/1 / outside Gi0/0/0" in lines
-    assert "PAT 10.1.0.0/16 → Gi0/0/0" in lines
-    assert "転送 203.0.113.11 tcp/443 → 10.1.10.5" in lines
-    assert node.accent_lines == 3
-    assert f'fill="{NAT_COLOR}"' in render_svg(graph)
+    assert node.nat_ifs == {"Gi0/0/0": "outside", "Gi0/0/1": "inside"}
+    assert node.nat_table == [("PAT", "10.1.0.0/16", "203.0.113.10 (Gi0/0/0)"),
+                              ("転送 tcp/443", "10.1.10.5", "203.0.113.11")]
+    assert "PAT" not in node.label  # 箱には文字を足さない (変換表に書く)
+    svg = render_svg(graph)
+    assert "NAT 変換 (hq-rt02)" in svg
+    assert f'<tspan fill="{NAT_COLOR}" font-weight="700"> outside</tspan>' in svg
 
 
 def test_not_in_path_or_physical_views():
     doc = load_document(CORP)
     for vid in ("physical-all", "path-normal", "path-ipvpn-fail"):
         graph = _view(doc, vid)
-        assert all("PAT" not in n.label for n in graph.nodes), vid
+        assert all(not n.nat_table and not n.nat_ifs for n in graph.nodes), vid
 
 
 def test_frozen_engines_drop_nat():
     graph = frozen_view(_view(load_document(CORP), "logical-all"))
-    assert "NAT" not in _node(graph, "hq-rt02").label
+    node = _node(graph, "hq-rt02")
+    assert not node.nat_table and not node.nat_ifs
 
 
 def test_validate_and_table():
