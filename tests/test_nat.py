@@ -26,16 +26,16 @@ def _node(graph, nid):
 
 def test_outside_must_be_address():
     with pytest.raises(ValidationError):
-        NatRule(type="pat", inside="10.1.0.0/16", outside="wan")
+        NatRule(type="dynamic-napt", inside="10.1.0.0/16", outside="wan")
 
 
 def test_logical_marks_boundary_ifs_and_draws_table():
     graph = _view(load_document(CORP), "logical-all")
     node = _node(graph, "hq-rt02")
     assert node.nat_ifs == {"Gi0/0/0": "outside", "Gi0/0/1": "inside"}
-    assert node.nat_table == [("PAT", "10.1.0.0/16", "203.0.113.10:動的 (Gi0/0/0)"),
-                              ("転送 (TCP)", "10.1.10.5:443", "203.0.113.11:443")]
-    assert "PAT" not in node.label  # 箱には文字を足さない (変換表に書く)
+    assert node.nat_table == [("動的NAPT", "内→外", "10.1.0.0/16", "203.0.113.10:動的 (Gi0/0/0)"),
+                              ("静的NAPT", "外→内", "10.1.10.5:443", "203.0.113.11:443/tcp")]
+    assert "NAPT" not in node.label  # 箱には文字を足さない (変換表に書く)
     svg = render_svg(graph)
     assert "NAT 変換 (hq-rt02)" in svg
     assert f'<tspan fill="{NAT_COLOR}" font-weight="700"> outside</tspan>' in svg
@@ -60,7 +60,7 @@ def test_validate_and_table():
     rt = next(d for d in doc.devices if d.id == "hq-rt02")
     for i in rt.interfaces:
         i.nat = None
-    rt.nat_rules.append(NatRule(type="static", inside="10.1.10.0/24", outside="203.0.113.12"))
+    rt.nat_rules.append(NatRule(type="static-nat", inside="10.1.10.0/24", outside="203.0.113.12"))
     codes = {i.code for i in validate_document(doc)}
     assert {"nat.no-outside", "nat.inside-not-host"} <= codes
 
@@ -77,14 +77,27 @@ def test_nat_and_static_out_if_addresses_shown():
     assert "Gi0/0/0: 203.0.113.10/29" not in frozen.label
 
 
-def test_port_forward_inside_port_and_port_format():
+def test_four_types_rows_and_checks():
+    """種別は 静的NAT / 動的NAT / 静的NAPT / 動的NAPT の4つ。NAPT はアドレス:ポートで書く。"""
     from nwdsl.graph import nat_table_rows
-    from nwdsl.model import Device, NatRule
-    import pytest
-    dev = Device(id="r", site="s", role="router", interfaces=[{"name": "g0", "ipv4": "198.51.100.2/30", "nat": "outside"}],
-                 nat_rules=[{"type": "port-forward", "inside": "10.0.0.5", "port": "TCP/8080", "inside_port": 80},
-                            {"type": "static", "inside": "10.0.0.6", "outside": "198.51.100.3"}])
-    assert nat_table_rows(dev) == [("転送 (TCP)", "10.0.0.5:80", "198.51.100.2:8080 (g0)"),
-                                   ("静的NAT", "10.0.0.6", "198.51.100.3")]
-    with pytest.raises(Exception):
-        NatRule(type="port-forward", inside="10.0.0.5", port="443")
+    from nwdsl.model import Device
+    dev = Device(id="r", site="s", role="router",
+                 interfaces=[{"name": "g0", "ipv4": "198.51.100.2/29", "nat": "outside"}],
+                 nat_rules=[{"type": "static-nat", "inside": "10.0.0.6", "outside": "198.51.100.3"},
+                            {"type": "dynamic-nat", "inside": "10.0.0.0/24", "outside": "198.51.100.4-6"},
+                            {"type": "dynamic-napt", "inside": "10.0.0.0/16"},
+                            {"type": "static-napt", "inside": "10.0.0.5", "port": "TCP/8080", "inside_port": 80}])
+    assert nat_table_rows(dev) == [
+        ("静的NAT", "双方向", "10.0.0.6", "198.51.100.3"),
+        ("動的NAT", "内→外", "10.0.0.0/24", "198.51.100.4-6 (プール)"),
+        ("動的NAPT", "内→外", "10.0.0.0/16", "198.51.100.2:動的 (g0)"),
+        ("静的NAPT", "外→内", "10.0.0.5:80", "198.51.100.2:8080/tcp (g0)")]
+    for bad in ({"type": "static-napt", "inside": "10.0.0.5", "port": "443"},
+                {"type": "static-napt", "inside": "10.0.0.5"},
+                {"type": "static-nat", "inside": "10.0.0.5"},
+                {"type": "dynamic-nat", "inside": "10.0.0.0/24"},
+                {"type": "dynamic-nat", "inside": "10.0.0.0/24", "outside": "a-b"},
+                {"type": "dynamic-napt", "inside": "10.0.0.0/24", "port": "tcp/443"},
+                {"type": "pat", "inside": "10.0.0.0/24"}):
+        with pytest.raises(ValidationError):
+            NatRule(**bad)

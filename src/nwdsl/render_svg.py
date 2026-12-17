@@ -113,15 +113,18 @@ NAT_FONT = 11.5
 NAT_ROW_H = 17.0
 
 
+NAT_TABLE_HEAD = ("種別", "向き", "内部 (inside)", "外部 (outside)")
+
+
 def _nat_table_size(n: RenderNode) -> tuple[float, list[float]]:
-    head = ["種別", "内部 (inside)", "外部 (outside)"]
-    cols = [max(text_w(r[k], NAT_FONT) for r in n.nat_table + [tuple(head)]) + 14 for k in range(3)]
+    head = NAT_TABLE_HEAD
+    cols = [max(text_w(r[k], NAT_FONT) for r in n.nat_table + [tuple(head)]) + 14 for k in range(len(head))]
     return sum(cols), cols
 
 
 def _nat_tables(layout) -> tuple[list[str], list[tuple[float, float, float, float]]]:
     """NAT 変換表: NAT をする機器の横に小さな表を置き、点線で機器と結ぶ。
-    表は 種別 / 内部 (inside local) / 外部 (inside global) の3列 (教科書の NAT テーブルの形)。
+    表は 種別 / 向き / 内部 (inside local) / 外部 (inside global) の4列 (教科書の NAT テーブルの形)。
     置き場所は機器の右・左・下・上の順に、機器の箱・線・ラベルと重ならない所を選ぶ。"""
     parts: list[str] = []
     rects: list[tuple[float, float, float, float]] = []
@@ -175,7 +178,7 @@ def _nat_tables(layout) -> tuple[list[str], list[tuple[float, float, float, floa
         title = n.label.split("\n")[0]
         parts.append(f'<text x="{x + 7:.1f}" y="{y + 13:.1f}" font-size="{NAT_FONT}" font-weight="700" '
                      f'fill="#ffffff">NAT 変換 ({_esc(title)})</text>')
-        head = ("種別", "内部 (inside)", "外部 (outside)")
+        head = NAT_TABLE_HEAD
         for ri, row in enumerate([head] + list(n.nat_table)):
             ry = y + NAT_ROW_H * (ri + 1) + 2
             if ri:
