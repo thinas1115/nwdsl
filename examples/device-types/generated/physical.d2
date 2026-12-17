@@ -39,6 +39,7 @@ s_hq: "本社" {
   n_acc01: "acc01\nCatalyst 1000" {class: role-l2switch; width: 180}
   n_ap01: "ap01\nCatalyst 9120" {class: role-other}
   n_pc01: "pc01\n事務用 PC" {class: role-client}
+  n_pc02: "pc02\n無線ノート PC" {class: role-client}
 }
 
 n_internet: "　インターネット　" {class: node-cloud}
@@ -55,3 +56,4 @@ s_hq.n_core01 -- s_hq.n_wlc01 {class: edge-lan-cable; source-arrowhead.label: "G
 s_hq.n_core01 -- s_hq.n_acc01 {class: edge-lan-cable; source-arrowhead.label: "Gi1/0/2"; target-arrowhead.label: "Gi1/0/1"}
 s_hq.n_acc01 -- s_hq.n_ap01 {class: edge-lan-cable; source-arrowhead.label: "Gi1/0/2"; target-arrowhead.label: "Gi0"}
 s_hq.n_acc01 -- s_hq.n_pc01 {class: edge-lan-cable; source-arrowhead.label: "Gi1/0/3"; target-arrowhead.label: "eth0"}
+s_hq.n_ap01 -- s_hq.n_pc02: "SSID corp" {class: edge-wireless; source-arrowhead.label: "Radio0"; target-arrowhead.label: "wlan0"}

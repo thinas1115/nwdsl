@@ -63,6 +63,7 @@ devices:
       - {name: Te1/0/3, description: ディストリ01へ}
       - {name: Te1/0/4, description: ディストリ02へ}
       - {name: Te1/0/5, description: サーバSWへ}
+      - {name: Te1/0/6, description: コア間リンク (Po1 メンバ)}
       - {name: Vlan10, description: サーバセグメントGW, ipv4: 10.1.10.2/24, segment: hq-server, fhrp: {protocol: hsrp, vip: 10.1.10.1, role: active, group: 10, priority: 110}}
       - {name: Vlan20, description: クライアントセグメントGW, ipv4: 10.1.20.2/24, segment: hq-client, fhrp: {protocol: hsrp, vip: 10.1.20.1, role: active, group: 20, priority: 110}}
   - id: hq-core02
@@ -76,6 +77,7 @@ devices:
       - {name: Te1/0/3, description: ディストリ01へ}
       - {name: Te1/0/4, description: ディストリ02へ}
       - {name: Te1/0/5, description: サーバSWへ}
+      - {name: Te1/0/6, description: コア間リンク (Po1 メンバ)}
       - {name: Vlan10, description: サーバセグメントGW, ipv4: 10.1.10.3/24, segment: hq-server, fhrp: {protocol: hsrp, vip: 10.1.10.1, role: standby, group: 10, priority: 100}}
       - {name: Vlan20, description: クライアントセグメントGW, ipv4: 10.1.20.3/24, segment: hq-client, fhrp: {protocol: hsrp, vip: 10.1.20.1, role: standby, group: 20, priority: 100}}
 
@@ -190,11 +192,12 @@ links:
   - {type: lan-cable, endpoints: ["hq-rt02:Gi0/0/1", "hq-fw02:eth1/1"]}
 
   # FW → コア
-  - {type: lan-cable, endpoints: ["hq-fw01:eth1/2", "hq-core01:Te1/0/1"]}
-  - {type: lan-cable, endpoints: ["hq-fw02:eth1/2", "hq-core02:Te1/0/1"]}
+  - {type: lan-cable, endpoints: ["hq-fw01:eth1/2", "hq-core01:Te1/0/1"], speed: 10G, media: SMF}
+  - {type: lan-cable, endpoints: ["hq-fw02:eth1/2", "hq-core02:Te1/0/1"], speed: 10G, media: SMF}
 
   # コア間 + コア → ディストリ (フルメッシュ)
-  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/2", "hq-core02:Te1/0/2"]}
+  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/2", "hq-core02:Te1/0/2"], lag: Po1, speed: 10G, media: DAC}
+  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/6", "hq-core02:Te1/0/6"], lag: Po1, speed: 10G, media: DAC}
   - {type: lan-cable, endpoints: ["hq-core01:Te1/0/3", "hq-dist01:Te1/1/1"], vlan: {mode: trunk, vlans: "10,20", native: 999}}
   - {type: lan-cable, endpoints: ["hq-core02:Te1/0/3", "hq-dist01:Te1/1/2"], vlan: {mode: trunk, vlans: "10,20", native: 999}}
   - {type: lan-cable, endpoints: ["hq-core01:Te1/0/4", "hq-dist02:Te1/1/1"], vlan: {mode: trunk, vlans: "10,20", native: 999}}

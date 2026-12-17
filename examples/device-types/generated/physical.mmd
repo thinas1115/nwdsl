@@ -10,6 +10,7 @@ flowchart TB
     acc01["acc01<br>Catalyst 1000"]
     ap01["ap01<br>Catalyst 9120"]
     pc01["pc01<br>事務用 PC"]
+    pc02["pc02<br>無線ノート PC"]
   end
   internet(("インターネット"))
   internet ---|"ISP-A 光インターネット 1G<br>(Gi0/0/0)"| rt01
@@ -22,6 +23,7 @@ flowchart TB
   core01 --- acc01
   acc01 --- ap01
   acc01 --- pc01
+  ap01 ---|"SSID corp"| pc02
 
   classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
   classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
@@ -41,6 +43,7 @@ flowchart TB
   class lb01,web01,web02,wlc01,ap01 role_other
   class core01 role_l3switch
   class acc01 role_l2switch
-  class pc01 role_client
+  class pc01,pc02 role_client
   linkStyle 0 stroke:#1a73e8,stroke-width:4px
   linkStyle 1,2,3,4,5,6,7,8,9 stroke:#4a4a4a,stroke-width:2px
+  linkStyle 10 stroke:#5f6368,stroke-width:1.5px,stroke-dasharray:2 4

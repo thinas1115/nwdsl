@@ -33,7 +33,7 @@ s_hq: "本社" {
   n_hq_rt02: "hq-rt02\nCisco ISR4451" {class: role-router}
   n_hq_fw01: "hq-fw01\nPalo Alto PA-3410" {class: role-firewall; width: 180}
   n_hq_fw02: "hq-fw02\nPalo Alto PA-3410" {class: role-firewall}
-  n_hq_core01: "hq-core01\nCatalyst 9500" {class: role-l3switch; width: 360}
+  n_hq_core01: "hq-core01\nCatalyst 9500" {class: role-l3switch; width: 450}
   n_hq_core02: "hq-core02\nCatalyst 9500" {class: role-l3switch; width: 270}
   n_hq_dist01: "hq-dist01\nCatalyst 9300" {class: role-l3switch; width: 180}
   n_hq_dist02: "hq-dist02\nCatalyst 9300" {class: role-l3switch; width: 180}
@@ -59,9 +59,10 @@ n_internet -- lbl_1 {class: edge-wan-circuit}
 lbl_1 -- s_hq.n_hq_rt02 {class: edge-wan-circuit}
 s_hq.n_hq_rt01 -- s_hq.n_hq_fw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "eth1/1"}
 s_hq.n_hq_rt02 -- s_hq.n_hq_fw02 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "eth1/1"}
-s_hq.n_hq_fw01 -- s_hq.n_hq_core01 {class: edge-lan-cable; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"}
-s_hq.n_hq_fw02 -- s_hq.n_hq_core02 {class: edge-lan-cable; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"}
-s_hq.n_hq_core01 -- s_hq.n_hq_core02 {class: edge-lan-cable; source-arrowhead.label: "Te1/0/2"; target-arrowhead.label: "Te1/0/2"}
+s_hq.n_hq_fw01 -- s_hq.n_hq_core01: "10G SMF" {class: edge-lan-cable; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"}
+s_hq.n_hq_fw02 -- s_hq.n_hq_core02: "10G SMF" {class: edge-lan-cable; source-arrowhead.label: "eth1/2"; target-arrowhead.label: "Te1/0/1"}
+s_hq.n_hq_core01 -- s_hq.n_hq_core02: "10G DAC" {class: edge-lan-cable; source-arrowhead.label: "Te1/0/2"; target-arrowhead.label: "Te1/0/2"}
+s_hq.n_hq_core01 -- s_hq.n_hq_core02 {class: edge-lan-cable; source-arrowhead.label: "Te1/0/6"; target-arrowhead.label: "Te1/0/6"}
 s_hq.n_hq_core01 -- s_hq.n_hq_dist01 {class: edge-lan-cable; source-arrowhead.label: "Te1/0/3"; target-arrowhead.label: "Te1/1/1"}
 s_hq.n_hq_core02 -- s_hq.n_hq_dist01 {class: edge-lan-cable; source-arrowhead.label: "Te1/0/3"; target-arrowhead.label: "Te1/1/2"}
 s_hq.n_hq_core01 -- s_hq.n_hq_dist02 {class: edge-lan-cable; source-arrowhead.label: "Te1/0/4"; target-arrowhead.label: "Te1/1/1"}

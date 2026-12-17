@@ -23,53 +23,63 @@
 
 ## 構成図の例
 
-以下はすべて `examples/` の YAML から生成した図そのもの。表現はどれも YAML に書いたときだけ出るので、要らない図には何も足されない。
+以下はすべて `examples/` の YAML から生成した図そのもの。表現はどれも YAML に書いたときだけ出るので、要らない図には何も足されない。図の種類ごとに、その図で見せる表現と書き方を添える。
 
-### 物理構成図
+### 物理構成図: 拠点と回線
 
-拠点ごとに機器を囲み、構内の配線は IF 名付きの細線、キャリア回線は青の太線で描く。回線は番号札を付け、事業者・サービス・帯域・IF を図の下の対応表にまとめる。
+拠点ごとに機器を囲み、キャリア回線は青の太線で描く。回線には番号札を付け、事業者・サービス・帯域・IF を図の下の対応表にまとめる。
 
-書き方: `links[].type: lan-cable / wan-circuit`、`circuits`(回線契約)　出典: [sample-corp](examples/sample-corp/)
+書き方: `links[].type: wan-circuit`、`circuits`(回線契約)　出典: [sample-corp](examples/sample-corp/)
 
 ![全社物理構成図](examples/sample-corp/generated-svg/physical-all.svg)
 
-### 機器の種別とセキュリティゾーン
+### 物理構成図: 構内の配線
 
-機器の箱の左端に種別のアイコンを付け、配色も種別で分ける。FW の IF に付けたゾーンは、そこからつながる機器を点線で囲んで示す。
+構内の配線は IF 名付きの細線で描き、速度・媒体(`10G SMF`)を線に添える。LAG はメンバー線を楕円で束ねて `Po1 ×2` と書き、トランクのポートには `Trunk` の印を付ける(VLAN 番号は L2 構成図に出す)。冗長ペアは同じ段に横並びにする。
 
-書き方: `devices[].role`、`zones` と `interfaces[].zone`　出典: [device-types](examples/device-types/)
+書き方: `links[].type: lan-cable`、`speed` / `media`、`lag`、`vlan`、`devices[].redundancy_group`　出典: [complex-lan](examples/complex-lan/)
 
-![機器種別とセキュリティゾーンの物理構成図](examples/device-types/generated-svg/physical.svg)
+![本社 物理構成図](examples/complex-lan/generated-svg/hq-physical.svg)
 
-### 論理構成図
+### 物理構成図: 機器の種別・無線・セキュリティゾーン
 
-IF の IP アドレスとセグメントを出し、BGP の AS や OSPF のエリアはルーティングの範囲として面や帯で塗る。ネイバー関係は網を経由する緑の破線、静的経路はネクストホップへの橙の矢印(副系は破線)、NAT は IF の inside / outside と機器横の変換表で示す。
+機器の箱の左端に種別のアイコンを付け、配色も種別で分ける。無線 LAN は AP と端末を点線で結び、SSID を添える。FW の IF に付けたゾーンは、そこからつながる機器を点線で囲んで示す。
 
-書き方: `domains`、`links[].type: logical` と `via`、`devices[].static_routes`、`devices[].nat_rules` と `interfaces[].nat`　出典: [sample-corp](examples/sample-corp/)
+書き方: `devices[].role`、`links[].type: wireless`、`zones` と `interfaces[].zone`　出典: [device-types](examples/device-types/)
 
-![全社論理構成図](examples/sample-corp/generated-svg/logical-all.svg)
-
-拠点ごとに異なる IGP を BGP で束ねる構成も、プロトコルごとの範囲で描ける。
-
-出典: [routing-domains](examples/routing-domains/)
-
-![ルーティングドメインの論理構成図](examples/routing-domains/generated-svg/logical-all.svg)
-
-### ゲートウェイ冗長(HSRP / VRRP)
-
-VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点線の楕円)として描き、各ゲートウェイの IF 端に実 IP・Active / Standby・優先度を添える。
-
-書き方: `interfaces[].fhrp`　出典: [complex-lan](examples/complex-lan/)
-
-![HSRP の仮想ゲートウェイとゾーンを含む論理構成図](examples/complex-lan/generated-svg/logical-all.svg)
+![機器種別・無線・ゾーンの物理構成図](examples/device-types/generated-svg/physical.svg)
 
 ### L2 構成図(VLAN)
 
-スイッチ間のトランクの許可 VLAN・ネイティブ VLAN と、アクセスポートの VLAN を IF 名に添える。物理図ではトランクと分かる印だけにとどめる。
+物理図と同じ配線に、トランクの許可 VLAN・ネイティブ VLAN と、アクセスポートの VLAN を添える。
 
 書き方: `links[].vlan`、ビューに `show_vlans: true`　出典: [complex-lan](examples/complex-lan/)
 
 ![本社 L2 構成図](examples/complex-lan/generated-svg/hq-l2.svg)
+
+### 論理構成図: ルーティング・静的経路・NAT
+
+IF の IP アドレスとセグメントを出し、セグメントに属するサーバはセグメントの下にぶら下げる。BGP の AS はルーティングの範囲として面で囲み、ネイバー関係は網を経由する緑の破線で描く。静的経路はネクストホップへの橙の矢印(副系は破線)、NAT は IF の inside / outside と機器横の変換表で示す。
+
+書き方: `segments`、`domains`、`links[].type: logical` と `via`、`devices[].static_routes`、`devices[].nat_rules` と `interfaces[].nat`　出典: [sample-corp](examples/sample-corp/)
+
+![全社論理構成図](examples/sample-corp/generated-svg/logical-all.svg)
+
+### 論理構成図: ルーティングドメイン
+
+OSPF のエリアや EIGRP・IS-IS・RIP のように IF 単位で決まる範囲は、線に沿った帯で塗る。拠点ごとに異なる IGP を BGP で束ねる構成の例。
+
+書き方: `domains`(`members` に `"機器ID:IF名"`、または `links[].domain`)　出典: [routing-domains](examples/routing-domains/)
+
+![ルーティングドメインの論理構成図](examples/routing-domains/generated-svg/logical-all.svg)
+
+### 論理構成図: ゲートウェイ冗長(HSRP / VRRP)とゾーン
+
+VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点線の楕円)として描き、各ゲートウェイの IF 端に実 IP・Active / Standby・優先度を添える。セキュリティゾーンは論理図にも出る。
+
+書き方: `interfaces[].fhrp`、`zones`　出典: [complex-lan](examples/complex-lan/)
+
+![HSRP の仮想ゲートウェイとゾーンを含む論理構成図](examples/complex-lan/generated-svg/logical-all.svg)
 
 ### WAN 概要図とトンネル
 
@@ -79,9 +89,15 @@ VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点
 
 ![全社WAN概要図](examples/sample-corp/generated-svg/wan-overview.svg)
 
+論理図では、トンネルを拠点のルータから網を経由する管として描く。
+
+出典: [two-site-ipsec](examples/two-site-ipsec/)
+
+![インターネット VPN の論理構成図](examples/two-site-ipsec/generated-svg/logical-all.svg)
+
 ### 通信経路図(正常時・障害時)
 
-指定した経路を赤の太線とホップ番号で強調し、ホップごとに経路を決めたプロトコルと理由を添える。障害時の図は、障害箇所に ✕ を付け、正常時の経路を薄く併記する。
+指定した経路を赤の太線とホップ番号で強調し、ホップごとに経路を決めたプロトコルと理由を添える。障害時の図は、障害箇所に ✕ を付け、正常時の経路を薄く併記する。経路に関係しない機器は薄く描く。
 
 書き方: `paths`(`hops`、`failure`、`fallback_of`)、ビューに `type: path`　出典: [sample-corp](examples/sample-corp/)
 
@@ -94,6 +110,33 @@ VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点
 出典: [branch-20](examples/branch-20/)
 
 ![20拠点 WAN概要図](examples/branch-20/generated-svg/wan-overview.svg)
+
+### 表現の一覧
+
+| 図 | 表現 | 書き方 | 例 |
+|---|---|---|---|
+| 共通 | 機器種別のアイコンと配色 | `devices[].role` | 機器の種別・無線・ゾーン |
+| 共通 | 冗長ペアの横並び | `devices[].redundancy_group` | 構内の配線 |
+| 共通 | セキュリティゾーンの囲み | `zones`、`interfaces[].zone` | 機器の種別・無線・ゾーン、ゲートウェイ冗長 |
+| 物理 | キャリア回線の番号札と対応表 | `links[].type: wan-circuit`、`circuits` | 拠点と回線 |
+| 物理 | 構内配線と IF 名 | `links[].type: lan-cable` | 構内の配線 |
+| 物理 | 速度・媒体 | `links[].speed` / `media` | 構内の配線 |
+| 物理 | LAG(Port-channel) | `links[].lag` | 構内の配線 |
+| 物理 | トランクの印 | `links[].vlan` | 構内の配線 |
+| 物理 | 無線 LAN | `links[].type: wireless` | 機器の種別・無線・ゾーン |
+| L2 | 許可 VLAN・ネイティブ VLAN・アクセス VLAN | `links[].vlan`、`show_vlans: true` | L2 構成図 |
+| 論理 | IF の IP とセグメント、配下のサーバ | `interfaces[].ipv4` / `segment`、`segments` | ルーティング・静的経路・NAT |
+| 論理 | ルーティングの範囲(面・帯) | `domains` | ルーティング・静的経路・NAT、ルーティングドメイン |
+| 論理 | ネイバー関係(網経由) | `links[].type: logical`、`via` | ルーティング・静的経路・NAT |
+| 論理 | 静的経路(主系・副系) | `devices[].static_routes` | ルーティング・静的経路・NAT |
+| 論理 | NAT の inside / outside と変換表 | `devices[].nat_rules`、`interfaces[].nat` | ルーティング・静的経路・NAT |
+| 論理 | 仮想ゲートウェイ(HSRP / VRRP) | `interfaces[].fhrp` | ゲートウェイ冗長 |
+| 物理・論理・概要 | トンネルの管 | `links[].type: tunnel` | WAN 概要図とトンネル |
+| 概要 | 拠点を畳む | `collapse_sites: true` | WAN 概要図とトンネル |
+| 経路 | 経路の強調・障害の ✕・正常時の併記 | `paths`、`type: path` | 通信経路図 |
+| 共通 | 拠点を絞った詳細図 | `include_sites` / `exclude_sites` | 構内の配線、L2 構成図 |
+| 共通 | ダウン中の接続(赤破線と ✕) | `links[].status: down` | [リファレンス](docs/reference.md) |
+| 共通 | 図の注記 | `views[].note` | [リファレンス](docs/reference.md) |
 
 ---
 
@@ -192,8 +235,8 @@ playground のサンプル選択にも同じものが並ぶ。
 | [hq-dc-cloud](examples/hq-dc-cloud/) | 3拠点10台 | 本社・DC・AWS のハイブリッド構成(広域イーサネット + Direct Connect + VPN バックアップ) |
 | [routing-domains](examples/routing-domains/) | 4拠点8台 | 拠点ごとに OSPF / EIGRP / IS-IS / RIP、拠点間は BGP |
 | [static-routes](examples/static-routes/) | 3拠点3台 | 静的経路の出口と主系・副系(フローティング) |
-| [device-types](examples/device-types/) | 1拠点10台 | 機器種別のアイコン、FW のセキュリティゾーン、無線 LAN |
-| [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段 LAN(FW・コア冗長 → ディストリ → アクセス、DMZ)、HSRP、ゾーン、L2 構成図 |
+| [device-types](examples/device-types/) | 1拠点11台 | 機器種別のアイコン、FW のセキュリティゾーン、無線 LAN |
+| [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段 LAN(FW・コア冗長 → ディストリ → アクセス、DMZ)、LAG、HSRP、ゾーン、L2 構成図 |
 | [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク(東西 DR ハブ + モバイル閉域網バックアップ) |
 | [scale-50](examples/scale-50/) | 3拠点50台 | 規模の検証(本社29台の多段構成) |
 | [stress/](examples/stress/) | 合成4種 | 描画の限界検証(leaf-spine / リング / 多拠点 / LAG) |

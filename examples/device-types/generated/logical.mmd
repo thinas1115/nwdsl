@@ -7,6 +7,7 @@ flowchart TB
     web02["web02<br>公開 Web<br>eth0: 192.168.10.12/24"]
     core01["core01<br>Catalyst 9300<br>Vlan20: 10.1.20.1/24"]
     pc01["pc01<br>事務用 PC"]
+    pc02["pc02<br>無線ノート PC"]
     seg__dmz(["DMZ<br>VLAN 10 / 192.168.10.0/24"])
     seg__office(["事務LAN<br>VLAN 20 / 10.1.20.0/24"])
   end
@@ -16,6 +17,7 @@ flowchart TB
   seg__dmz --- lb01
   core01 --- seg__office
   seg__office --- pc01
+  seg__office --- pc02
   seg__dmz --- web01
   seg__dmz --- web02
 
@@ -35,7 +37,7 @@ flowchart TB
   class fw01 role_firewall
   class lb01,web01,web02 role_other
   class core01 role_l3switch
-  class pc01 role_client
+  class pc01,pc02 role_client
   class seg__dmz,seg__office node_segment
   linkStyle 0,1 stroke:#4a4a4a,stroke-width:2px
-  linkStyle 2,3,4,5,6,7 stroke:#0f766e,stroke-width:1.5px
+  linkStyle 2,3,4,5,6,7,8 stroke:#0f766e,stroke-width:1.5px
