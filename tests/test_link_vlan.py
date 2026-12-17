@@ -35,8 +35,17 @@ def test_invalid(kw):
         LinkVlan(**kw)
 
 
-def test_physical_view_puts_vlan_above_lower_port():
-    graph = _view(load_document(LAN), "physical-all")
+def test_physical_view_only_marks_trunk():
+    graph = _view(load_document(LAN), "hq-physical")
+    e = next(e for e in graph.edges if {e.src, e.dst} == {"hq-core01", "hq-dist01"})
+    assert e.vlan_note == "Trunk"
+    srv = next(e for e in graph.edges if {e.src, e.dst} == {"hq-srv-sw01", "hq-srv01"})
+    assert srv.vlan_note is None  # access は物理図では書かない
+    assert "native" not in render_svg(graph)
+
+
+def test_l2_view_puts_vlans_above_lower_port():
+    graph = _view(load_document(LAN), "hq-l2")
     e = next(e for e in graph.edges if {e.src, e.dst} == {"hq-core01", "hq-dist01"})
     assert e.vlan_note == "Trunk VLAN 10,20 / native 999"
     assert e.label is None  # 線の中ほどには書かない (他の線と重ならないよう IF 名の上に置く)
@@ -46,7 +55,7 @@ def test_physical_view_puts_vlan_above_lower_port():
 
 def test_frozen_engines_ignore_vlan():
     from nwdsl.render_d2 import render_d2
-    d2 = render_d2(_view(load_document(LAN), "physical-all"))
+    d2 = render_d2(_view(load_document(LAN), "hq-l2"))
     assert "Trunk" not in d2
 
 

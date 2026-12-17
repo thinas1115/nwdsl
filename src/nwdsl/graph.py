@@ -297,7 +297,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     edge.emphasis = "failed"
                 if link.type == "lan-cable":
                     edge.lag = link.lag
-                    edge.vlan_note = vlan_label(link.vlan) if link.vlan else None
+                    # 物理図ではトランクと分かる程度 (「Trunk」)、L2 構成図 (show_vlans) で VLAN まで書く
+                    if link.vlan and view.show_vlans:
+                        edge.vlan_note = vlan_label(link.vlan)
+                    elif link.vlan and link.vlan.mode == "trunk":
+                        edge.vlan_note = "Trunk"
                 if link.type in ("lan-cable", "wireless"):
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
