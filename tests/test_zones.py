@@ -55,3 +55,19 @@ def test_unknown_zone_is_error():
     doc = load_document(TYPES)
     doc.devices[1].interfaces[0].zone = "nope"
     assert "ref.zone" in {i.code for i in validate_document(doc)}
+
+
+def test_zone_labels_do_not_hide_behind_boxes():
+    """ゾーン名のタブが機器の箱と重ならない (箱の裏に隠れない)。"""
+    import re
+    from nwdsl.svg_layout import layout_view
+    from nwdsl.render_svg import _zone_hulls
+    for path, vid in ((TYPES, "physical"), (TYPES, "logical"), (LAN, "hq-physical"), (LAN, "logical-all")):
+        graph = _view(path, vid)
+        lay = layout_view(graph)
+        _, labels = _zone_hulls(graph, lay)
+        for m in re.finditer(r'<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"',
+                             "".join(labels)):
+            x, y, w, h = map(float, m.groups())
+            for p in lay.placed.values():
+                assert not (x < p.x + p.w and p.x < x + w and y < p.y + p.h and p.y < y + h), (vid, p.node.id)

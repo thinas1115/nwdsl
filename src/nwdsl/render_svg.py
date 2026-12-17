@@ -776,16 +776,23 @@ def _zone_hulls(graph: RenderGraph, layout) -> list[str]:
             text = f"{name} ゾーン"
             lw, lh = text_w(text, 13) + 10, 18.0
             top = min(hull, key=lambda q: (q[1], q[0]))
-            # 枠線にまたがるタブとして置く (枠の中の機器の箱と重ねない)
-            lx, ly = min(x for x, y in hull if abs(y - top[1]) < 1) + 8, top[1] - lh / 2
-            x_first = lx
-            for k in range(24):  # 重なれば右へ、それでも駄目なら下へずらす
-                lx = x_first + (k % 8) * 12
-                rect = (lx, ly + (k // 8) * 10, lw, lh)
-                if not any(rect[0] < b[0] + b[2] and b[0] < rect[0] + lw and
-                           rect[1] < b[1] + b[3] and b[1] < rect[1] + lh for b in boxes + used):
-                    break
-            ly = rect[1]
+            # 枠線にまたがるタブとして置く。上辺に沿って右へ、だめなら下辺、上辺の外側、
+            # それでもだめなら左辺の外へ。機器の箱・IF 名・他のゾーン名とは重ねない
+            top_y = top[1]
+            left_x = min(x for x, y in hull if abs(y - top_y) < 1)
+            right_x = max(x for x, y in hull if abs(y - top_y) < 1)
+            xs = [left_x + 8 + k * 12 for k in range(int(max(0, right_x - left_x - lw - 16) // 12) + 1)]
+            bot_y = max(y for _, y in hull)
+            bl = min(x for x, y in hull if abs(y - bot_y) < 1)
+            br = max(x for x, y in hull if abs(y - bot_y) < 1)
+            xb = [bl + 8 + k * 12 for k in range(int(max(0, br - bl - lw - 16) // 12) + 1)]
+            cands = ([(x, top_y - lh / 2) for x in xs] + [(x, bot_y - lh / 2) for x in xb]
+                     + [(x, top_y - lh - 3) for x in xs]
+                     + [(left_x - lw - 4, top_y + k * 12) for k in range(6)])
+            lx, ly = next((c for c in cands
+                           if not any(c[0] < b[0] + b[2] and b[0] < c[0] + lw and
+                                      c[1] < b[1] + b[3] and b[1] < c[1] + lh for b in boxes + used)),
+                          cands[0])
             used.append((lx, ly, lw, lh))
             labels.append(f'<rect x="{lx:.1f}" y="{ly:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="4" '
                           f'fill="#ffffff" fill-opacity="0.9" stroke="{color}" stroke-width="1"/>')
@@ -942,7 +949,6 @@ def render_svg(graph: RenderGraph) -> str:
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True))
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
-    parts.extend(zone_label_parts)
     parts.extend(_lag_marks(layout))
     nat_parts, nat_rects = _nat_tables(layout)
     parts.extend(nat_parts)
@@ -950,6 +956,7 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))
+    parts.extend(zone_label_parts)  # ゾーン名は機器の箱より手前 (隠れないように)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '
         f'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
