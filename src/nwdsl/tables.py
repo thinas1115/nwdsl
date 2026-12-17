@@ -6,7 +6,7 @@ links から逆引きしており、図と表の不整合が構造的に起き�
 
 from __future__ import annotations
 
-from .model import Document, PHYSICAL_LINK_TYPES, parse_endpoint
+from .model import Document, PHYSICAL_LINK_TYPES, parse_endpoint, vlan_label
 
 _ROLE_LABELS = {
     "router": "ルーター",
@@ -120,7 +120,12 @@ def links_table(doc: Document) -> str:
     rows = [[_LINK_TYPE_LABELS.get(l.type, l.type), l.endpoints[0], l.endpoints[1],
              l.circuit, domain_names.get(l.domain, l.domain), l.description]
             for l in doc.links]
-    return _table(["種別", "端点1", "端点2", "回線", "ドメイン", "備考"], rows)
+    headers = ["種別", "端点1", "端点2", "回線", "ドメイン", "備考"]
+    if any(l.vlan for l in doc.links):  # VLAN を書いた構成だけ列を足す (既存の表は変えない)
+        headers.insert(5, "VLAN")
+        for row, l in zip(rows, doc.links):
+            row.insert(5, vlan_label(l.vlan) if l.vlan else None)
+    return _table(headers, rows)
 
 
 def segments_table(doc: Document) -> str:

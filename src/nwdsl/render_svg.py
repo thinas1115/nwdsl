@@ -280,11 +280,15 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
         if plabel:
             x, y, text = plabel
             lines = text.split("\n")
-            # 1行目は IF 名 (斜体)。2行目以降は GW 冗長の実IP・役割 (正体・濃い色)
+            # IF 名は斜体の灰色。添え書き (GW 冗長の実IP・役割、配線の VLAN) は太字の色付き。
+            # 下向き (src) は IF 名が1行目、上向き (dst) は IF 名が最終行
             y0 = y - 5 - (len(lines) - 1) * PORT_LINE_H if above else y + 13
+            if_line = len(lines) - 1 if above else 0
+            note_color = VLAN_COLOR if r.edge.type == "lan-cable" else FHRP_COLOR
+            ifname = r.edge.dst_label if above else r.edge.src_label
             for i, line in enumerate(lines):
-                style = ('font-style="italic" fill="#5f6368"' if i == 0
-                         else 'font-weight="600" fill="#00695c"')
+                style = ('font-style="italic" fill="#5f6368"' if i == if_line and line == ifname
+                         else f'font-weight="600" fill="{note_color}"')
                 parts.append(
                     f'<text x="{x + 4:.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
                     f'{style} opacity="{opacity}">{_esc(line)}</text>')
@@ -720,6 +724,7 @@ STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
 STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
 FHRP_LEGEND = "GW 冗長の仮想ゲートウェイ (VIP)"
 FHRP_COLOR = "#00695c"
+VLAN_COLOR = "#3949ab"   # 配線の VLAN (access / trunk)
 
 
 def _legend_names(graph: RenderGraph) -> list[str]:

@@ -195,22 +195,22 @@ links:
 
   # コア間 + コア → ディストリ (フルメッシュ)
   - {type: lan-cable, endpoints: ["hq-core01:Te1/0/2", "hq-core02:Te1/0/2"]}
-  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/3", "hq-dist01:Te1/1/1"]}
-  - {type: lan-cable, endpoints: ["hq-core02:Te1/0/3", "hq-dist01:Te1/1/2"]}
-  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/4", "hq-dist02:Te1/1/1"]}
-  - {type: lan-cable, endpoints: ["hq-core02:Te1/0/4", "hq-dist02:Te1/1/2"]}
+  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/3", "hq-dist01:Te1/1/1"], vlan: {mode: trunk, vlans: "10,20", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-core02:Te1/0/3", "hq-dist01:Te1/1/2"], vlan: {mode: trunk, vlans: "10,20", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/4", "hq-dist02:Te1/1/1"], vlan: {mode: trunk, vlans: "10,20", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-core02:Te1/0/4", "hq-dist02:Te1/1/2"], vlan: {mode: trunk, vlans: "10,20", native: 999}}
 
   # ディストリ → アクセス
-  - {type: lan-cable, endpoints: ["hq-dist01:Gi1/0/1", "hq-acc-1f01:Gi1/0/1"]}
-  - {type: lan-cable, endpoints: ["hq-dist01:Gi1/0/2", "hq-acc-1f02:Gi1/0/1"]}
-  - {type: lan-cable, endpoints: ["hq-dist02:Gi1/0/1", "hq-acc-2f01:Gi1/0/1"]}
-  - {type: lan-cable, endpoints: ["hq-dist02:Gi1/0/2", "hq-acc-2f02:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["hq-dist01:Gi1/0/1", "hq-acc-1f01:Gi1/0/1"], vlan: {mode: trunk, vlans: "20", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-dist01:Gi1/0/2", "hq-acc-1f02:Gi1/0/1"], vlan: {mode: trunk, vlans: "20", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-dist02:Gi1/0/1", "hq-acc-2f01:Gi1/0/1"], vlan: {mode: trunk, vlans: "20", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-dist02:Gi1/0/2", "hq-acc-2f02:Gi1/0/1"], vlan: {mode: trunk, vlans: "20", native: 999}}
 
   # コア → サーバSW → サーバ
-  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/5", "hq-srv-sw01:Te1/0/1"]}
-  - {type: lan-cable, endpoints: ["hq-core02:Te1/0/5", "hq-srv-sw01:Te1/0/2"]}
-  - {type: lan-cable, endpoints: ["hq-srv-sw01:Gi1/0/1", "hq-srv01:eno1"]}
-  - {type: lan-cable, endpoints: ["hq-srv-sw01:Gi1/0/2", "hq-srv02:eno1"]}
+  - {type: lan-cable, endpoints: ["hq-core01:Te1/0/5", "hq-srv-sw01:Te1/0/1"], vlan: {mode: trunk, vlans: "10", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-core02:Te1/0/5", "hq-srv-sw01:Te1/0/2"], vlan: {mode: trunk, vlans: "10", native: 999}}
+  - {type: lan-cable, endpoints: ["hq-srv-sw01:Gi1/0/1", "hq-srv01:eno1"], vlan: {mode: access, vlans: "10"}}
+  - {type: lan-cable, endpoints: ["hq-srv-sw01:Gi1/0/2", "hq-srv02:eno1"], vlan: {mode: access, vlans: "10"}}
 
   # DMZ
   - {type: lan-cable, endpoints: ["hq-fw01:eth1/3", "hq-dmz-sw01:Gi1/0/1"]}
@@ -246,6 +246,11 @@ views:
     title: 本社 物理構成図
     layers: [lan-cable, wan-circuit]
     include_sites: [hq]
+  - id: hq-l2
+    title: 本社 L2 構成図 (VLAN)
+    layers: [lan-cable]
+    include_sites: [hq]
+    show_vlans: true
   - id: logical-all
     title: 全社論理構成図
     layers: [logical]

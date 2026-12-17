@@ -47,6 +47,13 @@ def src_port_text(e: RenderEdge) -> Optional[str]:
     return e.src_label
 
 
+def dst_port_text(e: RenderEdge) -> Optional[str]:
+    """dst 側 (下側の機器) の端点ラベル。配線の VLAN は IF 名の上の行に書く。"""
+    if e.vlan_note:
+        return f"{e.vlan_note}\n{e.dst_label}" if e.dst_label else e.vlan_note
+    return e.dst_label
+
+
 def port_text_w(text: str) -> float:
     return max(text_w(t, 10.5) for t in text.split("\n"))
 
@@ -253,10 +260,12 @@ class _Sub:
                     n_in = sum(1 for e in self.edges if e.dst == nid)
                     # 端点IF名ラベルが隣同士で重ならないよう、ポート間隔をラベル幅以上にする
                     lbls = [src_port_text(e) for e in self.edges if e.src == nid and e.src_label]
-                    lbls += [e.dst_label for e in self.edges if e.dst == nid and e.dst_label]
+                    lbls += [dst_port_text(e) for e in self.edges
+                             if e.dst == nid and dst_port_text(e)]
                     pitch = max([PORT_MIN] + [port_text_w(t) + 14 for t in lbls])
                     slots = max(n_out, n_in, 1)
-                    if any(e.src == nid and e.src_note for e in self.edges):
+                    if any((e.src == nid and e.src_note) or (e.dst == nid and e.vlan_note)
+                           for e in self.edges):
                         slots += 1  # 実IP・役割の行は長いので、ポート間隔をラベル幅いっぱいにとる
                     widths[nid] = max(w, pitch * slots)
         # 同ランク辺で直結される隣接ペアは、IF名ラベルが収まるよう間隔を広げる
@@ -388,6 +397,7 @@ class _Sub:
         # その直上チャネルにラベル1行分の高さを足す (ポート名との重なり防止)
         labeled_ch: set[int] = set()
         top_extra: dict[int, float] = defaultdict(float)  # チャネル上端に足す高さ (複数行の端点ラベル)
+        bottom_extra: dict[int, float] = defaultdict(float)  # チャネル下端に足す高さ (配線の VLAN)
         for e, chain in chains:
             if e.type == "lan-cable" and (e.label or e.lag):
                 labeled_ch.add(max(rank[chain[0]], rank[chain[-1]]) - 1)
@@ -395,13 +405,16 @@ class _Sub:
             if text and rank[chain[0]] < rank[chain[-1]]:
                 top_extra[rank[chain[0]]] = max(top_extra[rank[chain[0]]],
                                                 (text.count("\n")) * PORT_LINE_H)
+            if e.vlan_note and rank[chain[0]] < rank[chain[-1]]:
+                low_ch = rank[chain[-1]] - 1
+                bottom_extra[low_ch] = max(bottom_extra[low_ch], PORT_LINE_H)
         row_y: dict[int, float] = {}
         y = 0.0
         for r in range(max_rank + 1):
             row_y[r] = y
             lanes = len(channel_lanes.get(r, []))
             extra = 26 if r in labeled_ch else 0
-            extra += top_extra.get(r, 0)
+            extra += top_extra.get(r, 0) + bottom_extra.get(r, 0)
             y += row_h.get(r, NODE_H) + max(CHANNEL_BASE + extra,
                                             30 + lanes * LANE_H + 16 + extra)
         ys = {nid: row_y[rank[nid]] for nid in list(self.nodes) + [n for r in rows
@@ -485,10 +498,13 @@ class _Sub:
                 routed.src_port_label = (pts[0][0], pts[0][1], text)
                 label_rects.append((pts[0][0] + 2, pts[0][1] + 2, port_text_w(text) + 4,
                                     13 + text.count("\n") * PORT_LINE_H))
-            if e.dst_label:
-                routed.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
-                label_rects.append((pts[-1][0] + 2, pts[-1][1] - 15,
-                                    text_w(e.dst_label, 10.5) + 4, 13))
+            # 配線の VLAN は下側の機器の IF 名の上に書く (dst が下側のときだけ)
+            dtext = (dst_port_text(e) if rank[chain[0]] < rank[chain[-1]] else e.dst_label)
+            if dtext:
+                n = dtext.count("\n")
+                routed.dst_port_label = (pts[-1][0], pts[-1][1], dtext)
+                label_rects.append((pts[-1][0] + 2, pts[-1][1] - 15 - n * PORT_LINE_H,
+                                    port_text_w(dtext) + 4, 13 + n * PORT_LINE_H))
             pending.append(routed)
         for routed in pending:  # ポート名を全て登録してから中央ラベルを置く
             place_label(routed)
@@ -527,6 +543,16 @@ class _Sub:
                         routed.dst_port_label = (rp[0], rp[1] + 15, lab_r)
                     else:
                         routed.src_port_label = rp
+                if e.vlan_note:
+                    # 横に直結する配線の VLAN は src 側の IF 名の下に書く
+                    sx, sy, st = routed.src_port_label or (
+                        (left.x + left.w, cy - 2, "") if left is sp
+                        else (right.x - text_w(e.vlan_note, 10.5) - 8, cy - 2, ""))
+                    if not st and right is sp:
+                        sx = right.x - text_w(e.vlan_note, 10.5) - 8
+                    elif right is sp:
+                        sx = min(sx, right.x - text_w(e.vlan_note, 10.5) - 8)
+                    routed.src_port_label = (sx, sy, f"{st}\n{e.vlan_note}" if st else e.vlan_note)
                 place_label(routed)
                 self.routed.append(routed)
                 continue

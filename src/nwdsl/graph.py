@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import FHRP_LABELS, Circuit, Document, Fhrp, View, parse_endpoint
+from .model import FHRP_LABELS, Circuit, Document, Fhrp, View, parse_endpoint, vlan_label
 
 
 @dataclass
@@ -50,6 +50,7 @@ class RenderEdge:
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
+    vlan_note: Optional[str] = None  # 配線の VLAN (内蔵SVGのみ。下側の機器の IF 名の上に添える)
 
 
 @dataclass
@@ -296,6 +297,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     edge.emphasis = "failed"
                 if link.type == "lan-cable":
                     edge.lag = link.lag
+                    # 物理図ではトランクと分かる程度 (「Trunk」)、L2 構成図 (show_vlans) で VLAN まで書く
+                    if link.vlan and view.show_vlans:
+                        edge.vlan_note = vlan_label(link.vlan)
+                    elif link.vlan and link.vlan.mode == "trunk":
+                        edge.vlan_note = "Trunk"
                 if link.type in ("lan-cable", "wireless"):
                     # IF名は各機器の接続点そばに分散配置する (平行エッジの中央ラベルの
                     # 衝突、複数WAN機器での端点ラベル密着を実測して選択)
@@ -814,10 +820,12 @@ def _bundle_parallel_cables(graph: RenderGraph) -> None:
             first = lag_first.setdefault(lkey, edge)
             if first is not edge and first.label == edge.label:
                 edge.label = None
+            if first is not edge and first.vlan_note == edge.vlan_note:
+                edge.vlan_note = None  # VLAN は Port-channel の設定なので代表1本にだけ書く
             bundled.append(edge)
             continue
         key = frozenset((edge.src, edge.dst))
-        if key in seen and seen[key].label != edge.label:
+        if key in seen and (seen[key].label, seen[key].vlan_note) != (edge.label, edge.vlan_note):
             bundled.append(edge)  # 説明の異なる平行配線は別々の線として描く
             continue
         ports.setdefault(key, {edge.src: [], edge.dst: []})

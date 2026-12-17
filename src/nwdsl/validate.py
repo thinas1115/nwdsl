@@ -114,6 +114,9 @@ def validate_document(doc: Document) -> list[Issue]:
             issues.append(Issue("error", "link.phys-attr-forbidden",
                                 f"link {label}: speed / media / lag は lan-cable のみ指定できます "
                                 "(wan-circuit の帯域は circuits[].bandwidth に書く)"))
+        if link.type != "lan-cable" and link.vlan is not None:
+            issues.append(Issue("error", "link.vlan-forbidden",
+                                f"link {label}: vlan (access / trunk) は lan-cable のみ指定できます"))
         if link.type == "lan-cable":
             if link.circuit is not None:
                 issues.append(Issue("error", "link.circuit-forbidden",
