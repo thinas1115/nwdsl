@@ -413,10 +413,12 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     if r.edge.directed or r.edge.type == "peering":
         mid = f"arrow-{color.lstrip('#')}"
         marker_ids.add(mid)
-        marker = f' marker-end="url(#{mid})"'
+        marker = f' marker-{"start" if r.edge.reverse_arrow else "end"}="url(#{mid})"'
         if r.edge.type == "peering" and not r.edge.directed:
             marker += f' marker-start="url(#{mid})"'
-    anim = ('<animate attributeName="stroke-dashoffset" from="32" to="0" '
+    # 線の流れも進行方向に合わせる (dst→src へ進むホップは逆向きに流す)
+    flow = 'from="0" to="32"' if r.edge.reverse_arrow else 'from="32" to="0"'
+    anim = (f'<animate attributeName="stroke-dashoffset" {flow} '
             'dur="1.2s" repeatCount="indefinite"/>') if animated else ""
     parts: list[str] = []
     if tube and not skip_tube:

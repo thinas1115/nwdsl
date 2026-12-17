@@ -20,18 +20,18 @@ flowchart TB
   end
   wide_ether(("広域Ethernet網"))
   internet(("インターネット"))
-  hq_rt01 -->|"① HSRP"| hq_sw01
+  hq_rt01 ---|"① HSRP"| hq_sw01
   hq_rt02 --- hq_sw01
   dc_rt01 -->|"④"| dc_core01
-  dc_fw01 -->|"⑤ 経路広報の切替でVPNへ"| dc_core01
+  dc_fw01 ---|"⑤ 経路広報の切替でVPNへ"| dc_core01
   dc_core01 --- dc_srvsw01
   dc_srvsw01 --- dc_srv01
   dc_srvsw01 --- dc_srv02
-  wide_ether -->|"② OSPF"| hq_rt01
+  wide_ether ---|"② OSPF"| hq_rt01
   wide_ether ---|"キャリアA 広域Ethernet 1G<br>(Gi0/0/0)"| hq_rt02
   wide_ether -->|"③"| dc_rt01
   dc_rt01 ---|"エクイニクス経由 AWS Direct Connect 専用線 1G<br>(Te0/0/3 - dx1)"| aws_vgw01
-  internet -->|"⑥ IPsec インターネット網経由"| dc_fw01
+  internet ---|"⑥ IPsec インターネット網経由"| dc_fw01
   dc_rt01 <-->|"BGP (DX上)"| aws_vgw01
   hq_sw01 --- seg__hq_users
   aws_vgw01 --- seg__aws_vpc_app

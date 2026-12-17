@@ -168,12 +168,14 @@ def test_path_view_overlay(doc):
     assert nodes["hq-rt02"].emphasis is None
     # 経路エッジ: ホップ順に directed + seq (internet クラウドを経由する2区間を含む)。
     # src/dst はレイアウトの向き付け(ADR-0005)を維持するため、ホップの進行方向と
-    # 逆向きになる区間があってもここでは入れ替えない (進行方向は seq/ラベルで示す)
+    # 逆向きになる区間があってもここでは入れ替えず、矢印だけを src 側に付ける (reverse_arrow)
     path_edges = sorted((e for e in g.edges if e.emphasis == "path"), key=lambda e: e.seq)
     assert [(e.src, e.dst) for e in path_edges] == [
         ("hq-rt02", "hq-sw01"), ("internet", "hq-rt02"),
         ("internet", "osk-rt01"), ("osk-rt01", "osk-sw01")]
     assert all(e.directed for e in path_edges)
+    # hq-sw01→hq-rt02→internet は下から上へ進むので矢印は src 側
+    assert [e.reverse_arrow for e in path_edges] == [True, True, False, False]
     assert "HSRP" in path_edges[0].label
     # 無効化された正常経路 (fallback_of) は disabled
     assert any(e.emphasis == "disabled" for e in g.edges)
@@ -311,6 +313,23 @@ def test_join_ports_compresses_common_prefix():
     assert _join_ports(["Gi0/23", "Gi0/24"]) == "Gi0/23,24"
     assert _join_ports(["Gi1/0/5", "Te1/1/1"]) == "Gi1/0/5,Te1/1/1"
     assert _join_ports(["Gi0/1", None]) is None
+
+
+def test_path_arrows_follow_hop_direction(doc):
+    """下から上へ進むホップも、矢印は進行方向 (次のホップ側) に付く。"""
+    from nwdsl.render_svg import render_svg
+    g = resolve_view(doc, _view(doc, "path-normal"))
+    first = next(e for e in g.edges if e.seq == 1)   # hq-sw01 → hq-rt01
+    assert (first.src, first.dst) == ("hq-rt01", "hq-sw01") and first.reverse_arrow
+    svg = render_svg(g)
+    assert svg.count('marker-start="url(#arrow-c5221f)"') == 2   # ①② (上向き)
+    assert svg.count('marker-end="url(#arrow-c5221f)"') == 2     # ③④ (下向き)
+    d2 = render_d2(g)
+    assert "s_hq.n_hq_rt01 <- s_hq.n_hq_sw01" in d2
+    assert "n_ipvpn <- lbl_" in d2
+    mmd = render_mermaid(g)
+    assert "hq_rt01 -->" not in mmd and "ipvpn -->|\"②" not in mmd  # Mermaid は逆向き矢印を付けない
+    assert "osk_rt01 -->|\"④\"| osk_sw01" in mmd
 
 
 def test_path_view_d2_output(doc):

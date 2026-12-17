@@ -258,9 +258,10 @@ def render_d2(graph: RenderGraph) -> str:
                 lbl_attrs.append('style.font-color: "#c5221f"')
                 lbl_attrs.append("style.bold: true")
             lines.append(f'{lkey}: "{_label(edge.label)}" {{{"; ".join(lbl_attrs)}}}')
-            tail = "->" if edge.directed else "--"
+            head = "<-" if edge.directed and edge.reverse_arrow else "--"
+            tail = "->" if edge.directed and not edge.reverse_arrow else "--"
             joined = "; ".join(attrs)
-            lines.append(f"{src} -- {lkey} {{{joined}}}")
+            lines.append(f"{src} {head} {lkey} {{{joined}}}")
             lines.append(f"{lkey} {tail} {dst} {{{joined}}}")
             continue
 
@@ -270,7 +271,10 @@ def render_d2(graph: RenderGraph) -> str:
         if not label_text and edge.domain and not edge.continuation:
             label_text = graph.domains.get(edge.domain)
         label = f': "{_label(label_text)}"' if label_text else ""
-        connector = "->" if edge.directed else ("<->" if edge.type == "peering" else "--")
+        if edge.directed:
+            connector = "<-" if edge.reverse_arrow else "->"
+        else:
+            connector = "<->" if edge.type == "peering" else "--"
         lines.append(f"{src} {connector} {dst}{label} {{{'; '.join(attrs)}}}")
 
     if graph.domains or graph.tunnels:
