@@ -84,8 +84,10 @@ L2REF = ROOT / "docs" / "reference" / "links" / "network.yaml"
 
 
 def test_l2_view_colors_vlans_and_drops_physical_details():
+    from nwdsl.graph import l2_svg_view
     doc = load_document(L2REF)
-    g = _view(doc, "l2")
+    raw = _view(doc, "l2")
+    g = l2_svg_view(raw)
     cables = [e for e in g.edges if e.type == "lan-cable"]
     assert all(e.label is None for e in cables)          # 速度・媒体は物理図だけ
     po = [e for e in cables if e.src_label == "Po1"]
@@ -94,8 +96,12 @@ def test_l2_view_colors_vlans_and_drops_physical_details():
     assert g.vlans == {10: "VLAN 10 サーバ", 20: "VLAN 20 社員", 30: "VLAN 30 無線ゲスト"}
     core = next(n for n in g.nodes if n.id == "core01")
     assert "Vlan10: 10.1.10.2/24" in core.label           # SVI を箱に出す
-    svg = render_svg(g)
+    svg = render_svg(raw)
     assert "VLAN 20 社員" in svg and "#e8710a" in svg       # 凡例と VLAN の色
+    # D2/Mermaid は凍結: 速度・媒体・LAG・SVI の行は従来どおり
+    fz = frozen_view(raw)
+    assert any(e.label and "10G" in e.label for e in fz.edges if e.type == "lan-cable")
+    assert "Vlan10" not in next(n for n in fz.nodes if n.id == "core01").label
 
 
 def test_physical_view_keeps_speed_and_lag():

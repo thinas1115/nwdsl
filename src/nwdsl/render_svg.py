@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
+from .graph import l2_svg_view, with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
 from .svg_layout import (ICON_W, NOTE_LINE_H, PORT_LINE_H, Placed, RoutedEdge, has_role_icon, layout_view,
                          nat_tag, port_text_w, text_w)
 
@@ -1161,7 +1161,7 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
 
 
 def render_svg(graph: RenderGraph) -> str:
-    graph = with_member_edges(graph)
+    graph = l2_svg_view(with_member_edges(graph))
     layout = layout_view(graph)
     w, h = layout.width, layout.height
     dmap = domain_colors(graph)
