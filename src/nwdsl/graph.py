@@ -408,6 +408,21 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     if ep_if is not None:
                         used_ifs.add((ep_node, ep_if))
 
+            # 箱に書き添える NAT の IF と、静的経路の出力 IF は、線が無くても IP を出す
+            # (NAT の行や静的経路の矢印が指す IF のアドレスが図から読めるように)
+            #   内蔵SVGだけの表現に伴う行なので、D2/Mermaid では落とす (ADR-0010)
+            extra_ifs: set[tuple[str, str]] = set()
+            if not circuits_shown:
+                for dev in doc.devices:
+                    if dev.id not in nodes:
+                        continue
+                    extra_ifs.update((dev.id, i.name) for i in dev.interfaces if i.nat)
+                    if "logical" in view.layers and not view.collapse_sites:
+                        for route in dev.static_routes:
+                            _, _, out_if = resolve_next_hop(doc, dev, route)
+                            if out_if:
+                                extra_ifs.add((dev.id, out_if))
+
             def _l3_visible(dev_id: str, intf) -> bool:
                 if not intf.ipv4:
                     return False
@@ -429,6 +444,12 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     ips = ips[:5] + [f"…他{len(ips) - 5}件"]
                 if ips:
                     node.label += "\n" + "\n".join(ips)
+                more = [f"{i.name}: {i.ipv4}" for i in dev.interfaces
+                        if i.ipv4 and (dev.id, i.name) in extra_ifs
+                        and not _l3_visible(dev.id, i)]
+                if more:
+                    node.label += "\n" + "\n".join(more)
+                    node.svg_only_lines += len(more)
                 # 経路図・回線を含む図には出さない (静的経路と同じく L3 の図だけ)
                 nat = _nat_lines(dev) if not circuits_shown else []
                 if nat:
