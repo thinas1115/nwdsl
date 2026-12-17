@@ -90,7 +90,7 @@ class RenderGraph:
     domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
     failure_points: list[FailurePointMark] = field(default_factory=list)  # 障害ポイント一覧図 (内蔵SVGのみ)
     vlans: dict[int, str] = field(default_factory=dict)  # L2 構成図の VLAN -> 凡例の表示名 (内蔵SVGのみ)
-    show_vlans: bool = False  # L2 構成図 (内蔵SVGでは l2_svg_view で物理の情報を落とす)
+    show_vlans: bool = False  # L2 構成図 (内蔵SVGでは VLAN ごとに線を色分け)
 
 
 _DOMAIN_PALETTE = ["#e8710a", "#0b8043", "#8430ce", "#00838f",
@@ -1023,31 +1023,6 @@ def _dedupe_duplicate_edges(graph: RenderGraph) -> None:
         seen.add(key)
         deduped.append(edge)
     graph.edges = deduped
-
-
-def l2_svg_view(graph: RenderGraph) -> RenderGraph:
-    """内蔵SVGの L2 構成図: 速度・媒体は物理図に任せて出さず、LAG は1本の論理ポート
-    (Port-channel) として描く (VLAN は Port-channel に設定するもので、メンバーの本数は
-    物理図の情報)。D2/Mermaid は凍結しているため従来どおり。"""
-    if not graph.show_vlans:
-        return graph
-    seen: set[tuple] = set()
-    kept: list[RenderEdge] = []
-    for edge in graph.edges:
-        if edge.type == "lan-cable":
-            if edge.lag:
-                key = (frozenset((edge.src, edge.dst)), edge.lag)
-                if key in seen:
-                    continue
-                seen.add(key)
-                vlan_note = edge.vlan_note or next(
-                    (e.vlan_note for e in graph.edges if e.lag == edge.lag and e.vlan_note
-                     and frozenset((e.src, e.dst)) == key[0]), None)
-                edge = replace(edge, src_label=edge.lag, dst_label=edge.lag, lag=None,
-                               vlan_note=vlan_note)
-            edge = replace(edge, label=None)
-        kept.append(edge)
-    return replace(graph, edges=kept)
 
 
 def _bundle_parallel_cables(graph: RenderGraph) -> None:

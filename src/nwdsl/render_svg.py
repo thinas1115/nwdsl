@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from .graph import l2_svg_view, with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
+from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
 from .svg_layout import (ICON_W, NOTE_LINE_H, PORT_LINE_H, Placed, RoutedEdge, has_role_icon, layout_view,
                          nat_tag, port_text_w, text_w)
 
@@ -466,10 +466,6 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     elif r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "affected", "disabled"):
         parts.append(f'<polyline points="{pts}" fill="none" stroke="{color}" '
                      f'stroke-width="{width}" opacity="{opacity}"{dash_attr}{marker}>{anim}</polyline>')
-    # VLAN の色の線は幅があるので、IF 名・VLAN の文字をその分だけ右へずらす
-    stripe_pad = ((len(r.edge.vlans) - 1) / 2 * VLAN_STRIPE_GAP
-                  if vmap and r.edge.vlans and r.edge.emphasis is None else 0.0)
-    horizontal = len(r.points) == 2 and abs(r.points[0][1] - r.points[1][1]) < 0.5
     # VLAN の色の線は幅があるので、IF 名・VLAN の文字をその分だけ右へずらす
     stripe_pad = ((len(r.edge.vlans) - 1) / 2 * VLAN_STRIPE_GAP
                   if vmap and r.edge.vlans and r.edge.emphasis is None else 0.0)
@@ -1166,7 +1162,7 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
 
 
 def render_svg(graph: RenderGraph) -> str:
-    graph = l2_svg_view(with_member_edges(graph))
+    graph = with_member_edges(graph)
     layout = layout_view(graph)
     w, h = layout.width, layout.height
     dmap = domain_colors(graph)

@@ -83,24 +83,20 @@ def test_vlan_ids_expand_and_limit():
 L2REF = ROOT / "docs" / "reference" / "links" / "network.yaml"
 
 
-def test_l2_view_colors_vlans_and_drops_physical_details():
-    from nwdsl.graph import l2_svg_view
+def test_l2_view_colors_vlans_and_keeps_physical_details():
     doc = load_document(L2REF)
-    raw = _view(doc, "l2")
-    g = l2_svg_view(raw)
+    g = _view(doc, "l2")
     cables = [e for e in g.edges if e.type == "lan-cable"]
-    assert all(e.label is None for e in cables)          # 速度・媒体は物理図だけ
-    po = [e for e in cables if e.src_label == "Po1"]
-    assert len(po) == 1 and po[0].lag is None             # LAG は1本の Port-channel として描く
-    assert po[0].vlans == [10, 20, 30]
+    assert any(e.label and "10G" in e.label for e in cables)   # 速度・媒体は L2 図でも出す
+    po = [e for e in cables if e.lag == "Po1"]
+    assert len(po) == 2 and all(e.vlans == [10, 20, 30] for e in po)  # LAG は束ねの楕円のまま
     assert g.vlans == {10: "VLAN 10 サーバ", 20: "VLAN 20 社員", 30: "VLAN 30 無線ゲスト"}
     core = next(n for n in g.nodes if n.id == "core01")
     assert "Vlan10: 10.1.10.2/24" in core.label           # SVI を箱に出す
-    svg = render_svg(raw)
+    svg = render_svg(g)
     assert "VLAN 20 社員" in svg and "#e8710a" in svg       # 凡例と VLAN の色
-    # D2/Mermaid は凍結: 速度・媒体・LAG・SVI の行は従来どおり
-    fz = frozen_view(raw)
-    assert any(e.label and "10G" in e.label for e in fz.edges if e.type == "lan-cable")
+    # D2/Mermaid は凍結: SVI の行は出さない
+    fz = frozen_view(g)
     assert "Vlan10" not in next(n for n in fz.nodes if n.id == "core01").label
 
 

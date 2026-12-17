@@ -321,9 +321,14 @@ class _Sub:
         for e in same_rank:
             labels = [t for t in (e.src_label, e.dst_label) if t]
             need = sum(text_w(t, 10.5) + 12 for t in labels) + 24
-            if e.vlan_note:  # VLAN は src 側の IF 名の下に書くので、その幅も間に収める
+            if e.vlan_note and e.lag:  # 横の LAG は「Po1 ×2 Trunk …」を間に書く
+                n = sum(1 for o in same_rank if o.lag == e.lag
+                        and frozenset((o.src, o.dst)) == frozenset((e.src, e.dst)))
+                need = max(need, text_w(f"{e.lag} ×{n} {e.vlan_note}", 11.5) + 24)
+            elif e.vlan_note:  # VLAN は src 側の IF 名の下に書くので、その幅も間に収める
                 need = max(need, text_w(e.vlan_note, 10.5) + 24)
-            pair_gap[frozenset((e.src, e.dst))] = max(X_GAP, need)
+            key = frozenset((e.src, e.dst))  # LAG メンバーなど同じペアの線は広い方に合わせる
+            pair_gap[key] = max(pair_gap.get(key, X_GAP), need)
 
         def gap(a: Optional[str], b: str) -> float:
             if a is None:
@@ -574,7 +579,9 @@ class _Sub:
                 # 同じペア間の平行線 (LAGメンバー等) は上下にずらして並べる
                 mem = pair_members[frozenset((e.src, e.dst))]
                 k = mem.index(si)
-                cy = left.y + left.h / 2 + (k - (len(mem) - 1) / 2) * 20
+                # L2 図の VLAN の色の線は幅があるので、IF 名が隣の線にかからないよう広げる
+                band = max(max(len(same_rank[m].vlans) - 1, 0) * 3.2 for m in mem)
+                cy = left.y + left.h / 2 + (k - (len(mem) - 1) / 2) * (20 + band)
                 pts = [(left.x + left.w, cy), (right.x, cy)]
                 if left is dp:
                     pts = list(reversed(pts))
