@@ -247,6 +247,17 @@ def validate_document(doc: Document) -> list[Issue]:
                                 f"仮想IP {vip} の Active が {len(actives)} 台です (1台にしてください): "
                                 + ", ".join(f"{d}={r}" for d, r in members)))
 
+    # ---- nat ----
+    for dev in doc.devices:
+        outside = [i for i in dev.interfaces if i.nat == "outside"]
+        if dev.nat_rules and not outside:
+            issues.append(Issue("warning", "nat.no-outside",
+                                f"device '{dev.id}': nat_rules があるのに nat: outside の IF がありません"))
+        for r in dev.nat_rules:
+            if r.type in ("static-nat", "static-napt") and "/" in r.inside and not r.inside.endswith("/32"):
+                issues.append(Issue("warning", "nat.inside-not-host",
+                                    f"device '{dev.id}': {r.type} の inside はアドレス1つで書いてください: {r.inside}"))
+
     # ---- static_routes ----
     from .graph import resolve_next_hop
     for dev in doc.devices:

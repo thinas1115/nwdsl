@@ -215,6 +215,14 @@
           "title": "Interfaces",
           "type": "array"
         },
+        "nat_rules": {
+          "description": "図で伝えたい NAT 変換。論理図で機器の箱に変換を書き添える",
+          "items": {
+            "$ref": "#/$defs/NatRule"
+          },
+          "title": "Nat Rules",
+          "type": "array"
+        },
         "static_routes": {
           "description": "図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう橙色の矢印 (宛先プレフィックス付き) として描かれる",
           "items": {
@@ -411,6 +419,23 @@
           "description": "所属セグメントID (segments を参照)",
           "title": "Segment"
         },
+        "nat": {
+          "anyOf": [
+            {
+              "enum": [
+                "inside",
+                "outside"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "NAT の内側/外側。論理図で IF の IP 一覧に (inside)/(outside) と添え、outside の IF を NAT の境界として示す",
+          "title": "Nat"
+        },
         "fhrp": {
           "anyOf": [
             {
@@ -576,6 +601,72 @@
         "endpoints"
       ],
       "title": "Link",
+      "type": "object"
+    },
+    "NatRule": {
+      "additionalProperties": false,
+      "description": "NAT の変換。構成図で伝えたい変換 (インターネット出口の PAT、公開サーバの静的 NAT・\nポートフォワード等) だけ書く。全ルールを並べるのはパラメータシートの役割。",
+      "properties": {
+        "type": {
+          "description": "pat=多対1 (送信元をまとめて変換) / static=1対1 / port-forward=宛先ポート転送",
+          "enum": [
+            "pat",
+            "static",
+            "port-forward"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "inside": {
+          "description": "変換前 (内側) のアドレス。pat はネットワーク (例: 10.1.0.0/16)、static / port-forward はアドレス (例: 10.1.10.5)",
+          "title": "Inside",
+          "type": "string"
+        },
+        "outside": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "変換後 (外側) のアドレス。pat で省略すると outside の IF のアドレスに変換する",
+          "title": "Outside"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "port-forward のポート (例: tcp/443)",
+          "title": "Port"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "補足 (表にのみ表示)",
+          "title": "Description"
+        }
+      },
+      "required": [
+        "type",
+        "inside"
+      ],
+      "title": "NatRule",
       "type": "object"
     },
     "NetworkMeta": {

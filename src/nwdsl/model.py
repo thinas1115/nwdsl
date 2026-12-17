@@ -8,9 +8,10 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from typing import Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 LinkType = Literal["lan-cable", "wireless", "wan-circuit", "logical", "tunnel"]
 DeviceRole = Literal[
@@ -75,11 +76,88 @@ class Fhrp(StrictModel):
         return v
 
 
+class NatRule(StrictModel):
+    """NAT の変換。構成図で伝えたい変換 (インターネット出口の動的 NAPT、公開サーバの静的 NAT・
+    静的 NAPT 等) だけ書く。全ルールを並べるのはパラメータシートの役割。
+
+    種別は「静的/動的」×「NAT (アドレスだけ変換)/NAPT (アドレスとポートを変換)」の4つ。
+    """
+
+    type: Literal["static-nat", "dynamic-nat", "static-napt", "dynamic-napt"] = Field(
+        description="static-nat=1対1で固定 (双方向) / dynamic-nat=外部アドレスのプールから都度割当 (内→外) / "
+                    "static-napt=外部アドレスの特定ポートを内部のサーバへ固定で変換 (外→内、公開サーバ) / "
+                    "dynamic-napt=多数の端末が1つの外部アドレスをポートで分けて共有 (内→外)")
+    inside: str = Field(description="内部 (変換前) のアドレス。dynamic-nat / dynamic-napt はネットワーク "
+                                    "(例: 10.1.0.0/16)、static-nat / static-napt はアドレス (例: 10.1.10.5)")
+    outside: Optional[str] = Field(
+        default=None,
+        description="外部 (変換後) のアドレス。dynamic-nat はプール (例: 203.0.113.20-203.0.113.29)。"
+                    "dynamic-napt / static-napt で省略すると outside の IF のアドレス")
+    port: Optional[str] = Field(default=None, description="static-napt の外部のポート (例: tcp/443)")
+    inside_port: Optional[int] = Field(
+        default=None, ge=1, le=65535,
+        description="static-napt の内部のポート番号。省略時は port と同じ (例: tcp/8080 を 80 へなら 80)")
+    description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
+
+    @field_validator("inside")
+    @classmethod
+    def _inside(cls, v: str) -> str:
+        try:
+            ipaddress.ip_network(v, strict=False)
+        except ValueError as exc:
+            raise ValueError(f"nat_rules.inside はアドレスかネットワーク (例: 10.1.0.0/16) で指定してください: {v}") from exc
+        return v
+
+    @field_validator("port")
+    @classmethod
+    def _port(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        m = re.fullmatch(r"(tcp|udp)/(\d{1,5})", v.strip().lower())
+        if not m or not 1 <= int(m.group(2)) <= 65535:
+            raise ValueError(f"nat_rules.port は プロトコル/番号 (例: tcp/443) で指定してください: {v}")
+        return f"{m.group(1)}/{int(m.group(2))}"
+
+    @model_validator(mode="after")
+    def _by_type(self) -> "NatRule":
+        out = self.outside
+        if self.type == "dynamic-nat":
+            if not out:
+                raise ValueError("dynamic-nat は outside に外部アドレスのプール (例: 203.0.113.20-203.0.113.29) が必要です")
+            parts = out.split("-")
+            try:
+                if len(parts) == 2 and "." not in parts[1]:  # 203.0.113.20-29 の略記
+                    parts[1] = parts[0].rsplit(".", 1)[0] + "." + parts[1]
+                for a in parts:
+                    ipaddress.ip_address(a.strip())
+                if len(parts) > 2:
+                    raise ValueError
+            except ValueError as exc:
+                raise ValueError(f"nat_rules.outside (dynamic-nat) はアドレスかプール "
+                                 f"(例: 203.0.113.20-203.0.113.29) で指定してください: {out}") from exc
+        elif out is not None:
+            try:
+                ipaddress.ip_address(out)
+            except ValueError as exc:
+                raise ValueError(f"nat_rules.outside は IPv4 アドレス (例: 203.0.113.10) で指定してください: {out}") from exc
+        if self.type == "static-nat" and not out:
+            raise ValueError("static-nat は outside (1対1で割り当てる外部アドレス) が必要です")
+        if self.type == "static-napt" and not self.port:
+            raise ValueError("static-napt は port (外部のポート。例: tcp/443) が必要です")
+        if self.type != "static-napt" and (self.port or self.inside_port):
+            raise ValueError("port / inside_port は static-napt だけで指定します")
+        return self
+
+
 class Interface(StrictModel):
     name: str = Field(description="インターフェース名 (機器内で一意。例: Gi0/0/1, eth0, Tunnel0)")
     description: Optional[str] = Field(default=None, description="用途説明")
     ipv4: Optional[str] = Field(default=None, description="IPv4アドレス (CIDR形式)")
     segment: Optional[str] = Field(default=None, description="所属セグメントID (segments を参照)")
+    nat: Optional[Literal["inside", "outside"]] = Field(
+        default=None,
+        description="NAT の内側/外側。論理図で IF の IP 一覧に (inside)/(outside) と添え、"
+                    "outside の IF を NAT の境界として示す")
     fhrp: Optional[Fhrp] = Field(
         default=None,
         description="ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を仮想ゲートウェイ (VIP) に束ね、"
@@ -136,6 +214,9 @@ class Device(StrictModel):
         default=None, description="冗長グループ名 (HSRP/VRRPペア・スタック等で同名を指定)")
     description: Optional[str] = Field(default=None, description="補足")
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
+    nat_rules: list[NatRule] = Field(
+        default_factory=list,
+        description="図で伝えたい NAT 変換。論理図で機器の箱に変換を書き添える")
     static_routes: list[StaticRoute] = Field(
         default_factory=list,
         description="図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう"

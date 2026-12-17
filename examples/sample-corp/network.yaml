@@ -39,14 +39,19 @@ devices:
       - name: Gi0/0/0
         description: インターネット回線 (IPsec用)
         ipv4: 203.0.113.10/29
+        nat: outside
       - name: Gi0/0/1
         description: コアSWへ (HSRP VIP 10.1.0.1)
         ipv4: 10.1.0.3/24
+        nat: inside
       - name: Tunnel0
         description: 大阪向けIPsecトンネル
         ipv4: 172.31.0.1/30
     static_routes:
       - {prefix: 0.0.0.0/0, next_hop: 203.0.113.9, description: インターネットへのデフォルトルート}
+    nat_rules:
+      - {type: dynamic-napt, inside: 10.1.0.0/16, description: 本社からインターネットへの通信}
+      - {type: static-napt, inside: 10.1.10.5, outside: 203.0.113.11, port: tcp/443, description: 公開Webサーバ (hq-srv01)}
   - id: hq-sw01
     site: hq
     role: l3switch

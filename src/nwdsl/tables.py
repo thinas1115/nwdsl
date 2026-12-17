@@ -161,6 +161,15 @@ def fhrp_table(doc: Document) -> str:
                    "役割", "プライオリティ"], rows)
 
 
+def nat_table(doc: Document) -> str:
+    from .graph import nat_table_rows
+    rows = []
+    for dev in doc.devices:
+        for (kind, direction, inside, out), r in zip(nat_table_rows(dev), dev.nat_rules):
+            rows.append([dev.id, kind, direction, inside, out, r.description])
+    return _table(["機器", "種別", "向き", "内部 (inside)", "外部 (outside)", "説明"], rows)
+
+
 _SECTIONS = [
     ("sites", "拠点一覧", sites_table),
     ("devices", "機器一覧", devices_table),
@@ -170,6 +179,7 @@ _SECTIONS = [
     ("segments", "セグメント一覧", segments_table),
     ("routes", "静的経路一覧", static_routes_table),
     ("fhrp", "ゲートウェイ冗長一覧", fhrp_table),
+    ("nat", "NAT 変換一覧", nat_table),
 ]
 
 SECTION_IDS = [s[0] for s in _SECTIONS]
@@ -186,6 +196,8 @@ def render_tables(doc: Document, sections: list[str] | None = None) -> str:
             continue  # 静的経路の無い構成では既定の出力に空の表を出さない
         if sec_id == "fhrp" and not sections and not any(
                 i.fhrp for d in doc.devices for i in d.interfaces):
+            continue
+        if sec_id == "nat" and not sections and not any(d.nat_rules for d in doc.devices):
             continue
         if sec_id in selected:
             parts.append(f"## {title}\n\n{fn(doc)}")

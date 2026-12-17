@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
-from .svg_layout import PORT_LINE_H, Placed, RoutedEdge, layout_view, port_text_w, text_w
+from .svg_layout import nat_tag, PORT_LINE_H, Placed, RoutedEdge, layout_view, port_text_w, text_w, NOTE_LINE_H
 
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
@@ -14,6 +14,7 @@ _ROLE_FILL = {
     "client": ("#fef7e0", "#b06000"),
 }
 STATIC_COLOR = "#e8710a"
+NAT_COLOR = "#ad1457"  # 機器の箱に書き添える NAT の行
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
     "wireless": ("#5f6368", 1.6, "2 4"),
@@ -98,11 +99,146 @@ def _node_svg(p: Placed) -> list[str]:
     y0 = p.y + p.h / 2 - (total - 1) * 8
     for i, line in enumerate(lines):
         weight = "600" if i == 0 else "400"
+        # NAT の境界 IF の行には inside / outside の印を色付きで添える
+        tag = nat_tag(n, line) if i > 0 else None
+        tag_svg = (f'<tspan fill="{NAT_COLOR}" font-weight="700"> {tag}</tspan>' if tag else "")
         parts.append(
             f'<text x="{p.cx:.1f}" y="{y0 + i * 16:.1f}" text-anchor="middle" '
             f'dominant-baseline="central" font-size="12.5" font-weight="{weight}" '
-            f'fill="#1e293b"{opacity}>{_esc(line)}</text>')
+            f'fill="#1e293b"{opacity}>{_esc(line)}{tag_svg}</text>')
     return parts
+
+
+NAT_FONT = 11.5
+NAT_ROW_H = 17.0
+
+
+NAT_TABLE_HEAD = ("種別", "向き", "内部 (inside)", "外部 (outside)")
+
+
+def _nat_table_size(n: RenderNode) -> tuple[float, list[float]]:
+    head = NAT_TABLE_HEAD
+    cols = [max(text_w(r[k], NAT_FONT) for r in n.nat_table + [tuple(head)]) + 14 for k in range(len(head))]
+    return sum(cols), cols
+
+
+def _nat_tables(layout, legend_rect=None) -> tuple[list[str], list[tuple[float, float, float, float]]]:
+    """NAT 変換表: NAT をする機器の近くに小さな表を置き、点線で機器と結ぶ。
+    表は 種別 / 向き / 内部 (inside local) / 外部 (inside global) の4列 (教科書の NAT テーブルの形)。
+
+    置き場所は機器のまわりを近い順に探し、機器の箱・線・ラベル・他の表・他拠点の枠・凡例と
+    重ならない所を選ぶ。NAT をする機器が近くに集まって置き場所が無い表は、図の下の
+    「NAT 変換」欄にまとめ、表題の機器名で対応させる (表同士・機器と被らせない)。"""
+    parts: list[str] = []
+    rects: list[tuple[float, float, float, float]] = []
+    blockers = [(q.x, q.y, q.w, q.h) for q in layout.placed.values()]
+    for r in layout.routed:
+        for a, b in zip(r.points, r.points[1:]):
+            blockers.append((min(a[0], b[0]) - 3, min(a[1], b[1]) - 3,
+                             abs(a[0] - b[0]) + 6, abs(a[1] - b[1]) + 6))
+        if r.label_box:
+            blockers.append(r.label_box)
+        for plabel in (r.src_port_label, r.dst_port_label):
+            if plabel:
+                blockers.append((plabel[0], plabel[1] - 16, text_w(plabel[2], 10.5) + 8, 32))
+    for box in layout.site_boxes:  # 拠点名
+        blockers.append((box.x, box.y - 26, text_w(box.label, 14.5) + 8, 24))
+    if legend_rect:
+        blockers.append(legend_rect)
+    if layout.notes:
+        nx, ny = layout.notes_xy
+        blockers.append((nx, ny, _notes_width(layout), NOTE_LINE_H * len(layout.notes) + 8))
+
+    def hit(a, b):
+        return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+    placed_tables: list[tuple] = []   # (p, x, y, tw, th, cols, near)
+    overflow = []
+    for p in layout.placed.values():
+        n = p.node
+        if not n.nat_table:
+            continue
+        tw, cols = _nat_table_size(n)
+        th = NAT_ROW_H * (len(n.nat_table) + 2) + 4
+        own = next((b for b in layout.site_boxes if b.site_id == n.site), None)
+        others = [(b.x, b.y, b.w, b.h) for b in layout.site_boxes if b is not own]
+        cands = []
+        for gap in (24.0, 36.0, 48.0):  # 機器のすぐ近くだけ (遠いと結びの点線が他を横切る)
+            for dy in range(-int(th), int(p.h) + 1, 18):
+                cands += [(p.x + p.w + gap, p.y + dy), (p.x - gap - tw, p.y + dy)]
+            for dx in range(-int(tw), int(p.w) + 1, 24):
+                cands += [(p.x + dx, p.y + p.h + gap), (p.x + dx, p.y - gap - th)]
+        # 機器に近い順。同じ近さなら表の上端を機器の上端に揃えた位置を優先
+        cands.sort(key=lambda c: (max(0.0, max(c[0] - (p.x + p.w), p.x - (c[0] + tw))) ** 2
+                                  + max(0.0, max(c[1] - (p.y + p.h), p.y - (c[1] + th))) ** 2,
+                                  abs(c[1] - p.y), abs(c[0] + tw / 2 - p.cx)))
+
+        def ok(c):
+            r = (c[0] - 4, c[1] - 4, tw + 8, th + 8)
+            # 自拠点の枠はまたいでよい (表は枠より手前に描く)。他拠点の枠には入れない
+            return not any(hit(r, b) for b in blockers + rects + others)
+
+        spot = next((c for c in cands if ok(c)), None)
+        if spot is None:
+            overflow.append((p, tw, th, cols))
+            continue
+        rects.append((spot[0], spot[1], tw, th))
+        placed_tables.append((p, spot[0], spot[1], tw, th, cols, True))
+
+    if overflow:
+        # 1つでも近くに置けない表があれば、すべての表を図の下の「NAT 変換」欄に並べる
+        # (近くに置いた表と欄に置いた表が混ざると、どこを見ればよいか分かりにくいため)
+        overflow = [(p, tw, th, cols) for p, _, _, tw, th, cols, _ in placed_tables] + overflow
+        overflow.sort(key=lambda t: (t[0].x, t[0].y))
+        placed_tables, rects = [], []
+        bottom = layout.height - 24
+        x, y = 40.0, bottom + 20
+        parts.append(f'<text x="{x:.1f}" y="{y + 12:.1f}" font-size="12.5" font-weight="700" '
+                     f'fill="{NAT_COLOR}">NAT 変換</text>')
+        y += 22
+        row_h = 0.0
+        limit = max(layout.width, 600.0)
+        for p, tw, th, cols in overflow:
+            if x > 40.0 and x + tw > limit:
+                x, y, row_h = 40.0, y + row_h + 16, 0.0
+            rects.append((x, y, tw, th))
+            placed_tables.append((p, x, y, tw, th, cols, False))
+            x += tw + 20
+            row_h = max(row_h, th)
+
+    for p, x, y, tw, th, cols, near in placed_tables:
+        n = p.node
+        if near:  # 機器との結び (点線)
+            ay = p.y + min(p.h / 2, 18)
+            if x >= p.x + p.w:
+                ax, bx, by = p.x + p.w, x, y + NAT_ROW_H / 2 + 1
+            elif x + tw <= p.x:
+                ax, bx, by = p.x, x + tw, y + NAT_ROW_H / 2 + 1
+            else:
+                ax = bx = min(max(p.cx, x + 10), x + tw - 10)
+                ay, by = (p.y + p.h, y) if y > p.y else (p.y, y + th)
+            parts.append(f'<path d="M{ax:.1f},{ay:.1f} L{bx:.1f},{by:.1f}" stroke="{NAT_COLOR}" '
+                         f'stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>')
+        parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{th:.1f}" rx="4" '
+                     f'fill="#ffffff" stroke="{NAT_COLOR}" stroke-width="1.3"/>')
+        parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{NAT_ROW_H + 2:.1f}" rx="4" '
+                     f'fill="{NAT_COLOR}"/>')
+        title = n.label.split("\n")[0]
+        parts.append(f'<text x="{x + 7:.1f}" y="{y + 13:.1f}" font-size="{NAT_FONT}" font-weight="700" '
+                     f'fill="#ffffff">NAT 変換 ({_esc(title)})</text>')
+        for ri, row in enumerate([NAT_TABLE_HEAD] + list(n.nat_table)):
+            ry = y + NAT_ROW_H * (ri + 1) + 2
+            if ri:
+                parts.append(f'<line x1="{x:.1f}" y1="{ry:.1f}" x2="{x + tw:.1f}" y2="{ry:.1f}" '
+                             f'stroke="#f3c6d9"/>')
+            cxp = x
+            for ci, cell in enumerate(row):
+                style = (f'fill="#880e4f" font-weight="600"' if ri == 0
+                         else 'fill="#1e293b"')
+                parts.append(f'<text x="{cxp + 7:.1f}" y="{ry + 12.5:.1f}" font-size="{NAT_FONT}" '
+                             f'{style}>{_esc(cell)}</text>')
+                cxp += cols[ci]
+    return parts, rects
 
 
 TUBE_COLOR = "#7b1fa2"   # 管の縁
@@ -344,6 +480,10 @@ def _band_label(graph: RenderGraph, layout, dom: str, color: str,
             f'fill="{color}">{_esc(name)}</text>']
 
 
+# 線の上に重ねる文字の白縁 (下の線に文字が埋もれないように)
+HALO = 'stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"'
+
+
 def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
                 used_labels: list[tuple[float, float, float]]) -> list[str]:
     name = graph.domains[dom]
@@ -351,8 +491,8 @@ def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
     while any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw for ux, uy, uw in used_labels):
         ly += 18
     used_labels.append((lx, ly, lw))
-    return [f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" font-weight="600" '
-            f'fill="{color}" opacity="0.85">{_esc(name)}</text>']
+    return [f'<text class="domain-label" x="{lx:.1f}" y="{ly:.1f}" font-size="14" font-weight="600" '
+            f'fill="{color}" opacity="0.85" {HALO}>{_esc(name)}</text>']
 
 
 def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
@@ -377,8 +517,8 @@ def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
         lx, ly = bottom[0] + 6, bottom[1] + 18
     used_labels.append((lx, ly, lw))
     parts.append(
-        f'<text x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
-        f'font-weight="600" fill="{color}" opacity="0.85">'
+        f'<text class="domain-label" x="{lx:.1f}" y="{ly:.1f}" font-size="14" '
+        f'font-weight="600" fill="{color}" opacity="0.85" {HALO}>'
         f"{_esc(name)}</text>")
     return parts
 
@@ -681,7 +821,9 @@ def render_svg(graph: RenderGraph) -> str:
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
             f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
     hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
-    parts.extend(hull_parts)  # 面塗りは拠点枠の上・線の下
+    # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
+    hull_label_parts = [p for p in hull_parts if p.startswith('<text class="domain-label"')]
+    parts.extend(p for p in hull_parts if not p.startswith('<text class="domain-label"'))
     _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
@@ -694,11 +836,17 @@ def render_svg(graph: RenderGraph) -> str:
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True))
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
+    parts.extend(hull_label_parts)
     parts.extend(_lag_marks(layout))
+    legend_rect = None
+    if _legend_names(graph):
+        legend_rect = (layout.width + 10, 42.0, _legend_width(graph), 20 * len(_legend_names(graph)) + 30)
+    nat_parts, nat_rects = _nat_tables(layout, legend_rect)
     parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))
+    parts.extend(nat_parts)  # NAT 変換表は機器の箱より手前 (箱に隠れないように)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '
         f'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
@@ -717,6 +865,9 @@ def render_svg(graph: RenderGraph) -> str:
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
+    for nx, ny, nw, nh in nat_rects:  # NAT 変換表が図の外にはみ出す分も描画範囲に入れる
+        x0, x1 = min(x0, nx - 10), max(x1, nx + nw + 10)
+        h = max(h, ny + nh + 10)
     shift = note_h + hull_shift
     vw = x1 - x0
     h += shift

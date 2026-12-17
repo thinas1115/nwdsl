@@ -41,6 +41,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `mgmt_ipv4` | string | - | 管理IP (CIDR形式) |
 | `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定。内蔵SVGエンジンでは同じ段に横並びで配置され、メンバ間の接続は水平線で直結される |
 | `interfaces` | list | - | インターフェース定義 (下記) |
+| `nat_rules` | list | - | 図で伝えたい NAT 変換 (下記「NAT」) |
 | `static_routes` | list | - | 静的経路 (下記)。論理図でネクストホップへ向かう橙色の矢印として描く |
 | `description` | string | - | 補足 |
 
@@ -53,6 +54,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `segment` | string | - | 所属セグメントID (segments を参照) |
 | `description` | string | - | 用途 (表の「説明」列に表示) |
 | `fhrp` | object | - | ゲートウェイ冗長 (HSRP / VRRP)。下記 |
+| `nat` | enum | - | `inside` / `outside`。NAT の内側・外側の IF (下記「NAT」) |
 
 #### devices[].interfaces[].fhrp (ゲートウェイ冗長)
 
@@ -107,6 +109,39 @@ static_routes:
 3. link が無く出力 IF がセグメントに属していれば、そのセグメント
 
 どれにも当たらない経路は図に描かず、`validate` が警告 (`static.next-hop-unresolved`) を出す。`nwdsl tables` は静的経路があるとき「静的経路一覧」(機器・宛先・ネクストホップ・出力IF・行き先・AD・説明) を出す。D2/Mermaid は凍結しているため静的経路を描かない。
+
+### NAT (devices[].nat_rules と interfaces[].nat)
+
+インターネット出口の動的 NAPT や公開サーバの静的 NAT・静的 NAPT など、**構成図で伝えたい変換だけ**を書く (全ルールを並べるのはパラメータシートの役割)。境界は IF の `nat: inside / outside` で示す。
+
+種別は「静的 / 動的」×「NAT (アドレスだけ変換) / NAPT (アドレスとポートを変換)」の4つ。
+
+| `type` | 表の種別 | 向き | 用途 | `inside` | `outside` | ポート |
+|---|---|---|---|---|---|---|
+| `static-nat` | 静的NAT | 双方向 | サーバに外部アドレスを1対1で割り当てる | アドレス | アドレス (必須) | 書かない |
+| `dynamic-nat` | 動的NAT | 内→外 | 外部アドレスのプールから都度割り当てる | ネットワーク | プール (必須。`203.0.113.20-203.0.113.29` / `203.0.113.20-29`) | 書かない |
+| `static-napt` | 静的NAPT | 外→内 | 公開サーバの特定ポートだけ外から通す | アドレス | アドレス (省略で outside の IF) | `port` 必須、`inside_port` 任意 |
+| `dynamic-napt` | 動的NAPT | 内→外 | 多数の端末が1つの外部アドレスを共有して外へ出る | ネットワーク | アドレス (省略で outside の IF) | 書かない (外部ポートは動的) |
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `type` | enum | ✓ | `static-nat` / `dynamic-nat` / `static-napt` / `dynamic-napt` (上の表) |
+| `inside` | string | ✓ | 内部 (変換前)。動的はネットワーク (例: `10.1.0.0/16`)、静的はアドレス1つ |
+| `outside` | string | - | 外部 (変換後)。`dynamic-nat` はプール |
+| `port` | string | - | `static-napt` の外部のポート。`プロトコル/番号` (例: `tcp/443`) |
+| `inside_port` | int | - | `static-napt` の内部のポート番号。省略時は `port` と同じ (例: `tcp/8080` を 80 へなら `80`) |
+| `description` | string | - | 補足 (表にのみ表示) |
+
+```yaml
+interfaces:
+  - {name: Gi0/0/0, ipv4: 203.0.113.10/29, nat: outside}
+  - {name: Gi0/0/1, ipv4: 10.1.0.3/24, nat: inside}
+nat_rules:
+  - {type: dynamic-napt, inside: 10.1.0.0/16}
+  - {type: static-napt, inside: 10.1.10.5, outside: 203.0.113.11, port: tcp/443}
+```
+
+**図での描き方 (内蔵SVGのみ)**: L3 の図 (layers に `logical` を含み `wan-circuit` を含まないビュー) で、教科書の NAT の図と同じく、(1) 機器の箱の IF の行に **`inside` / `outside` の印**を色付きで添え (線が無い IF でも、NAT の IF は箱に IP を出す)、(2) 機器の横に**NAT 変換表** (種別 / 向き / 内部 (inside) / 外部 (outside) の4列) を置き、点線で機器と結ぶ。NAPT は「アドレス:ポート」で書く (例: `動的NAPT | 内→外 | 10.1.0.0/16 | 203.0.113.10:動的 (Gi0/0/0)`、`静的NAPT | 外→内 | 10.1.10.5:443 | 203.0.113.11:443/tcp`)。表は機器の右・左・下・上の順に、箱・線・ラベルと重ならない所に置く。物理図・回線図・経路図には出さない。`nwdsl tables` は同じ列の「NAT 変換一覧」を出す。`validate` は outside の IF が無い nat_rules と、静的NAT・静的NAPT の inside がアドレス1つでないときに警告を出す。D2/Mermaid は凍結しているため描かない。
 
 ## clouds (事業者網・外部網)
 

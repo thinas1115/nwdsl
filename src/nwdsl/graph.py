@@ -26,6 +26,9 @@ class RenderNode:
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
+    svg_only_lines: int = 0          # label 末尾の、内蔵SVGだけに出す行数 (D2/Mermaid は凍結のため落とす)
+    nat_ifs: dict[str, str] = field(default_factory=dict)  # NAT の境界 IF 名 -> "inside"|"outside" (内蔵SVGのみ)
+    nat_table: list[tuple[str, str, str, str]] = field(default_factory=list)  # NAT 変換 (種別, 向き, 内部, 外部) (内蔵SVGのみ)
 
 
 @dataclass
@@ -401,6 +404,21 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     if ep_if is not None:
                         used_ifs.add((ep_node, ep_if))
 
+            # 箱に書き添える NAT の IF と、静的経路の出力 IF は、線が無くても IP を出す
+            # (NAT の行や静的経路の矢印が指す IF のアドレスが図から読めるように)
+            #   内蔵SVGだけの表現に伴う行なので、D2/Mermaid では落とす (ADR-0010)
+            extra_ifs: set[tuple[str, str]] = set()
+            if not circuits_shown:
+                for dev in doc.devices:
+                    if dev.id not in nodes:
+                        continue
+                    extra_ifs.update((dev.id, i.name) for i in dev.interfaces if i.nat)
+                    if "logical" in view.layers and not view.collapse_sites:
+                        for route in dev.static_routes:
+                            _, _, out_if = resolve_next_hop(doc, dev, route)
+                            if out_if:
+                                extra_ifs.add((dev.id, out_if))
+
             def _l3_visible(dev_id: str, intf) -> bool:
                 if not intf.ipv4:
                     return False
@@ -422,6 +440,18 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                     ips = ips[:5] + [f"…他{len(ips) - 5}件"]
                 if ips:
                     node.label += "\n" + "\n".join(ips)
+                more = [f"{i.name}: {i.ipv4}" for i in dev.interfaces
+                        if i.ipv4 and (dev.id, i.name) in extra_ifs
+                        and not _l3_visible(dev.id, i)]
+                if more:
+                    node.label += "\n" + "\n".join(more)
+                    node.svg_only_lines += len(more)
+                # 経路図・回線を含む図には出さない (静的経路と同じく L3 の図だけ)
+                # NAT: 箱の IF の行に inside / outside の印、変換は箱の横の変換表に書く
+                #   (経路図・回線を含む図には出さない。静的経路と同じく L3 の図だけ)
+                if not circuits_shown:
+                    node.nat_ifs = {i.name: i.nat for i in dev.interfaces if i.nat}
+                    node.nat_table = nat_table_rows(dev)
             for seg in doc.segments:
                 if seg.site not in in_scope:
                     continue
@@ -485,9 +515,10 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 # 主系と副系 (distance 指定) は線種を変えるので別の矢印にする
                 grouped.setdefault((dev.id, tid, out_if, route.distance is not None), []).append(
                     static_route_label(route))
-        for (src, dst, _, backup), labels in grouped.items():
+        # 矢印の根元に出力 IF 名を添える (どの IF から出ていく経路か読めるように)
+        for (src, dst, out_if, backup), labels in grouped.items():
             graph.edges.append(RenderEdge(src, dst, "static", ", ".join(labels), directed=True,
-                                          backup=backup))
+                                          backup=backup, src_label=out_if))
 
     graph.nodes = list(nodes.values())
     if view.order == "declared":
@@ -608,6 +639,42 @@ def static_route_label(route) -> str:
     return f"{route.prefix} (AD {route.distance})" if route.distance else route.prefix
 
 
+NAT_TYPE_LABELS = {"static-nat": "静的NAT", "dynamic-nat": "動的NAT",
+                   "static-napt": "静的NAPT", "dynamic-napt": "動的NAPT"}
+NAT_DIRECTIONS = {"static-nat": "双方向", "dynamic-nat": "内→外", "static-napt": "外→内", "dynamic-napt": "内→外"}
+
+
+def nat_table_rows(dev) -> list[tuple[str, str, str, str]]:
+    """NAT 変換表の行 (種別, 向き, 内部 = inside local, 外部 = inside global)。
+
+    種別は 静的NAT / 動的NAT / 静的NAPT / 動的NAPT の4つ。ポートも変換する NAPT は
+    「アドレス:ポート」で書く (show ip nat translations と同じ形)。
+    - 動的NAPT: 外部のポートは変換のたびに割り当てられるので「203.0.113.10:動的」
+    - 静的NAPT: 「10.1.10.5:443」⇔「203.0.113.11:443/tcp」
+    - 静的NAT・動的NAT: アドレスだけを変換するのでポートは書かない (動的NAT の外部はプール)
+    外部アドレスを省いた NAPT は outside の IF のアドレスで、IF 名を括弧で添える。
+    """
+    outside = next((i for i in dev.interfaces if i.nat == "outside"), None)
+    if_addr = outside.ipv4.split("/")[0] if outside and outside.ipv4 else None
+    if_name = f" ({outside.name})" if outside else ""
+    rows = []
+    for r in dev.nat_rules:
+        out_addr, out_suffix = (r.outside, "") if r.outside else (if_addr or "outside", if_name)
+        inside = r.inside
+        if r.type == "dynamic-napt":
+            out = f"{out_addr}:動的{out_suffix}"
+        elif r.type == "static-napt":
+            proto, num = r.port.split("/")
+            out = f"{out_addr}:{num}/{proto}{out_suffix}"
+            inside = f"{r.inside}:{r.inside_port or num}"
+        elif r.type == "dynamic-nat":
+            out = f"{out_addr} (プール)"
+        else:
+            out = f"{out_addr}{out_suffix}"
+        rows.append((NAT_TYPE_LABELS[r.type], NAT_DIRECTIONS[r.type], inside, out))
+    return rows
+
+
 # D2/Mermaid は凍結 (ADR-0010)。内蔵SVGで後から足した表現はここで落として従来どおりに描く
 SVG_ONLY_EDGE_TYPES = ("static",)
 
@@ -619,6 +686,9 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
                 for n in (e.src, e.dst)} - used
     nodes = [n for n in graph.nodes if not (n.kind == "cloud" and n.id in only_svg)]
+    nodes = [replace(n, label="\n".join(n.label.split("\n")[:-n.svg_only_lines]), svg_only_lines=0)
+             if n.svg_only_lines else n for n in nodes]
+    nodes = [replace(n, nat_ifs={}, nat_table=[]) if n.nat_ifs or n.nat_table else n for n in nodes]
     # GW 冗長の仮想ゲートウェイ (内蔵SVGのみ) は畳み、GW からセグメントへ直接つなぐ (従来の描き方)
     vip_to_seg = {e.src: e.dst for e in edges if e.src.startswith("vip__")}
     if vip_to_seg:
