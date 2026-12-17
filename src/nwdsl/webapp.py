@@ -13,7 +13,7 @@ import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import yaml
 from pydantic import ValidationError
@@ -238,6 +238,23 @@ def handle_render(payload: dict, d2_bin: Path | None, client_d2: bool = False) -
     return result
 
 
+_IMAGE_TYPES = {".svg": "image/svg+xml", ".png": "image/png"}
+
+
+def doc_image(rel: str) -> Path | None:
+    """ドキュメントに貼った図 (docs/ と examples/ 以下の .svg / .png) を返す。それ以外は返さない。"""
+    docs = _repo_dir("docs")
+    if not docs:
+        return None
+    repo = docs.resolve().parent
+    path = (repo / unquote(rel)).resolve()
+    allowed = (repo / "docs", repo / "examples")
+    if (not any(path.is_relative_to(a) for a in allowed)
+            or path.suffix not in _IMAGE_TYPES or not path.is_file()):
+        return None
+    return path
+
+
 class PlaygroundHandler(BaseHTTPRequestHandler):
     # HTTP/1.1 にしないと大きなPOSTボディの Expect: 100-continue を処理できず
     # 接続が切れる (PowerShellクライアント等)。keep-alive も有効になる
@@ -260,6 +277,12 @@ class PlaygroundHandler(BaseHTTPRequestHandler):
         if url.path in ("/", "/index.html"):
             page = (Path(__file__).parent / "static" / "playground.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
+        elif url.path.startswith(("/docs/", "/examples/")):
+            image = doc_image(url.path.lstrip("/"))
+            if image is None:
+                self._send_json({"error": "not found"}, 404)
+            else:
+                self._send(200, image.read_bytes(), _IMAGE_TYPES[image.suffix])
         else:
             status, obj = handle_get(url.path, {k: v[0] for k, v in parse_qs(url.query).items()})
             self._send_json(obj, status)

@@ -27,6 +27,8 @@ from nwdsl.webapp import find_d2
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_DIRS = sorted(p.parent for p in (ROOT / "examples").glob("*/network.yaml"))
+TUTORIAL_DIRS = sorted(p.parent for p in [*(ROOT / "docs" / "tutorial").glob("*/network.yaml"),
+                                           *(ROOT / "docs" / "reference").glob("*/network.yaml")])
 STALE_HINT = "scripts/regen_examples.py を実行して再生成し、差分をコミットすること"
 
 
@@ -54,7 +56,7 @@ def test_d2_and_mermaid_up_to_date(example_dir: Path) -> None:
                 f"{mmd_path} が古い。{STALE_HINT}")
 
 
-@pytest.mark.parametrize("example_dir", EXAMPLE_DIRS, ids=lambda p: p.name)
+@pytest.mark.parametrize("example_dir", EXAMPLE_DIRS + TUTORIAL_DIRS, ids=lambda p: p.name)
 def test_builtin_svg_up_to_date(example_dir: Path) -> None:
     svg_dir = example_dir / "generated-svg"
     if not svg_dir.is_dir():
@@ -97,3 +99,12 @@ def test_d2_compiled_svg_up_to_date(example_dir: Path) -> None:
             fresh = out.read_text(encoding="utf-8")
         assert fresh == svg_path.read_text(encoding="utf-8"), (
             f"{svg_path} が古い(D2コンパイル済み、README埋め込み用)。{STALE_HINT}")
+
+
+@pytest.mark.parametrize("step_dir", TUTORIAL_DIRS, ids=lambda p: p.name)
+def test_tutorial_steps_validate_clean(step_dir: Path) -> None:
+    """チュートリアルの各段階とリファレンスの例の YAML は エラー 0件 / 警告 0件 で通ること。"""
+    from nwdsl.validate import validate_document
+
+    issues = validate_document(load_document(step_dir / "network.yaml"))
+    assert issues == [], [str(i) for i in issues]

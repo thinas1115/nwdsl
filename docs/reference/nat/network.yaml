@@ -1,0 +1,30 @@
+# リファレンス用: devices[].nat_rules と interfaces[].nat
+nwdsl: "0.1"
+network: {name: ref-nat}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - id: rt01
+    site: hq
+    role: router
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 203.0.113.10/29, nat: outside}
+      - {name: Gi0/1/0, ipv4: 10.1.0.1/24, segment: lan, nat: inside}
+    nat_rules:
+      - {type: dynamic-napt, inside: 10.1.0.0/24}
+      - {type: static-napt, inside: 10.1.0.5, outside: 203.0.113.11, port: tcp/443}
+  - id: web01
+    site: hq
+    role: server
+    interfaces:
+      - {name: eno1, ipv4: 10.1.0.5/24, segment: lan}
+clouds:
+  - {id: internet, name: インターネット, kind: internet}
+circuits:
+  - {id: c-inet, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+segments:
+  - {id: lan, site: hq, name: 本社LAN, ipv4: 10.1.0.0/24}
+links:
+  - {type: wan-circuit, endpoints: ["rt01:Gi0/0/0", "internet"], circuit: c-inet}
+views:
+  - {id: logical, title: NAT, layers: [logical]}

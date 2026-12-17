@@ -403,8 +403,48 @@ def _tube_svg(points: list[tuple[float, float]], opacity: float) -> list[str]:
             f'stroke-width="{TUBE_W - 3.2}" stroke-linejoin="round" opacity="{opacity}"/>']
 
 
+VLAN_PALETTE = ["#1a73e8", "#e8710a", "#0b8043", "#a142f4", "#d93025", "#00838f",
+                "#795548", "#c2185b"]
+VLAN_STRIPE_GAP = 3.2  # VLAN ごとの色の線の間隔
+
+
+def vlan_colors(graph: RenderGraph) -> dict[int, str]:
+    """L2 構成図の VLAN の色。図に出てくる VLAN を番号順に色へ割り当てる。"""
+    return {v: VLAN_PALETTE[i % len(VLAN_PALETTE)] for i, v in enumerate(sorted(graph.vlans))}
+
+
+def _offset_polyline(points: list[tuple[float, float]], d: float) -> list[tuple[float, float]]:
+    """折れ線を左右に d だけ平行にずらす (角は線の向きの法線を合わせて求める)。"""
+    def normal(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = (dx * dx + dy * dy) ** 0.5 or 1.0
+        return (-dy / ln, dx / ln)
+    normals = [normal(points[i], points[i + 1]) for i in range(len(points) - 1)]
+    out = []
+    for i, (x, y) in enumerate(points):
+        n1 = normals[max(i - 1, 0)]
+        n2 = normals[min(i, len(normals) - 1)]
+        k = 1.0 + n1[0] * n2[0] + n1[1] * n2[1]
+        mx, my = ((n1[0] + n2[0]) / k, (n1[1] + n2[1]) / k) if k > 1e-6 else n2
+        out.append((x + mx * d, y + my * d))
+    return out
+
+
+def _vlan_stripes(r: RoutedEdge, vmap: dict[int, str], opacity: float) -> list[str]:
+    """L2 構成図の配線: 通す VLAN ごとに色の線を平行に並べる。"""
+    n = len(r.edge.vlans)
+    parts = []
+    for i, v in enumerate(r.edge.vlans):
+        d = (i - (n - 1) / 2) * VLAN_STRIPE_GAP
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in _offset_polyline(r.points, d))
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="{vmap[v]}" '
+                     f'stroke-width="2.2" stroke-linejoin="round" opacity="{opacity}"/>')
+    return parts
+
+
 def _edge_svg(r: RoutedEdge, marker_ids: set[str],
-              dmap: dict[str, str] | None = None, skip_tube: bool = False) -> list[str]:
+              dmap: dict[str, str] | None = None, skip_tube: bool = False,
+              vmap: dict[int, str] | None = None) -> list[str]:
     color, width, dash, opacity, animated = _edge_attrs(r.edge, dmap)
     pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in r.points)
     tube = r.edge.type == "tunnel" or bool(r.edge.tunnels)
@@ -423,9 +463,15 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     parts: list[str] = []
     if tube and not skip_tube:
         parts.extend(_tube_svg(r.points, opacity))
-    if r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "affected", "disabled"):
+    if vmap and r.edge.vlans and r.edge.emphasis is None and len(r.points) >= 2:
+        parts.extend(_vlan_stripes(r, vmap, opacity))
+    elif r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "affected", "disabled"):
         parts.append(f'<polyline points="{pts}" fill="none" stroke="{color}" '
                      f'stroke-width="{width}" opacity="{opacity}"{dash_attr}{marker}>{anim}</polyline>')
+    # VLAN の色の線は幅があるので、IF 名・VLAN の文字をその分だけ右へずらす
+    stripe_pad = ((len(r.edge.vlans) - 1) / 2 * VLAN_STRIPE_GAP
+                  if vmap and r.edge.vlans and r.edge.emphasis is None else 0.0)
+    horizontal = len(r.points) == 2 and abs(r.points[0][1] - r.points[1][1]) < 0.5
     for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
         if plabel:
             x, y, text = plabel
@@ -433,6 +479,8 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
             # IF 名は斜体の灰色。添え書き (GW 冗長の実IP・役割、配線の VLAN) は太字の色付き。
             # 下向き (src) は IF 名が1行目、上向き (dst) は IF 名が最終行
             y0 = y - 5 - (len(lines) - 1) * PORT_LINE_H if above else y + 13
+            if horizontal:
+                y0 += stripe_pad  # 横の線では文字が線の下に来るので、色の線の幅だけ下げる
             if_line = len(lines) - 1 if above else 0
             note_color = VLAN_COLOR if r.edge.type == "lan-cable" else FHRP_COLOR
             ifname = r.edge.dst_label if above else r.edge.src_label
@@ -440,7 +488,7 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
                 style = ('font-style="italic" fill="#5f6368"' if i == if_line and line == ifname
                          else f'font-weight="600" fill="{note_color}"')
                 parts.append(
-                    f'<text x="{x + 4:.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
+                    f'<text x="{x + 4 + (0.0 if horizontal else stripe_pad):.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
                     f'{style} opacity="{opacity}">{_esc(line)}</text>')
     if r.badge:
         parts.extend(_badge_svg(r.badge[0], r.badge[1], r.badge[2], color, opacity))
@@ -830,6 +878,9 @@ def _lag_marks(layout) -> list[str]:
         blockers = label_boxes + port_boxes + lines
         others = blockers + node_boxes + texts
         text = f"{lag} ×{len(members)}"
+        note = next((r.edge.vlan_note for r in members if r.edge.vlan_note), None)
+        if horizontal and note:
+            text += f" {note}"  # 横の LAG は IF 名の行が詰まるので、Trunk の印は LAG 名に並べる
         tw = text_w(text, 11.5)
 
         def _opts(cx, cy):
@@ -859,7 +910,9 @@ def _lag_marks(layout) -> list[str]:
         parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" '
                      f'fill="none" stroke="#1e293b" stroke-width="1.3"/>')
         parts.append(f'<text x="{choice[0]:.1f}" y="{choice[1]:.1f}" font-size="11.5" '
-                     f'font-weight="600" text-anchor="{choice[2]}" fill="#1e293b">{_esc(text)}</text>')
+                     f'font-weight="600" text-anchor="{choice[2]}" fill="#1e293b">'
+                     + (f'{_esc(f"{lag} ×{len(members)}")} <tspan fill="{VLAN_COLOR}">{_esc(note)}</tspan>'
+                        if horizontal and note else _esc(text)) + '</text>')
     return parts
 
 
@@ -1014,7 +1067,8 @@ def _legend_names(graph: RenderGraph) -> list[str]:
     if (graph.failure_points or any(n.emphasis == "failed" for n in graph.nodes)
             or any(e.emphasis == "failed" for e in graph.edges)):
         static.append(FAIL_LEGEND)
-    return ([graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
+    return ([graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels)
+            + [graph.vlans[v] for v in sorted(graph.vlans)] + static
             + [ROLE_NAMES[r] for r in _legend_roles(graph)])
 
 
@@ -1064,6 +1118,13 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
         parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(name)}</text>')
+    vmap = vlan_colors(graph)
+    for k, v in enumerate(sorted(graph.vlans)):
+        ly = y + 38 + (len(graph.domains) + len(graph.tunnels) + k) * 20
+        parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
+                     f'y2="{ly - 4:.1f}" stroke="{vmap[v]}" stroke-width="2.6"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(graph.vlans[v])}</text>')
     if STATIC_LEGEND in names:
         ly = y + 38 + names.index(STATIC_LEGEND) * 20
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
@@ -1134,6 +1195,7 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(zone_parts)
     _lag_make_room(layout)
     marker_ids: set[str] = set()
+    vmap = vlan_colors(graph)
     edge_parts: list[str] = []
     # 管はすべての線の下に先に描く (管を横切る他の回線が途切れて見えないように)
     for r in layout.routed:
@@ -1141,7 +1203,7 @@ def render_svg(graph: RenderGraph) -> str:
             _, _, _, opacity, _ = _edge_attrs(r.edge, dmap)
             edge_parts.extend(_tube_svg(r.points, opacity))
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
-        edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True))
+        edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True, vmap=vmap))
     parts.extend(edge_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(hull_label_parts)

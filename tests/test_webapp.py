@@ -97,3 +97,16 @@ def test_handle_get_samples_and_docs():
     assert status == 404
     status, _ = handle_get("/api/unknown", {})
     assert status == 404
+
+
+def test_doc_image_serves_only_images_under_docs_and_examples(monkeypatch):
+    from pathlib import Path
+
+    from nwdsl.webapp import doc_image
+
+    monkeypatch.chdir(Path(__file__).resolve().parents[1])
+    assert doc_image("docs/tutorial/step1/generated-svg/physical.svg") is not None
+    assert doc_image("examples/sample-corp/generated-svg/logical-all.svg") is not None
+    assert doc_image("docs/tutorial.md") is None                  # 図以外は返さない
+    assert doc_image("docs/../pyproject.toml") is None            # docs/ の外は返さない
+    assert doc_image("docs/../src/nwdsl/static/x.svg") is None

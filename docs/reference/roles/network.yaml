@@ -1,0 +1,28 @@
+# リファレンス用: devices[].role ごとのアイコンと配色
+nwdsl: "0.1"
+network: {name: ref-roles}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - {id: rt01,  site: hq, role: router,       interfaces: [{name: g1}]}
+  - {id: fw01,  site: hq, role: firewall,     interfaces: [{name: e1}, {name: e2}]}
+  - {id: core01, site: hq, role: l3switch,    interfaces: [{name: g1}, {name: g2}, {name: g3}, {name: g4}, {name: g5}]}
+  - {id: lb01,  site: hq, role: loadbalancer, interfaces: [{name: e1}]}
+  - {id: wlc01, site: hq, role: wlc,          interfaces: [{name: g1}]}
+  - {id: acc01, site: hq, role: l2switch,     interfaces: [{name: g1}, {name: g2}, {name: g3}]}
+  - {id: ap01,  site: hq, role: ap,           interfaces: [{name: g1}, {name: radio0}]}
+  - {id: srv01, site: hq, role: server,       interfaces: [{name: eno1}]}
+  - {id: pc01,  site: hq, role: client,       interfaces: [{name: eth0}]}
+  - {id: pc02,  site: hq, role: client,       interfaces: [{name: wlan0}]}
+links:
+  - {type: lan-cable, endpoints: ["rt01:g1", "fw01:e1"]}
+  - {type: lan-cable, endpoints: ["fw01:e2", "core01:g1"]}
+  - {type: lan-cable, endpoints: ["core01:g2", "lb01:e1"]}
+  - {type: lan-cable, endpoints: ["core01:g3", "wlc01:g1"]}
+  - {type: lan-cable, endpoints: ["core01:g4", "acc01:g1"]}
+  - {type: lan-cable, endpoints: ["core01:g5", "srv01:eno1"]}
+  - {type: lan-cable, endpoints: ["acc01:g2", "ap01:g1"]}
+  - {type: lan-cable, endpoints: ["acc01:g3", "pc01:eth0"]}
+  - {type: wireless, endpoints: ["ap01:radio0", "pc02:wlan0"], description: SSID corp}
+views:
+  - {id: physical, title: 機器の種別, layers: [lan-cable, wireless]}

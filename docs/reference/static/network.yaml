@@ -1,0 +1,29 @@
+# リファレンス用: devices[].static_routes (主系と副系)
+nwdsl: "0.1"
+network: {name: ref-static}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - id: rt01
+    site: hq
+    role: router
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 203.0.113.2/29}
+      - {name: Gi0/0/1, ipv4: 198.51.100.2/29}
+      - {name: Gi0/1/0, ipv4: 10.1.0.1/24, segment: lan}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 203.0.113.1}
+      - {prefix: 0.0.0.0/0, next_hop: 198.51.100.1, distance: 250}
+clouds:
+  - {id: isp-a, name: ISP-A, kind: internet}
+  - {id: isp-b, name: ISP-B, kind: internet}
+circuits:
+  - {id: c-a, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+  - {id: c-b, provider: ISP-B, service: 光インターネット, bandwidth: 1G}
+segments:
+  - {id: lan, site: hq, name: 本社LAN, ipv4: 10.1.0.0/24}
+links:
+  - {type: wan-circuit, endpoints: ["rt01:Gi0/0/0", "isp-a"], circuit: c-a}
+  - {type: wan-circuit, endpoints: ["rt01:Gi0/0/1", "isp-b"], circuit: c-b}
+views:
+  - {id: logical, title: 静的経路, layers: [logical]}

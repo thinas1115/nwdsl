@@ -30,3 +30,7 @@ def test_build_pages(tmp_path):
     assert "examples/sample-corp/network.yaml" in names
     assert "docs/reference.md" in names
     assert any(n.startswith("docs/adr/") for n in names)
+
+    # ドキュメントに貼った図は静的ファイルとして配る (ドキュメント欄で表示するため)
+    assert (out / "docs" / "tutorial" / "step1" / "generated-svg" / "physical.svg").is_file()
+    assert (out / "examples" / "sample-corp" / "generated-svg" / "logical-all.svg").is_file()

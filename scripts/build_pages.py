@@ -31,6 +31,12 @@ def _bundle_files() -> list[Path]:
     return files
 
 
+def _doc_images() -> list[Path]:
+    images = [p for p in (ROOT / "docs").rglob("*") if p.suffix in (".svg", ".png")]
+    images += (ROOT / "examples").glob("*/generated-svg/*.svg")
+    return sorted(p for p in images if p.is_file())
+
+
 def build(out: Path) -> None:
     if out.exists():
         shutil.rmtree(out)
@@ -47,6 +53,12 @@ def build(out: Path) -> None:
     with zipfile.ZipFile(out / "nwdsl-bundle.zip", "w", zipfile.ZIP_DEFLATED) as zf:
         for path in _bundle_files():
             zf.write(path, path.relative_to(ROOT).as_posix())
+
+    # ドキュメントに貼った図 (docs/ と examples/ の SVG・PNG) は静的ファイルとして配る
+    for path in _doc_images():
+        dest = out / path.relative_to(ROOT)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, dest)
 
     (out / ".nojekyll").write_text("", encoding="utf-8")  # _ で始まるファイルも配信させる
 

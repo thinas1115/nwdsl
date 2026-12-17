@@ -1,5 +1,5 @@
-"""examples/ 配下の全成果物 (d2/mmd/tables.md/内蔵SVG/D2コンパイル済みSVG) を
-現在のコードで一括再生成する。
+"""examples/ 配下の全成果物 (d2/mmd/tables.md/内蔵SVG/D2コンパイル済みSVG) と
+チュートリアルとリファレンスの図 (docs/tutorial/*/、docs/reference/*/ の generated-svg/) を現在のコードで一括再生成する。
 
 レンダラ/graph.py を変更したら、コミット前に必ずこれを実行すること。
 `generated/`(d2コンパイル込み)・`generated-svg/`(内蔵SVGエンジン)のどちらか
@@ -25,6 +25,15 @@ from nwdsl.render_mermaid import render_mermaid  # noqa: E402
 from nwdsl.render_svg import render_svg  # noqa: E402
 from nwdsl.tables import render_tables  # noqa: E402
 from nwdsl.webapp import find_d2  # noqa: E402
+
+
+def regen_tutorial(step_dir: Path) -> None:
+    """チュートリアルの各段階とリファレンスの例は内蔵SVGの図だけを置く。"""
+    doc = load_document(step_dir / "network.yaml")
+    svg_dir = step_dir / "generated-svg"
+    svg_dir.mkdir(exist_ok=True)
+    for view in doc.views:
+        (svg_dir / f"{view.id}.svg").write_text(render_svg(resolve_view(doc, view)), encoding="utf-8")
 
 
 def regen_example(example_dir: Path, d2_bin: Path | None) -> None:
@@ -72,6 +81,11 @@ def main() -> None:
         example_dir = yaml_file.parent
         print(f"=== {example_dir.name} ===")
         regen_example(example_dir, d2_bin)
+
+    for yaml_file in sorted([*(ROOT / "docs" / "tutorial").glob("*/network.yaml"),
+                             *(ROOT / "docs" / "reference").glob("*/network.yaml")]):
+        print(f"=== {yaml_file.parent.parent.name}/{yaml_file.parent.name} ===")
+        regen_tutorial(yaml_file.parent)
 
     print("完了。`git status` で差分を確認してください。")
 
