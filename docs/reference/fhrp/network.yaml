@@ -1,0 +1,30 @@
+# リファレンス用: interfaces[].fhrp (HSRP の仮想ゲートウェイ)
+nwdsl: "0.1"
+network: {name: ref-fhrp}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - id: core01
+    site: hq
+    role: l3switch
+    redundancy_group: core
+    interfaces:
+      - {name: Vlan10, ipv4: 10.1.10.2/24, segment: srv,
+         fhrp: {protocol: hsrp, vip: 10.1.10.1, role: active, group: 10, priority: 110}}
+  - id: core02
+    site: hq
+    role: l3switch
+    redundancy_group: core
+    interfaces:
+      - {name: Vlan10, ipv4: 10.1.10.3/24, segment: srv,
+         fhrp: {protocol: hsrp, vip: 10.1.10.1, role: standby, group: 10, priority: 100}}
+  - id: srv01
+    site: hq
+    role: server
+    interfaces:
+      - {name: eno1, ipv4: 10.1.10.10/24, segment: srv}
+segments:
+  - {id: srv, site: hq, name: サーバ, vlan: 10, ipv4: 10.1.10.0/24}
+links: []
+views:
+  - {id: logical, title: ゲートウェイ冗長, layers: [logical]}

@@ -1,0 +1,30 @@
+# リファレンス用: status: down (機器・網・回線)
+nwdsl: "0.1"
+network: {name: ref-failure}
+sites:
+  - {id: hq, name: 本社}
+  - {id: br, name: 支店}
+devices:
+  - {id: hq-rt01, site: hq, role: router, redundancy_group: rt, status: down,
+     interfaces: [{name: Gi0/0/0}, {name: Gi0/1/0}]}
+  - {id: hq-rt02, site: hq, role: router, redundancy_group: rt,
+     interfaces: [{name: Gi0/0/0}, {name: Gi0/1/0}]}
+  - {id: hq-sw01, site: hq, role: l2switch, interfaces: [{name: Gi1/0/1}, {name: Gi1/0/2}]}
+  - {id: br-rt01, site: br, role: router, interfaces: [{name: Gi0/0/0}, {name: Gi0/0/1}]}
+clouds:
+  - {id: ipvpn, name: IP-VPN網, kind: wan, status: down}
+  - {id: internet, name: インターネット, kind: internet}
+circuits:
+  - {id: c-vpn-hq, provider: キャリアA, service: IP-VPN, bandwidth: 100M}
+  - {id: c-vpn-br, provider: キャリアA, service: IP-VPN, bandwidth: 50M}
+  - {id: c-inet-hq, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+  - {id: c-inet-br, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+links:
+  - {id: cbl-rt01, type: lan-cable, endpoints: ["hq-rt01:Gi0/1/0", "hq-sw01:Gi1/0/1"]}
+  - {id: cbl-rt02, type: lan-cable, endpoints: ["hq-rt02:Gi0/1/0", "hq-sw01:Gi1/0/2"]}
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"], circuit: c-vpn-hq}
+  - {type: wan-circuit, endpoints: ["br-rt01:Gi0/0/0", "ipvpn"], circuit: c-vpn-br}
+  - {type: wan-circuit, endpoints: ["hq-rt02:Gi0/0/0", "internet"], circuit: c-inet-hq}
+  - {type: wan-circuit, endpoints: ["br-rt01:Gi0/0/1", "internet"], circuit: c-inet-br, status: down}
+views:
+  - {id: physical, title: 障害中の物理構成図 (status down), layers: [lan-cable, wan-circuit]}

@@ -1,0 +1,35 @@
+# リファレンス用: failure_points と show_failure_points
+nwdsl: "0.1"
+network: {name: ref-failure}
+sites:
+  - {id: hq, name: 本社}
+  - {id: br, name: 支店}
+devices:
+  - {id: hq-rt01, site: hq, role: router, redundancy_group: rt,
+     interfaces: [{name: Gi0/0/0}, {name: Gi0/1/0}]}
+  - {id: hq-rt02, site: hq, role: router, redundancy_group: rt,
+     interfaces: [{name: Gi0/0/0}, {name: Gi0/1/0}]}
+  - {id: hq-sw01, site: hq, role: l2switch, interfaces: [{name: Gi1/0/1}, {name: Gi1/0/2}]}
+  - {id: br-rt01, site: br, role: router, interfaces: [{name: Gi0/0/0}, {name: Gi0/0/1}]}
+clouds:
+  - {id: ipvpn, name: IP-VPN網, kind: wan}
+  - {id: internet, name: インターネット, kind: internet}
+circuits:
+  - {id: c-vpn-hq, provider: キャリアA, service: IP-VPN, bandwidth: 100M}
+  - {id: c-vpn-br, provider: キャリアA, service: IP-VPN, bandwidth: 50M}
+  - {id: c-inet-hq, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+  - {id: c-inet-br, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+links:
+  - {id: cbl-rt01, type: lan-cable, endpoints: ["hq-rt01:Gi0/1/0", "hq-sw01:Gi1/0/1"]}
+  - {id: cbl-rt02, type: lan-cable, endpoints: ["hq-rt02:Gi0/1/0", "hq-sw01:Gi1/0/2"]}
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/0", "ipvpn"], circuit: c-vpn-hq}
+  - {type: wan-circuit, endpoints: ["br-rt01:Gi0/0/0", "ipvpn"], circuit: c-vpn-br}
+  - {type: wan-circuit, endpoints: ["hq-rt02:Gi0/0/0", "internet"], circuit: c-inet-hq}
+  - {type: wan-circuit, endpoints: ["br-rt01:Gi0/0/1", "internet"], circuit: c-inet-br}
+failure_points:
+  - {id: fp1, target: hq-rt01,   event: 機器故障, impact: hq-rt02 へ切替}
+  - {id: fp2, target: cbl-rt02,  event: 配線断,   impact: hq-rt01 で継続}
+  - {id: fp3, target: ipvpn,     event: 網障害,   impact: インターネット VPN へ切替}
+  - {id: fp4, target: c-inet-br, event: 回線断,   impact: IP-VPN で継続}
+views:
+  - {id: failure-points, title: 障害ポイント一覧図, layers: [lan-cable, wan-circuit], show_failure_points: true}

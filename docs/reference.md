@@ -50,6 +50,10 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `status` | enum | - | `up` (default) / `down`。down は故障・停止中の機器。図では箱を赤枠にして右上の角に障害の✕印を付け、つながる線を赤破線にする (下記「障害の描き方」) |
 | `description` | string | - | 補足 |
 
+図の例 ([YAML](reference/roles/network.yaml)):
+
+![role ごとのアイコンと配色](reference/roles/generated-svg/physical.svg)
+
 ### devices[].interfaces
 
 | フィールド | 型 | 必須 | 説明 |
@@ -80,6 +84,11 @@ HSRP / VRRP などで2台が1つの仮想IPを共有するとき、冗長ペア�
 ```
 
 **図での描き方 (内蔵SVGのみ)**: 論理図で、同じ仮想IP を共有する GW の IF からの線を**仮想ゲートウェイ (点線の楕円。中に `VIP 10.1.10.1` と `HSRP 10`)** に束ね、仮想ゲートウェイからセグメントへ1本引く。端末から見たゲートウェイが VIP で、それを2台の GW が持っていることが線のつながりで分かる。各 GW の線の端には IF 名の下に実IP・役割・プライオリティ (`.2 Active Pri 110`、VRRP は `Master` / `Backup`) を添える。実IP はセグメントが /24 以下の細かさならホスト部 (`.2`) だけ、それ以外はフルで書く。セグメントの箱は VLAN とサブネットだけのまま。凡例に「GW 冗長の仮想ゲートウェイ (VIP)」が加わる。`nwdsl tables` は fhrp があるとき「ゲートウェイ冗長一覧」(セグメント・仮想IP・プロトコル・グループ・機器・IF・実IP・役割・プライオリティ) を出す。`validate` は、仮想IP が IF のサブネット外ならエラー、segment が無い IF の fhrp と、同じ仮想IP の Active が1台でないときに警告を出す。D2/Mermaid は凍結しているため描かない。
+
+図の例 ([YAML](reference/fhrp/network.yaml)):
+
+![HSRP の仮想ゲートウェイ](reference/fhrp/generated-svg/logical.svg)
+
 
 links の端点に書く IF は必ずここで宣言する。SVI (`Vlan10`) やトンネルIF (`Tunnel0`) も IF として書ける。
 
@@ -116,6 +125,11 @@ static_routes:
 
 どれにも当たらない経路は図に描かず、`validate` が警告 (`static.next-hop-unresolved`) を出す。`nwdsl tables` は静的経路があるとき「静的経路一覧」(機器・宛先・ネクストホップ・出力IF・行き先・AD・説明) を出す。D2/Mermaid は凍結しているため静的経路を描かない。
 
+図の例 ([YAML](reference/static/network.yaml)):
+
+![静的経路の主系と副系](reference/static/generated-svg/logical.svg)
+
+
 ### NAT (devices[].nat_rules と interfaces[].nat)
 
 インターネット出口の動的 NAPT や公開サーバの静的 NAT・静的 NAPT など、**構成図で伝えたい変換だけ**を書く (全ルールを並べるのはパラメータシートの役割)。境界は IF の `nat: inside / outside` で示す。
@@ -148,6 +162,11 @@ nat_rules:
 ```
 
 **図での描き方 (内蔵SVGのみ)**: L3 の図 (layers に `logical` を含み `wan-circuit` を含まないビュー) で、教科書の NAT の図と同じく、(1) 機器の箱の IF の行に **`inside` / `outside` の印**を色付きで添え (線が無い IF でも、NAT の IF は箱に IP を出す)、(2) 機器の横に**NAT 変換表** (種別 / 向き / 内部 (inside) / 外部 (outside) の4列) を置き、点線で機器と結ぶ。NAPT は「アドレス:ポート」で書く (例: `動的NAPT | 内→外 | 10.1.0.0/16 | 203.0.113.10:動的 (Gi0/0/0)`、`静的NAPT | 外→内 | 10.1.10.5:443 | 203.0.113.11:443/tcp`)。表は機器の右・左・下・上の順に、箱・線・ラベルと重ならない所に置く。物理図・回線図・経路図には出さない。`nwdsl tables` は同じ列の「NAT 変換一覧」を出す。`validate` は outside の IF が無い nat_rules と、静的NAT・静的NAPT の inside がアドレス1つでないときに警告を出す。D2/Mermaid は凍結しているため描かない。
+
+図の例 ([YAML](reference/nat/network.yaml)):
+
+![NAT の inside / outside と変換表](reference/nat/generated-svg/logical.svg)
+
 
 ## clouds (事業者網・外部網)
 
@@ -192,6 +211,12 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `vlan` | object | - | スイッチポートの VLAN (lan-cable のみ)。`{mode: trunk, vlans: "10,20", native: 999}` / `{mode: access, vlans: "10"}`。`vlans` は trunk なら許可 VLAN の並び (`10,20,100-110`、全許可は `all`)、access なら VLAN ID 1つ。`native` は trunk のみ。内蔵SVGでは、**物理図はトランクと分かる程度**に、trunk の配線の下側の機器の IF 名の上へ `Trunk` とだけ添える (access は書かない)。VLAN まで書くのは views の `show_vlans: true` を付けた **L2 構成図**で、`Trunk VLAN 10,20 / native 999`、`Access VLAN 10` を添える (実務でも許可 VLAN・ネイティブ VLAN は物理図ではなく L2 図やポート設計表に書くため)。横に直結する配線は endpoints の1つめの機器の IF 名の下。LAG はメンバーのうち1本にだけ書く。`nwdsl tables` の接続一覧に VLAN 列が加わる (vlan を書いた構成のみ)。D2/Mermaid は凍結しているため描かない |
 | `description` | string | - | 補足 (tunnel では図の線ラベル、logical ではネイバー関係の両矢印のラベルになる) |
 
+LAG・速度・媒体・VLAN の図の例 ([YAML](reference/links/network.yaml)):
+
+![物理構成図の LAG・速度媒体・Trunk の印](reference/links/generated-svg/physical.svg)
+
+![L2 構成図の VLAN](reference/links/generated-svg/l2.svg)
+
 ### endpoints の記法
 
 | 記法 | 意味 | 使える type |
@@ -209,6 +234,12 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `wan-circuit` | キャリア回線を通る接続 | 青太線 + 回線情報 | circuit必須。機器IF↔機器IF(異拠点) or 機器IF↔cloud |
 | `logical` | L3 のつながりとルーティングのネイバー関係 | 緑の破線。網を経由しない隣接は機器同士を結ぶ両矢印 (`description` がラベル、端に IF 名)。`via` 付きは、論理だけの図では各機器から網の雲へ1本ずつ、回線と同じ図では網を通る灰色の破線と拠点間の両矢印。`domain` 付きはドメイン色の線 (両矢印は付けない)。端点の IF を省略すると回線・配線から補う | circuit不可。cloud端点不可 |
 | `tunnel` | オーバーレイ (IPsec/GRE等) | 紫の管 (縁取りした太い帯)。回線と同じ図では別の線にせず、通っている wan-circuit を管で包み、トンネル名と両端は凡例に出す。回線の無い側の区間は論理図に任せる (経路図では管だけを残す)。D2/Mermaid は縁取りできないため淡紫の太線 | circuit不可。cloud端点不可 |
+
+logical (`via`) と tunnel の図の例 ([YAML](reference/overlay/network.yaml)):
+
+![網経由のネイバーとトンネルの管 (論理構成図)](reference/overlay/generated-svg/logical.svg)
+
+![トンネルが回線を包む管 (WAN 概要図)](reference/overlay/generated-svg/overview.svg)
 
 ## segments (L3セグメント)
 
@@ -265,6 +296,10 @@ link 側は `domain: <id>` で参照する。指定したエッジは:
 
 両矢印で描く図で、1台の機器が同じラベルで3台以上とネイバーを張る場合は、両矢印を1本ずつ引かずに**束ねて描く**。ハブから1本の幹を出し、各ピアへ枝を下ろす (ラベルはハブ側に1つだけ)。2台以下のときは1本ずつの両矢印。
 
+図の例 ([YAML](reference/domains/network.yaml)):
+
+![機器単位の範囲 (BGP AS) と IF 単位の帯 (OSPF エリア)](reference/domains/generated-svg/logical.svg)
+
 ## zones (セキュリティゾーン)
 
 FW のゾーン (Untrust / DMZ / Trust 等)。所属は **FW の IF の `zone`** で決める (FW の設定と同じく、ゾーンは IF の集まり)。
@@ -294,6 +329,11 @@ views:
 
 **図での描き方 (内蔵SVGのみ)**: ゾーンを持つ IF から配線・回線・セグメントをたどり、届いた機器・セグメント・網をゾーンの範囲として**点線の囲み** (色は `level`) で描き、枠の左上に `Untrust ゾーン` のタブを付ける。FW 自身は境界なので囲まない。FW の拠点の外へは広げない (網は囲むが、網の先の拠点は囲まない)。囲みが他のゾーンの機器を含まないよう、各段でゾーンのメンバを隣り合わせに並べ、囲みは段ごとの範囲を段差でつないだ形にする。ゾーンは見せたい図でだけ使う任意の表現なので、**views に `show_zones: true` を付けた論理図 (layers に lan-cable / wireless / wan-circuit を含まない図) にだけ出す**。普通の論理図には出さず、ゾーン用のビューを別に用意する。FW の設定 (IF の所属) という論理の概念なので、`show_zones` を付けても物理図・L2 構成図・経路図・拠点を畳んだ図には出さない。`validate` は IF の `zone` が zones に無ければエラー。D2/Mermaid は凍結しているため描かない (例: `examples/device-types`、`examples/complex-lan`)。
 
+図の例 ([YAML](reference/zones/network.yaml)):
+
+![セキュリティゾーン図](reference/zones/generated-svg/zones.svg)
+
+
 ## paths (通信経路)
 
 正常時・障害時のトラフィックの通り道。通る機器と網を順に書き、隣り合うホップの間に実在の link があることを `validate` が確かめる。
@@ -306,6 +346,8 @@ views:
 | `failure` | list | - | この経路が前提とする障害の箇所 (device / cloud / circuit の ID)。図では障害の✕印を付ける (機器・網は赤枠と✕印でつながる線は赤破線、回線は赤破線と✕印) |
 | `fallback_of` | string | - | 正常時経路のID。指定すると当該経路が灰破線で併記される |
 | `description` | string | - | 補足 |
+
+経路図の例は [チュートリアル](tutorial.md) の「5. 通信経路を描く」と [実務パターン集](patterns.md) の「通信経路(正常時・障害時)」にある。
 
 ### paths[].hops
 
@@ -328,6 +370,11 @@ views:
 
 ✕印は壊れている所にだけ付け、障害の機器・網につながっているだけの線には付けない (どこが壊れたかを1か所で示すため)。D2/Mermaid は凍結しているため、赤枠・赤破線だけで✕印は描かない (例: `examples/status-down`)。
 
+図の例 ([YAML](reference/failure/network.yaml)):
+
+![status: down の機器・網・回線](reference/failure/generated-svg/physical.svg)
+
+
 ### failure_points (障害ポイント一覧図)
 
 想定する障害点を1枚の構成図に番号付きで示し、番号ごとに想定事象と影響を一覧にした「障害ポイント一覧図」を作る。番号は書いた順に 1 から振る。
@@ -349,6 +396,11 @@ views:
 ```
 
 **図での描き方 (内蔵SVGのみ)**: views に `show_failure_points: true` を付けた図で、各対象に障害の✕印と**赤地の番号**を付け、図の下に「障害ポイント一覧」(No. / 種別 / 対象 / 想定事象 / 影響) を置く。種別は 機器 / 網 / 回線 / 配線。機器・網は箱の右上、回線・配線は線の上で、ほかの線・IF 名・ラベル・箱に重ならない所に置く。同じ所に複数あるときは下へずらして並べる。障害ポイントの番号と回線の番号札が1枚に混ざらないよう、この図では線のラベル (回線名・速度・媒体) を出さない (回線名は一覧の「対象」に書く)。`show_failure_points` を付けない図には何も出さない。`nwdsl tables` は「障害ポイント一覧」の表も出す (例: `examples/sample-corp` の `failure-points`)。
+
+図の例 ([YAML](reference/failure-points/network.yaml)):
+
+![障害ポイント一覧図](reference/failure-points/generated-svg/failure-points.svg)
+
 
 ## views (描き分け定義)
 

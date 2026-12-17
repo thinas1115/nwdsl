@@ -27,7 +27,8 @@ from nwdsl.webapp import find_d2
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_DIRS = sorted(p.parent for p in (ROOT / "examples").glob("*/network.yaml"))
-TUTORIAL_DIRS = sorted(p.parent for p in (ROOT / "docs" / "tutorial").glob("*/network.yaml"))
+TUTORIAL_DIRS = sorted(p.parent for p in [*(ROOT / "docs" / "tutorial").glob("*/network.yaml"),
+                                           *(ROOT / "docs" / "reference").glob("*/network.yaml")])
 STALE_HINT = "scripts/regen_examples.py を実行して再生成し、差分をコミットすること"
 
 
@@ -102,7 +103,7 @@ def test_d2_compiled_svg_up_to_date(example_dir: Path) -> None:
 
 @pytest.mark.parametrize("step_dir", TUTORIAL_DIRS, ids=lambda p: p.name)
 def test_tutorial_steps_validate_clean(step_dir: Path) -> None:
-    """チュートリアルの各段階の YAML は、書いてあるとおり エラー 0件 / 警告 0件 で通ること。"""
+    """チュートリアルの各段階とリファレンスの例の YAML は エラー 0件 / 警告 0件 で通ること。"""
     from nwdsl.validate import validate_document
 
     issues = validate_document(load_document(step_dir / "network.yaml"))

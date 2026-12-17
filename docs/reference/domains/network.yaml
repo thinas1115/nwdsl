@@ -1,0 +1,32 @@
+# リファレンス用: domains (機器単位の面と IF 単位の帯)
+nwdsl: "0.1"
+network: {name: ref-domains}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - id: rt01
+    site: hq
+    role: router
+    interfaces:
+      - {name: Gi0/0/0, ipv4: 172.16.0.1/30}
+      - {name: Gi0/1/0, ipv4: 10.0.0.1/30}
+  - id: core01
+    site: hq
+    role: l3switch
+    interfaces:
+      - {name: Te1/0/1, ipv4: 10.0.0.2/30}
+      - {name: Vlan10, ipv4: 10.1.10.1/24, segment: lan}
+clouds:
+  - {id: ipvpn, name: IP-VPN網, kind: wan}
+circuits:
+  - {id: c-vpn, provider: キャリアA, service: IP-VPN, bandwidth: 100M}
+segments:
+  - {id: lan, site: hq, name: 本社LAN, vlan: 10, ipv4: 10.1.10.0/24}
+domains:
+  - {id: as65001, name: BGP AS 65001, protocol: bgp, members: [rt01]}
+  - {id: area0,   name: OSPF Area 0,  protocol: ospf}
+links:
+  - {type: wan-circuit, endpoints: ["rt01:Gi0/0/0", "ipvpn"], circuit: c-vpn}
+  - {type: logical, endpoints: ["rt01:Gi0/1/0", "core01:Te1/0/1"], domain: area0}
+views:
+  - {id: logical, title: ルーティングの範囲, layers: [logical]}

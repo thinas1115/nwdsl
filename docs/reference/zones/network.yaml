@@ -1,0 +1,30 @@
+# リファレンス用: zones と show_zones
+nwdsl: "0.1"
+network: {name: ref-zones}
+sites:
+  - {id: hq, name: 本社}
+devices:
+  - id: fw01
+    site: hq
+    role: firewall
+    interfaces:
+      - {name: wan1, ipv4: 203.0.113.10/29, segment: outside, zone: untrust}
+      - {name: dmz, ipv4: 192.168.10.1/24, segment: dmz, zone: dmz}
+      - {name: internal1, ipv4: 10.1.0.1/24, segment: lan, zone: trust}
+  - id: rt01
+    site: hq
+    role: router
+    interfaces:
+      - {name: Gi0/0/1, ipv4: 203.0.113.9/29, segment: outside}
+  - {id: web01, site: hq, role: server, interfaces: [{name: eno1, ipv4: 192.168.10.5/24, segment: dmz}]}
+  - {id: pc01,  site: hq, role: client, interfaces: [{name: eth0, ipv4: 10.1.0.10/24, segment: lan}]}
+segments:
+  - {id: outside, site: hq, name: 外側, ipv4: 203.0.113.8/29}
+  - {id: dmz, site: hq, name: DMZ, ipv4: 192.168.10.0/24}
+  - {id: lan, site: hq, name: 社内LAN, ipv4: 10.1.0.0/24}
+zones:
+  - {id: untrust, name: Untrust, level: untrust}
+  - {id: dmz,     name: DMZ,     level: dmz}
+  - {id: trust,   name: Trust,   level: trust}
+views:
+  - {id: zones, title: セキュリティゾーン図, layers: [logical], show_zones: true}
