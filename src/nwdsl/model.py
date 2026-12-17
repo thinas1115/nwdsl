@@ -77,20 +77,26 @@ class Fhrp(StrictModel):
 
 
 class NatRule(StrictModel):
-    """NAT の変換。構成図で伝えたい変換 (インターネット出口の PAT、公開サーバの静的 NAT・
-    ポートフォワード等) だけ書く。全ルールを並べるのはパラメータシートの役割。"""
+    """NAT の変換。構成図で伝えたい変換 (インターネット出口の動的 NAPT、公開サーバの静的 NAT・
+    静的 NAPT 等) だけ書く。全ルールを並べるのはパラメータシートの役割。
 
-    type: Literal["pat", "static", "port-forward"] = Field(
-        description="pat=多対1 (送信元をまとめて変換) / static=1対1 / port-forward=宛先ポート転送")
-    inside: str = Field(description="変換前 (内側) のアドレス。pat はネットワーク (例: 10.1.0.0/16)、"
-                                    "static / port-forward はアドレス (例: 10.1.10.5)")
+    種別は「静的/動的」×「NAT (アドレスだけ変換)/NAPT (アドレスとポートを変換)」の4つ。
+    """
+
+    type: Literal["static-nat", "dynamic-nat", "static-napt", "dynamic-napt"] = Field(
+        description="static-nat=1対1で固定 (双方向) / dynamic-nat=外部アドレスのプールから都度割当 (内→外) / "
+                    "static-napt=外部アドレスの特定ポートを内部のサーバへ固定で変換 (外→内、公開サーバ) / "
+                    "dynamic-napt=多数の端末が1つの外部アドレスをポートで分けて共有 (内→外)")
+    inside: str = Field(description="内部 (変換前) のアドレス。dynamic-nat / dynamic-napt はネットワーク "
+                                    "(例: 10.1.0.0/16)、static-nat / static-napt はアドレス (例: 10.1.10.5)")
     outside: Optional[str] = Field(
         default=None,
-        description="変換後 (外側) のアドレス。pat で省略すると outside の IF のアドレスに変換する")
-    port: Optional[str] = Field(default=None, description="port-forward の外側で受けるポート (例: tcp/443)")
+        description="外部 (変換後) のアドレス。dynamic-nat はプール (例: 203.0.113.20-203.0.113.29)。"
+                    "dynamic-napt / static-napt で省略すると outside の IF のアドレス")
+    port: Optional[str] = Field(default=None, description="static-napt の外部のポート (例: tcp/443)")
     inside_port: Optional[int] = Field(
         default=None, ge=1, le=65535,
-        description="port-forward で内側のサーバへ転送するポート番号。省略時は port と同じ (例: tcp/8080 → 80 なら 80)")
+        description="static-napt の内部のポート番号。省略時は port と同じ (例: tcp/8080 を 80 へなら 80)")
     description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
 
     @field_validator("inside")
@@ -112,16 +118,35 @@ class NatRule(StrictModel):
             raise ValueError(f"nat_rules.port は プロトコル/番号 (例: tcp/443) で指定してください: {v}")
         return f"{m.group(1)}/{int(m.group(2))}"
 
-    @field_validator("outside")
-    @classmethod
-    def _outside(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return v
-        try:
-            ipaddress.ip_address(v)
-        except ValueError as exc:
-            raise ValueError(f"nat_rules.outside は IPv4 アドレス (例: 203.0.113.10) で指定してください: {v}") from exc
-        return v
+    @model_validator(mode="after")
+    def _by_type(self) -> "NatRule":
+        out = self.outside
+        if self.type == "dynamic-nat":
+            if not out:
+                raise ValueError("dynamic-nat は outside に外部アドレスのプール (例: 203.0.113.20-203.0.113.29) が必要です")
+            parts = out.split("-")
+            try:
+                if len(parts) == 2 and "." not in parts[1]:  # 203.0.113.20-29 の略記
+                    parts[1] = parts[0].rsplit(".", 1)[0] + "." + parts[1]
+                for a in parts:
+                    ipaddress.ip_address(a.strip())
+                if len(parts) > 2:
+                    raise ValueError
+            except ValueError as exc:
+                raise ValueError(f"nat_rules.outside (dynamic-nat) はアドレスかプール "
+                                 f"(例: 203.0.113.20-203.0.113.29) で指定してください: {out}") from exc
+        elif out is not None:
+            try:
+                ipaddress.ip_address(out)
+            except ValueError as exc:
+                raise ValueError(f"nat_rules.outside は IPv4 アドレス (例: 203.0.113.10) で指定してください: {out}") from exc
+        if self.type == "static-nat" and not out:
+            raise ValueError("static-nat は outside (1対1で割り当てる外部アドレス) が必要です")
+        if self.type == "static-napt" and not self.port:
+            raise ValueError("static-napt は port (外部のポート。例: tcp/443) が必要です")
+        if self.type != "static-napt" and (self.port or self.inside_port):
+            raise ValueError("port / inside_port は static-napt だけで指定します")
+        return self
 
 
 class Interface(StrictModel):
