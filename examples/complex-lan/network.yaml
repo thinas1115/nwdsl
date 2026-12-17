@@ -39,17 +39,17 @@ devices:
     platform: Palo Alto PA-3410
     redundancy_group: hq-fw
     interfaces:
-      - {name: eth1/1, description: rt01へ}
-      - {name: eth1/2, description: コアSW01へ, ipv4: 10.1.255.1/29}
-      - {name: eth1/3, description: DMZセグメントGW, ipv4: 192.168.100.1/24, segment: hq-dmz}
+      - {name: eth1/1, description: rt01へ, zone: untrust}
+      - {name: eth1/2, description: コアSW01へ, ipv4: 10.1.255.1/29, zone: trust}
+      - {name: eth1/3, description: DMZセグメントGW, ipv4: 192.168.100.1/24, segment: hq-dmz, zone: dmz}
   - id: hq-fw02
     site: hq
     role: firewall
     platform: Palo Alto PA-3410
     redundancy_group: hq-fw
     interfaces:
-      - {name: eth1/1, description: rt02へ}
-      - {name: eth1/2, description: コアSW02へ}
+      - {name: eth1/1, description: rt02へ, zone: untrust}
+      - {name: eth1/2, description: コアSW02へ, zone: trust}
 
   # ---- コアL3スイッチ (冗長) ----
   - id: hq-core01
@@ -231,6 +231,12 @@ domains:
   - {id: as-hq,      name: BGP AS 65001,       protocol: bgp, members: [hq-rt01]}
   - {id: as-osk,     name: BGP AS 65002,       protocol: bgp, members: [osk-rt01]}
   - {id: as-carrier, name: 事業者 AS (IP-VPN), protocol: bgp, members: [ipvpn]}
+
+# FW のセキュリティゾーン (FW の IF に zone を書く。図ではその先の機器・セグメント・網を囲む)
+zones:
+  - {id: untrust, name: Untrust, level: untrust}
+  - {id: dmz,     name: DMZ,     level: dmz}
+  - {id: trust,   name: Trust,   level: trust}
 
 segments:
   - {id: hq-server, site: hq, vlan: 10, ipv4: 10.1.10.0/24, name: 本社サーバ}

@@ -26,6 +26,7 @@ class RenderNode:
     site: Optional[str] = None   # 所属拠点 (コンテナ描画用。None はグループ外)
     emphasis: Optional[str] = None  # 経路ビュー用: None(通常) | "dim" | "failed"
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
+    zone: Optional[str] = None       # 所属するセキュリティゾーン (内蔵SVGの並び順にだけ使う)
     svg_only_lines: int = 0          # label 末尾の、内蔵SVGだけに出す行数 (D2/Mermaid は凍結のため落とす)
     nat_ifs: dict[str, str] = field(default_factory=dict)  # NAT の境界 IF 名 -> "inside"|"outside" (内蔵SVGのみ)
     nat_table: list[tuple[str, str, str, str]] = field(default_factory=list)  # NAT 変換 (種別, 向き, 内部, 外部) (内蔵SVGのみ)
@@ -67,6 +68,8 @@ class RenderGraph:
     member_ifs: dict[tuple[str, str], str] = field(default_factory=dict)  # (segment_node_id, device_id) -> IF名
     tunnels: list[str] = field(default_factory=list)  # 回線に重ねて描いたトンネル名 (凡例用、出現順)
     domain_members: dict[str, list[str]] = field(default_factory=dict)  # domain_id -> 囲む node_id 列 (domains[].members 由来)
+    zones: dict[str, tuple[str, str]] = field(default_factory=dict)  # zone_id -> (表示名, level)。内蔵SVGのみ
+    zone_members: dict[str, list[list[str]]] = field(default_factory=dict)  # zone_id -> 囲む node_id 列 (FW の拠点ごと)
     domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
 
 
@@ -562,6 +565,20 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             graph.domain_members[dom.id] = mapped
         if ifs:
             graph.domain_ifs[dom.id] = ifs
+    # セキュリティゾーン: FW の IF の先 (同じ拠点の中) にある機器・セグメント・網を囲む
+    if not view.collapse_sites:
+        for zid, groups in zone_members(doc).items():
+            for members in groups.values():
+                ids = [f"seg__{m[4:]}" if m.startswith("seg:") else m for m in members]
+                ids = [i for i in ids if i in nodes]
+                # GW 冗長の仮想ゲートウェイは、そのセグメントと同じゾーンに入れる
+                ids += [e.src for e in graph.edges
+                        if e.src.startswith("vip__") and e.dst in ids and e.src not in ids]
+                if ids:
+                    graph.zone_members.setdefault(zid, []).append(ids)
+                    for i in ids:
+                        nodes[i].zone = nodes[i].zone or zid
+        graph.zones = {z.id: (z.name, z.level) for z in doc.zones if z.id in graph.zone_members}
     used_domains = ({e.domain for e in graph.edges if e.domain} | set(graph.domain_members)
                     | set(graph.domain_ifs))
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
@@ -571,6 +588,67 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     _dedupe_duplicate_edges(graph)
     _orient_edges(doc, graph)
     return graph
+
+
+def zone_members(doc: Document) -> dict[str, dict[str, list[str]]]:
+    """ゾーンごと・FW の拠点ごとの所属 (機器ID・網ID・"seg:セグメントID")。
+
+    ゾーンを持つ IF (FW の IF) から配線・回線・セグメントをたどり、届いた機器・網・セグメントを
+    そのゾーンに入れる。ゾーンを持つ機器 (FW) は境界なので入れず、その先へも進まない。
+    拠点をまたいでは広げない (網には入るが、網の先の拠点へは進まない)。
+    """
+    dev_by_id = {d.id: d for d in doc.devices}
+    cloud_ids = {c.id for c in doc.clouds}
+    seg_site = {s.id: s.site for s in doc.segments}
+    boundary = {d.id for d in doc.devices if any(i.zone for i in d.interfaces)}
+    # 端点 (機器:IF / 網) どうしの隣接
+    adj: dict[str, list[tuple[str, Optional[str]]]] = defaultdict(list)  # node -> (相手, 自分側IF)
+    for link in doc.links:
+        if link.type not in ("lan-cable", "wan-circuit", "wireless"):
+            continue
+        (a, ai), (b, bi) = (parse_endpoint(ep) for ep in link.endpoints)
+        adj[a].append((b, ai))
+        adj[b].append((a, bi))
+    seg_members: dict[str, list[str]] = defaultdict(list)
+    for d in doc.devices:
+        for i in d.interfaces:
+            if i.segment:
+                seg_members[i.segment].append(d.id)
+                adj[d.id].append((f"seg:{i.segment}", i.name))
+    for sid, devs in seg_members.items():
+        for dev_id in devs:
+            adj[f"seg:{sid}"].append((dev_id, None))
+
+    def site_of(n: str) -> Optional[str]:
+        if n.startswith("seg:"):
+            return seg_site.get(n[4:])
+        return dev_by_id[n].site if n in dev_by_id else None
+
+    out: dict[str, dict[str, list[str]]] = {}
+    for fw in doc.devices:
+        for intf in fw.interfaces:
+            if not intf.zone:
+                continue
+            members = out.setdefault(intf.zone, {}).setdefault(fw.site, [])
+            start = [n for n, side_if in adj[fw.id] if side_if == intf.name]
+            seen: set[str] = set()
+            queue = deque(n for n in start if n not in boundary)
+            while queue:
+                n = queue.popleft()
+                if n in seen:
+                    continue
+                seen.add(n)
+                if n not in members:
+                    members.append(n)
+                if n in cloud_ids:
+                    continue  # 網の先 (他拠点) へは進まない
+                for m, _ in adj[n]:
+                    if m in boundary or m in seen:
+                        continue
+                    if m not in cloud_ids and site_of(m) != fw.site:
+                        continue
+                    queue.append(m)
+    return out
 
 
 def resolve_next_hop(doc: Document, dev, route) -> tuple[Optional[str], Optional[str], Optional[str]]:

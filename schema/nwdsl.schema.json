@@ -436,6 +436,19 @@
           "description": "NAT の内側/外側。論理図で IF の IP 一覧に (inside)/(outside) と添え、outside の IF を NAT の境界として示す",
           "title": "Nat"
         },
+        "zone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "セキュリティゾーンID (zones を参照。FW の IF に書く)。図では、この IF の先にある同じ拠点の機器・セグメント・網をゾーンの範囲として囲む",
+          "title": "Zone"
+        },
         "fhrp": {
           "anyOf": [
             {
@@ -1198,6 +1211,53 @@
       ],
       "title": "View",
       "type": "object"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "description": "FW のセキュリティゾーン (Untrust / DMZ / Trust 等)。所属は FW の IF の zone で決まる。",
+      "properties": {
+        "id": {
+          "description": "ゾーンID (ファイル内で一意)",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "description": "表示名 (例: Untrust, DMZ, Trust)",
+          "title": "Name",
+          "type": "string"
+        },
+        "level": {
+          "default": "other",
+          "description": "信頼度の区分。図の色を決める (untrust 赤 / dmz 橙 / trust 緑 / other 青)",
+          "enum": [
+            "untrust",
+            "dmz",
+            "trust",
+            "other"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "補足",
+          "title": "Description"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Zone",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -1258,6 +1318,13 @@
         "$ref": "#/$defs/Domain"
       },
       "title": "Domains",
+      "type": "array"
+    },
+    "zones": {
+      "items": {
+        "$ref": "#/$defs/Zone"
+      },
+      "title": "Zones",
       "type": "array"
     },
     "paths": {

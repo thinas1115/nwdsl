@@ -776,12 +776,94 @@ def _notes(layout, dmap: dict[str, str]) -> list[str]:
     return parts
 
 
+ZONE_COLORS = {"untrust": "#d93025", "dmz": "#e37400", "trust": "#188038", "other": "#1a73e8"}
+ZONE_PAD = 12.0
+
+
+def _zone_outline(placed: list) -> list[tuple[float, float]]:
+    """ゾーンの囲みの輪郭。段ごとに所属ノードの左右の範囲をとり、上下の段とは
+    段の間の中ほどで段差をつけてつなぐ (凸包だと隣のゾーンの機器まで囲んでしまうため)。"""
+    rows: dict[float, list] = {}
+    for p in placed:
+        rows.setdefault(round(p.y), []).append(p)
+    if not rows:
+        return []
+    bands = []  # (上端, 下端, 左, 右)
+    for y in sorted(rows):
+        ps = rows[y]
+        bands.append([min(p.y for p in ps) - ZONE_PAD, max(p.y + p.h for p in ps) + ZONE_PAD,
+                      min(p.x for p in ps) - ZONE_PAD, max(p.x + p.w for p in ps) + ZONE_PAD])
+    for a, b in zip(bands, bands[1:]):  # 段の間は中ほどまで伸ばしてつなぐ
+        mid = (a[1] + b[0]) / 2
+        a[1], b[0] = mid, mid
+    left = [pt for top, bot, lx, _ in bands for pt in ((lx, top), (lx, bot))]
+    right = [pt for top, bot, _, rx in reversed(bands) for pt in ((rx, bot), (rx, top))]
+    return left + right
+
+
+def _zone_hulls(graph: RenderGraph, layout) -> list[str]:
+    """セキュリティゾーンの範囲: 所属する機器・セグメント・網を点線の面で囲み、
+    左上にゾーン名を書く。FW 自身は境界なので囲まない。"""
+    parts: list[str] = []
+    labels: list[str] = []
+    used: list[tuple[float, float, float, float]] = []
+    boxes = [(p.x, p.y, p.w, p.h) for p in layout.placed.values()]
+    for r in layout.routed:  # 端点の IF 名
+        for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
+            if plabel:
+                x, y, t = plabel
+                n = t.count("\n")
+                dy = -5 - n * PORT_LINE_H if above else 13
+                boxes.append((x + 2, y + dy - 11, port_text_w(t) + 4, 13 + n * PORT_LINE_H))
+    for zid, groups in graph.zone_members.items():
+        name, level = graph.zones[zid]
+        color = ZONE_COLORS.get(level, ZONE_COLORS["other"])
+        for members in groups:
+            hull = _zone_outline([layout.placed[n] for n in members if n in layout.placed])
+            if not hull:
+                continue
+            pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in hull)
+            parts.append(f'<polygon class="zone" points="{pts}" fill="{color}" fill-opacity="0.06" '
+                         f'stroke="{color}" stroke-width="1.6" stroke-dasharray="8 4" '
+                         f'stroke-linejoin="round"/>')
+            # ゾーン名: 囲みの上端の左寄り。機器の箱や他のゾーン名と重なれば下へずらす
+            text = f"{name} ゾーン"
+            lw, lh = text_w(text, 13) + 10, 18.0
+            top = min(hull, key=lambda q: (q[1], q[0]))
+            # 枠線にまたがるタブとして置く。上辺に沿って右へ、だめなら下辺、上辺の外側、
+            # それでもだめなら左辺の外へ。機器の箱・IF 名・他のゾーン名とは重ねない
+            top_y = top[1]
+            left_x = min(x for x, y in hull if abs(y - top_y) < 1)
+            right_x = max(x for x, y in hull if abs(y - top_y) < 1)
+            xs = [left_x + 8 + k * 12 for k in range(int(max(0, right_x - left_x - lw - 16) // 12) + 1)]
+            bot_y = max(y for _, y in hull)
+            bl = min(x for x, y in hull if abs(y - bot_y) < 1)
+            br = max(x for x, y in hull if abs(y - bot_y) < 1)
+            xb = [bl + 8 + k * 12 for k in range(int(max(0, br - bl - lw - 16) // 12) + 1)]
+            cands = ([(x, top_y - lh / 2) for x in xs] + [(x, bot_y - lh / 2) for x in xb]
+                     + [(x, top_y - lh - 3) for x in xs]
+                     + [(left_x - lw - 4, top_y + k * 12) for k in range(6)])
+            lx, ly = next((c for c in cands
+                           if not any(c[0] < b[0] + b[2] and b[0] < c[0] + lw and
+                                      c[1] < b[1] + b[3] and b[1] < c[1] + lh for b in boxes + used)),
+                          cands[0])
+            used.append((lx, ly, lw, lh))
+            labels.append(f'<rect x="{lx:.1f}" y="{ly:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="4" '
+                          f'fill="#ffffff" fill-opacity="0.9" stroke="{color}" stroke-width="1"/>')
+            labels.append(f'<text x="{lx + 5:.1f}" y="{ly + 13:.1f}" font-size="13" font-weight="700" '
+                          f'fill="{color}">{_esc(text)}</text>')
+    return parts, labels
+
+
 def _hull_top(graph: RenderGraph, layout) -> float:
     """ドメイン面塗りのラベルを含む最上端のy (面塗りが無ければ inf)。"""
     tops = [min(p[1] for p in pts) - BAND_W / 2 - 2
             for dom in graph.domains for pts in _domain_band_routes(graph, layout, dom)]
     tops += [layout.placed[n].y - 20.0 - 22.0
              for members in graph.domain_members.values()
+             for n in members if n in layout.placed]
+    tops += [layout.placed[n].y - ZONE_PAD - 12.0
+             for groups in graph.zone_members.values() for members in groups
              for n in members if n in layout.placed]
     return min(tops) if tops else float("inf")
 
@@ -909,6 +991,8 @@ def render_svg(graph: RenderGraph) -> str:
     # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
     hull_label_parts = [p for p in hull_parts if p.startswith('<text class="domain-label"')]
     parts.extend(p for p in hull_parts if not p.startswith('<text class="domain-label"'))
+    zone_parts, zone_label_parts = _zone_hulls(graph, layout)
+    parts.extend(zone_parts)
     _lag_make_room(layout)
     marker_ids: set[str] = set()
     edge_parts: list[str] = []
@@ -931,6 +1015,7 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))
+    parts.extend(zone_label_parts)  # ゾーン名は機器の箱より手前 (隠れないように)
     parts.extend(nat_parts)  # NAT 変換表は機器の箱より手前 (箱に隠れないように)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '

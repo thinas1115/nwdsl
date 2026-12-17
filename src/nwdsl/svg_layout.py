@@ -244,6 +244,20 @@ class _Sub:
             sweep(True)
             sweep(False)
 
+        # セキュリティゾーンのメンバは各段で隣り合わせ、ゾーンの左右の並びを段の間で揃える
+        # (ゾーンの囲みが他のゾーンの機器を含まないように)
+        zone_of = {nid: n.zone for nid, n in self.nodes.items() if n.zone}
+        if zone_of:
+            npos = {nid: i / max(len(order[r]), 1) for r in order for i, nid in enumerate(order[r])}
+            zkey: dict[str, list[float]] = defaultdict(list)
+            for nid, z in zone_of.items():
+                if nid in npos:
+                    zkey[z].append(npos[nid])
+            zmean = {z: sum(v) / len(v) for z, v in zkey.items()}
+            for r in order:
+                order[r].sort(key=lambda nid: zmean[zone_of[nid]] if nid in zone_of
+                              else npos.get(nid, 0.0))
+
         # 冗長グループのメンバは同一段で隣り合わせにする (ペアを横並びで読めるように)
         for r in order:
             row = order[r]

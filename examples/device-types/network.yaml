@@ -24,9 +24,9 @@ devices:
     role: firewall
     platform: FortiGate 200F
     interfaces:
-      - {name: wan1, ipv4: 10.255.0.2/30}
-      - {name: dmz, ipv4: 192.168.10.1/24, segment: dmz}
-      - {name: internal1, ipv4: 10.255.1.1/30}
+      - {name: wan1, ipv4: 10.255.0.2/30, zone: untrust}
+      - {name: dmz, ipv4: 192.168.10.1/24, segment: dmz, zone: dmz}
+      - {name: internal1, ipv4: 10.255.1.1/30, zone: trust}
   - id: lb01
     site: hq
     role: loadbalancer
@@ -101,6 +101,11 @@ links:
   - {type: lan-cable, endpoints: ["acc01:Gi1/0/2", "ap01:Gi0"]}
   - {type: lan-cable, endpoints: ["acc01:Gi1/0/3", "pc01:eth0"]}
 
+zones:
+  - {id: untrust, name: Untrust, level: untrust}
+  - {id: dmz,     name: DMZ,     level: dmz}
+  - {id: trust,   name: Trust,   level: trust}
+
 segments:
   - {id: dmz,    site: hq, name: DMZ,  vlan: 10, ipv4: 192.168.10.0/24}
   - {id: office, site: hq, name: 事務LAN, vlan: 20, ipv4: 10.1.20.0/24}
@@ -109,3 +114,6 @@ views:
   - id: physical
     title: 本社 物理構成図
     layers: [lan-cable, wan-circuit]
+  - id: logical
+    title: 本社 論理構成図 (セキュリティゾーン)
+    layers: [logical]
