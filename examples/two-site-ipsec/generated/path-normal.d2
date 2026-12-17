@@ -44,11 +44,11 @@ s_fukuoka: "福岡営業所" {
 
 n_internet: "　インターネット　" {class: node-cloud}
 
-s_tokyo.n_tk_rt01 -> s_tokyo.n_tk_sw01: "① 静的ルート 192.168.20.0/24 → tunnel1" {class: edge-lan-cable; source-arrowhead.label: "lan1"; target-arrowhead.label: "port1"; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
+s_tokyo.n_tk_rt01 <- s_tokyo.n_tk_sw01: "① 静的ルート 192.168.20.0/24 → tunnel1" {class: edge-lan-cable; source-arrowhead.label: "lan1"; target-arrowhead.label: "port1"; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 s_fukuoka.n_fk_rt01 -> s_fukuoka.n_fk_sw01: "④" {class: edge-lan-cable; source-arrowhead.label: "lan1"; target-arrowhead.label: "port1"; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_2: "② IPsec インターネット網経由" {class: edge-label; style.font-color: "#c5221f"; style.bold: true}
-n_internet -- lbl_2 {class: edge-tunnel; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
-lbl_2 -> s_tokyo.n_tk_rt01 {class: edge-tunnel; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
+n_internet <- lbl_2 {class: edge-tunnel; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
+lbl_2 -- s_tokyo.n_tk_rt01 {class: edge-tunnel; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_3: "③ IPsec" {class: edge-label; style.font-color: "#c5221f"; style.bold: true}
 n_internet -- lbl_3 {class: edge-tunnel; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
 lbl_3 -> s_fukuoka.n_fk_rt01 {class: edge-tunnel; style.stroke: "#c5221f"; style.stroke-width: 4; style.animated: true}
