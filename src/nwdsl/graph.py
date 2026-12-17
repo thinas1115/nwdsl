@@ -28,7 +28,7 @@ class RenderNode:
     group: Optional[str] = None     # 冗長グループ (devices[].redundancy_group)。内蔵SVGで同一段に並べる
     svg_only_lines: int = 0          # label 末尾の、内蔵SVGだけに出す行数 (D2/Mermaid は凍結のため落とす)
     nat_ifs: dict[str, str] = field(default_factory=dict)  # NAT の境界 IF 名 -> "inside"|"outside" (内蔵SVGのみ)
-    nat_table: list[tuple[str, str, str]] = field(default_factory=list)  # NAT 変換 (種別, 内部, 外部) (内蔵SVGのみ)
+    nat_table: list[tuple[str, str, str, str]] = field(default_factory=list)  # NAT 変換 (種別, 向き, 内部, 外部) (内蔵SVGのみ)
 
 
 @dataclass
@@ -645,36 +645,39 @@ def static_route_label(route) -> str:
     return f"{route.prefix} (AD {route.distance})" if route.distance else route.prefix
 
 
-NAT_TYPE_LABELS = {"pat": "PAT", "static": "静的NAT", "port-forward": "転送"}
+NAT_TYPE_LABELS = {"static-nat": "静的NAT", "dynamic-nat": "動的NAT",
+                   "static-napt": "静的NAPT", "dynamic-napt": "動的NAPT"}
+NAT_DIRECTIONS = {"static-nat": "双方向", "dynamic-nat": "内→外", "static-napt": "外→内", "dynamic-napt": "内→外"}
 
 
-def nat_table_rows(dev) -> list[tuple[str, str, str]]:
-    """NAT 変換表の行 (種別, 内部 = inside local, 外部 = inside global)。
+def nat_table_rows(dev) -> list[tuple[str, str, str, str]]:
+    """NAT 変換表の行 (種別, 向き, 内部 = inside local, 外部 = inside global)。
 
-    ポートが変わる変換はアドレスにポートを付けて書く (show ip nat translations と同じ「アドレス:ポート」)。
-    - PAT: 外部のポートは変換時に動的に割り当てられるので「203.0.113.10:動的」
-    - 転送 (ポートフォワード): 「203.0.113.11:443」→「10.1.10.5:443」。種別にプロトコル (TCP/UDP)
-    - 静的 NAT: 全ポートをそのまま 1 対 1 で変換するのでポートは書かない
-    外部アドレスを省いた PAT・静的 NAT は outside の IF のアドレスで、IF 名を括弧で添える。
+    種別は 静的NAT / 動的NAT / 静的NAPT / 動的NAPT の4つ。ポートも変換する NAPT は
+    「アドレス:ポート」で書く (show ip nat translations と同じ形)。
+    - 動的NAPT: 外部のポートは変換のたびに割り当てられるので「203.0.113.10:動的」
+    - 静的NAPT: 「10.1.10.5:443」⇔「203.0.113.11:443/tcp」
+    - 静的NAT・動的NAT: アドレスだけを変換するのでポートは書かない (動的NAT の外部はプール)
+    外部アドレスを省いた NAPT は outside の IF のアドレスで、IF 名を括弧で添える。
     """
     outside = next((i for i in dev.interfaces if i.nat == "outside"), None)
     if_addr = outside.ipv4.split("/")[0] if outside and outside.ipv4 else None
     if_name = f" ({outside.name})" if outside else ""
     rows = []
     for r in dev.nat_rules:
-        kind = NAT_TYPE_LABELS[r.type]
         out_addr, out_suffix = (r.outside, "") if r.outside else (if_addr or "outside", if_name)
         inside = r.inside
-        if r.type == "pat":
+        if r.type == "dynamic-napt":
             out = f"{out_addr}:動的{out_suffix}"
-        elif r.type == "port-forward" and r.port:
+        elif r.type == "static-napt":
             proto, num = r.port.split("/")
-            kind += f" ({proto.upper()})"
-            out = f"{out_addr}:{num}{out_suffix}"
+            out = f"{out_addr}:{num}/{proto}{out_suffix}"
             inside = f"{r.inside}:{r.inside_port or num}"
+        elif r.type == "dynamic-nat":
+            out = f"{out_addr} (プール)"
         else:
             out = f"{out_addr}{out_suffix}"
-        rows.append((kind, inside, out))
+        rows.append((NAT_TYPE_LABELS[r.type], NAT_DIRECTIONS[r.type], inside, out))
     return rows
 
 
