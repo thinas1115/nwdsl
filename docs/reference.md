@@ -121,7 +121,8 @@ static_routes:
 | `type` | enum | ✓ | `pat` (多対1) / `static` (1対1) / `port-forward` (宛先ポート転送) |
 | `inside` | string | ✓ | 変換前 (内側)。`pat` はネットワーク (例: `10.1.0.0/16`)、`static` / `port-forward` はアドレス1つ |
 | `outside` | string | - | 変換後 (外側) のアドレス。`pat` で省略すると outside の IF のアドレス |
-| `port` | string | - | `port-forward` のポート (例: `tcp/443`) |
+| `port` | string | - | `port-forward` の外側で受けるポート。`プロトコル/番号` (例: `tcp/443`) |
+| `inside_port` | int | - | `port-forward` で内側のサーバへ転送するポート番号。省略時は `port` と同じ (例: `tcp/8080` を 80 へ転送するなら `80`) |
 | `description` | string | - | 補足 (表にのみ表示) |
 
 ```yaml
