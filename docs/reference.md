@@ -20,6 +20,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `domains` | list | - | ルーティングドメイン (OSPFエリア/BGP AS/EIGRP AS/IS-ISエリア/RIP/VRF等) |
 | `zones` | list | - | FW のセキュリティゾーン (Untrust / DMZ / Trust 等) |
 | `paths` | list | - | 通信経路 (正常時/障害時) |
+| `failure_points` | list | - | 想定する障害ポイント (障害ポイント一覧図と表) |
 | `views` | list | - | 図の描き分け定義 |
 
 ## sites (拠点)
@@ -44,6 +45,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `interfaces` | list | - | インターフェース定義 (下記) |
 | `nat_rules` | list | - | 図で伝えたい NAT 変換 (下記「NAT」) |
 | `static_routes` | list | - | 静的経路 (下記)。論理図でネクストホップへ向かう橙色の矢印として描く |
+| `status` | enum | - | `up` (default) / `down`。down は故障・停止中の機器で、図では箱を赤枠にして右上の角に障害の✕印 (白い丸に赤い✕。機器・網・回線・配線で同じ形)を付け、つながる線を赤破線にする (下記「障害の描き方」) |
 | `description` | string | - | 補足 |
 
 ### devices[].interfaces
@@ -154,6 +156,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `id` | string | ✓ | 網ID (devices と合わせて一意) |
 | `name` | string | ✓ | 表示名 (例: `NTT Com IP-VPN網`) |
 | `kind` | enum | - | `wan` (default) / `internet` / `other` |
+| `status` | enum | - | `up` (default) / `down`。down は網障害で、図では雲を赤枠にして右上に障害の✕印を付け、つながる回線を赤破線にする (下記「障害の描き方」) |
 | `description` | string | - | 補足 |
 
 ## circuits (回線契約)
@@ -180,7 +183,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `circuit` | string | - | 経由する回線契約ID (**wan-circuit では必須、他typeでは指定不可**) |
 | `domain` | string | - | 所属ルーティングドメインID (domains を参照)。色分け+凡例で表現される |
 | `via` | string | - | 経由する網ID (clouds を参照、logical/tunnel のみ)。論理図で「網の雲を通るピアリング」として2分割描画される |
-| `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線で描かれる(内蔵SVGは線の中点に✕も描く)。障害試験や障害対応の説明図向け |
+| `status` | enum | - | `up` (default) / `down`。down は障害・抜線中など運用上ダウンしている接続で、図では赤破線にして障害の✕印を付ける (内蔵SVG。✕印は線・IF 名・ラベルに重ならない区間の中ほど)。障害試験や障害対応の説明図向け (下記「障害の描き方」) |
 | `lag` | string | - | 所属する LAG (Port-channel) 名 (lan-cable のみ。例: `Po1`)。同じ機器ペア間で同じ `lag` を持つ配線は、メンバー線を本数分描いて楕円で束ね、`Po1 ×2` のように LAG 名と本数を添える。速度・媒体 (`speed` / `media`) は LAG 表記には書かず、メンバーのうち1本の線ラベルとして1回だけ表示する (メンバーごとに `description` が異なる場合はそれぞれに表示) |
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
@@ -302,7 +305,7 @@ views:
 | `id` | string | ✓ | 経路ID (一意) |
 | `title` | string | - | 経路の表示名 |
 | `hops` | list | ✓ | 始点→終点の順序付きホップ列 (2件以上) |
-| `failure` | list | - | この経路が前提とする障害コンポーネント (device/cloud/circuit のID)。図で赤✕表示 |
+| `failure` | list | - | この経路が前提とする障害コンポーネント (device/cloud/circuit のID)。図では障害の✕印を付ける (機器・網は赤枠＋✕印でつながる線は赤破線、回線は赤破線＋✕印) |
 | `fallback_of` | string | - | 正常時経路のID。指定すると当該経路が灰破線で併記される |
 | `description` | string | - | 補足 |
 
@@ -313,6 +316,33 @@ views:
 | `node` | string | ✓ | ホップのノードID (device または cloud) |
 | `protocol` | string | - | このホップへの到達を決めるプロトコル (例: HSRP, BGP)。線ラベルに表示 |
 | `note` | string | - | 経路選択の理由 (例: standbyがactive昇格)。線ラベルに表示 |
+
+## 障害の描き方 (status: down と failure_points)
+
+機器・網・回線・配線の障害は、内蔵SVGではどれも同じ**障害の✕印** (白い丸に赤い✕) で示す。凡例には「障害ポイント」と載せる。
+
+| 対象 | 書き方 | 図 |
+|---|---|---|
+| 機器 | `devices[].status: down` | 箱を赤枠・薄赤にし、右上の角に✕印。つながる線は赤破線 (✕印なし) |
+| 網 | `clouds[].status: down` | 雲を赤枠・薄赤にし、輪郭の右上に✕印。つながる回線は赤破線 (✕印なし) |
+| 回線・配線 | `links[].status: down` | 赤破線にし、線の上に✕印 |
+| 経路図の障害 | `paths[].failure` | 上と同じ (網・機器・回線) |
+
+✕印は障害が起きている所にだけ付け、障害の機器・網につながっているだけの線には付けない (どこが壊れたかを1か所で示すため)。D2/Mermaid は凍結しているため従来の描き方 (赤枠・赤破線、✕印なし) のまま (例: `examples/status-down`)。
+
+### failure_points (障害ポイント一覧図)
+
+実務で使う「障害ポイント一覧図」(想定する障害点を1枚の構成図に番号付きで示し、番号ごとに想定事象と影響を一覧にする) を作る。番号は書いた順 (1 から)。
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `id` | string | ✓ | 障害ポイントID (一意) |
+| `target` | string | ✓ | 障害の対象。機器ID (devices)、網ID (clouds)、回線ID (circuits)、接続ID (`links[].id`。配線・回線の線1本) |
+| `event` | string | ✓ | 想定事象 (例: 機器故障、回線断、網障害、配線断) |
+| `impact` | string | - | 影響と切替動作 (例: HSRP で hq-rt02 が Active へ) |
+| `description` | string | - | 補足 (表にのみ表示) |
+
+**図での描き方 (内蔵SVGのみ)**: views に `show_failure_points: true` を付けた図で、各対象に障害の✕印と**赤地の番号**を付け、図の下に「障害ポイント一覧」(No. / 種別 / 対象 / 想定事象 / 影響) を描く。種別は 機器 / 網 / 回線 / 配線。機器・網は箱の右上、回線・配線は線の上 (縦の区間の中ほどを優先し、ほかの線・IF 名・ラベル・機器の箱に重ならない所)。同じ所に複数あるときは下へずらして並べる。障害ポイントの番号と回線の番号札が1枚に混ざらないよう、この図では線のラベル (回線名・速度・媒体) を出さない (回線名は一覧の「対象」に書く)。`show_failure_points` を付けない図には何も出さない。`nwdsl tables` は「障害ポイント一覧」の表も出す。`validate` は target が devices / clouds / circuits / links に無ければエラー (例: `examples/sample-corp` の `failure-points`)。
 
 ## views (描き分け定義)
 
@@ -331,6 +361,7 @@ views:
 | `show_l3` | bool / enum | - | L3表示 (IF IPv4一覧+セグメントノード)。`view`=このビューに現れる接続のIFのみ (`true` と同義・既定挙動) / `used`=いずれかのlinkで使用中のIF / `all`=IPv4を持つ全IF / `false`=非表示。**省略時は純粋なL3ビュー (logical を含む、または物理レイヤ抜きの tunnel のみ) で view モードが自動有効**。セグメントGWのIFは常に表示対象 |
 | `show_vlans` | bool | - | true で配線の VLAN (trunk の許可 VLAN・ネイティブ VLAN、access の VLAN) を IF 名に添える L2 構成図にする。既定 false (物理図では trunk に `Trunk` とだけ書く) |
 | `show_zones` | bool | - | true でセキュリティゾーン (zones) の囲みを描く。論理図でのみ有効。既定 false (ゾーンは描かない) |
+| `show_failure_points` | bool | - | true で障害ポイント一覧図にする (failure_points の対象に✕印と番号、図の下に障害ポイント一覧)。内蔵SVGのみ。既定 false |
 | `note` | string | - | タイトル下に「※ …」で表示する注記。描画範囲の断り書き (例: `他フロア・サーバ室は省略`) 向け。内蔵SVGエンジンで表示 |
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンで有効 (D2 の簡易出力は外部エンジンのため順序を保証できず`auto`と同じ挙動になる) |
 | `description` | string | - | 補足 |
@@ -375,6 +406,8 @@ nwdsl は「構成図・経路図・設計書表を生成するための最小NW
 | `ref.domain` | error | link の domain 参照先が domains に存在しない |
 | `ref.domain-member` | error | domains[].members の ID が devices / clouds に存在しない |
 | `ref.path-node` / `ref.path-failure` / `ref.path-fallback` | error | 経路の参照先が存在しない |
+| `ref.failure-point-target` | error | failure_points の target が devices / clouds / circuits / links に存在しない |
+| `view.failure-points-empty` | warning | `show_failure_points` のビューがあるのに failure_points が無い |
 | `path.hop-not-adjacent` / `path.hop-duplicate` | error | 隣接ホップを結ぶ link が無い / 連続ホップが同一 |
 | `view.path-required` / `view.path-forbidden` / `ref.view-path` | error | view の type と path 指定の不整合 |
 | `circuit.multi-use` | error | 1つの回線契約を複数linkが参照 (1契約=1結線) |

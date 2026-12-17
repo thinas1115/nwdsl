@@ -196,7 +196,8 @@ circuits:
 
 links:
   # ---- 構内LAN配線 ----
-  - type: lan-cable
+  - id: cbl-hq-rt01-sw01
+    type: lan-cable
     endpoints: ["hq-rt01:Gi0/0/1", "hq-sw01:Gi1/0/1"]
   - type: lan-cable
     endpoints: ["hq-rt02:Gi0/0/1", "hq-sw01:Gi1/0/2"]
@@ -304,6 +305,29 @@ paths:
         note: IPsecトンネルへ経路切替
       - node: osk-sw01
 
+# ---- 障害ポイント (障害ポイント一覧図と表。番号は書いた順) ----
+failure_points:
+  - id: fp-hq-rt01
+    target: hq-rt01
+    event: 機器故障
+    impact: HSRP で hq-rt02 が Active へ。大阪とはインターネット VPN で継続、名古屋とは通信断
+  - id: fp-cbl-hq-rt01
+    target: cbl-hq-rt01-sw01
+    event: 配線断
+    impact: HSRP で hq-rt02 が Active へ (影響は hq-rt01 の故障と同じ)
+  - id: fp-cct-ipvpn-hq
+    target: cct-ipvpn-hq
+    event: 回線断
+    impact: BGP 断。大阪とはインターネット VPN で継続、名古屋とは通信断
+  - id: fp-ipvpn
+    target: ipvpn
+    event: 網障害
+    impact: 全拠点の IP-VPN 断。大阪はインターネット VPN へ切替、名古屋は通信断
+  - id: fp-hq-sw01
+    target: hq-sw01
+    event: 機器故障
+    impact: 本社 LAN 全断 (冗長なし。単一障害点)
+
 views:
   - id: physical-all
     title: 全社物理構成図
@@ -317,6 +341,11 @@ views:
     title: 全社論理構成図
     layers: [logical, tunnel]
     order: declared
+  - id: failure-points
+    title: 障害ポイント一覧図
+    layers: [lan-cable, wan-circuit]
+    order: declared
+    show_failure_points: true
   - id: hq-physical
     title: 本社 物理構成図
     layers: [lan-cable, wan-circuit]
