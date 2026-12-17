@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -86,7 +87,10 @@ class NatRule(StrictModel):
     outside: Optional[str] = Field(
         default=None,
         description="変換後 (外側) のアドレス。pat で省略すると outside の IF のアドレスに変換する")
-    port: Optional[str] = Field(default=None, description="port-forward のポート (例: tcp/443)")
+    port: Optional[str] = Field(default=None, description="port-forward の外側で受けるポート (例: tcp/443)")
+    inside_port: Optional[int] = Field(
+        default=None, ge=1, le=65535,
+        description="port-forward で内側のサーバへ転送するポート番号。省略時は port と同じ (例: tcp/8080 → 80 なら 80)")
     description: Optional[str] = Field(default=None, description="補足 (表にのみ表示)")
 
     @field_validator("inside")
@@ -97,6 +101,16 @@ class NatRule(StrictModel):
         except ValueError as exc:
             raise ValueError(f"nat_rules.inside はアドレスかネットワーク (例: 10.1.0.0/16) で指定してください: {v}") from exc
         return v
+
+    @field_validator("port")
+    @classmethod
+    def _port(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        m = re.fullmatch(r"(tcp|udp)/(\d{1,5})", v.strip().lower())
+        if not m or not 1 <= int(m.group(2)) <= 65535:
+            raise ValueError(f"nat_rules.port は プロトコル/番号 (例: tcp/443) で指定してください: {v}")
+        return f"{m.group(1)}/{int(m.group(2))}"
 
     @field_validator("outside")
     @classmethod

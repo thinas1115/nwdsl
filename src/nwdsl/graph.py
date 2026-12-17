@@ -645,17 +645,30 @@ NAT_TYPE_LABELS = {"pat": "PAT", "static": "静的NAT", "port-forward": "転送"
 def nat_table_rows(dev) -> list[tuple[str, str, str]]:
     """NAT 変換表の行 (種別, 内部 = inside local, 外部 = inside global)。
 
-    外部アドレスを省いた PAT・静的 NAT は outside の IF のアドレス (例: 203.0.113.10 (Gi0/0/0))。
+    ポートが変わる変換はアドレスにポートを付けて書く (show ip nat translations と同じ「アドレス:ポート」)。
+    - PAT: 外部のポートは変換時に動的に割り当てられるので「203.0.113.10:動的」
+    - 転送 (ポートフォワード): 「203.0.113.11:443」→「10.1.10.5:443」。種別にプロトコル (TCP/UDP)
+    - 静的 NAT: 全ポートをそのまま 1 対 1 で変換するのでポートは書かない
+    外部アドレスを省いた PAT・静的 NAT は outside の IF のアドレスで、IF 名を括弧で添える。
     """
     outside = next((i for i in dev.interfaces if i.nat == "outside"), None)
-    out_addr = ((f"{outside.ipv4.split('/')[0]} ({outside.name})" if outside.ipv4 else outside.name)
-                if outside else "outside")
+    if_addr = outside.ipv4.split("/")[0] if outside and outside.ipv4 else None
+    if_name = f" ({outside.name})" if outside else ""
     rows = []
     for r in dev.nat_rules:
         kind = NAT_TYPE_LABELS[r.type]
-        if r.type == "port-forward" and r.port:
-            kind += f" {r.port}"
-        rows.append((kind, r.inside, r.outside or out_addr))
+        out_addr, out_suffix = (r.outside, "") if r.outside else (if_addr or "outside", if_name)
+        inside = r.inside
+        if r.type == "pat":
+            out = f"{out_addr}:動的{out_suffix}"
+        elif r.type == "port-forward" and r.port:
+            proto, num = r.port.split("/")
+            kind += f" ({proto.upper()})"
+            out = f"{out_addr}:{num}{out_suffix}"
+            inside = f"{r.inside}:{r.inside_port or num}"
+        else:
+            out = f"{out_addr}{out_suffix}"
+        rows.append((kind, inside, out))
     return rows
 
 
