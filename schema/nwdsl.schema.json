@@ -103,6 +103,16 @@
           "title": "Kind",
           "type": "string"
         },
+        "status": {
+          "default": "up",
+          "description": "網の運用状態。down は網障害を表し、図では雲を赤枠にして障害の✕印を付ける",
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
         "description": {
           "anyOf": [
             {
@@ -193,6 +203,16 @@
           "default": null,
           "description": "冗長グループ名 (HSRP/VRRPペア・スタック等で同名を指定)",
           "title": "Redundancy Group"
+        },
+        "status": {
+          "default": "up",
+          "description": "機器の運用状態。down は故障・停止中などを表し、図では箱を赤枠にして障害の✕印を付ける",
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Status",
+          "type": "string"
         },
         "description": {
           "anyOf": [
@@ -303,6 +323,60 @@
         "name"
       ],
       "title": "Domain",
+      "type": "object"
+    },
+    "FailurePoint": {
+      "additionalProperties": false,
+      "description": "想定する障害ポイント (障害ポイント一覧図と表の情報源)。\n\n機器・網・回線・配線のどれかを target に書く。図では対象に障害の✕印と番号を付け、\n図の下の「障害ポイント一覧」で番号と想定事象・影響を対応させる。番号は書いた順。",
+      "properties": {
+        "id": {
+          "description": "障害ポイントID (ファイル内で一意)",
+          "title": "Id",
+          "type": "string"
+        },
+        "target": {
+          "description": "障害の対象。機器ID (devices)、網ID (clouds)、回線ID (circuits)、接続ID (links[].id。配線・回線の線1本) のどれか",
+          "title": "Target",
+          "type": "string"
+        },
+        "event": {
+          "description": "想定事象 (例: 筐体故障、回線断、網障害)",
+          "title": "Event",
+          "type": "string"
+        },
+        "impact": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "影響と切替動作 (例: HSRP で hq-rt02 へ切替、通信断 数秒)",
+          "title": "Impact"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "補足 (表にのみ表示)",
+          "title": "Description"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "event"
+      ],
+      "title": "FailurePoint",
       "type": "object"
     },
     "Fhrp": {
@@ -548,7 +622,7 @@
         },
         "status": {
           "default": "up",
-          "description": "接続の運用状態。down は障害・抜線中などを表し、図では赤破線+✕で描かれる",
+          "description": "接続の運用状態。down は障害・抜線中などを表し、図では赤破線にして障害の✕印を付ける",
           "enum": [
             "up",
             "down"
@@ -1190,6 +1264,12 @@
           "title": "Show Zones",
           "type": "boolean"
         },
+        "show_failure_points": {
+          "default": false,
+          "description": "true のとき障害ポイント一覧図にする。failure_points の対象に障害の✕印と番号を付け、図の下に「障害ポイント一覧」(番号 / 種別 / 対象 / 想定事象 / 影響) を描く (内蔵SVGのみ)",
+          "title": "Show Failure Points",
+          "type": "boolean"
+        },
         "note": {
           "anyOf": [
             {
@@ -1354,6 +1434,13 @@
         "$ref": "#/$defs/Path"
       },
       "title": "Paths",
+      "type": "array"
+    },
+    "failure_points": {
+      "items": {
+        "$ref": "#/$defs/FailurePoint"
+      },
+      "title": "Failure Points",
       "type": "array"
     },
     "views": {

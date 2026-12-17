@@ -178,7 +178,7 @@ def test_path_view_overlay(doc):
     # 無効化された正常経路 (fallback_of) は disabled
     assert any(e.emphasis == "disabled" for e in g.edges)
     # 障害回線のエッジは failed
-    assert any(e.emphasis == "failed" and e.circuit == "cct-ipvpn-hq" for e in g.edges)
+    assert any(e.emphasis == "affected" and e.circuit == "cct-ipvpn-hq" for e in g.edges)
 
 
 def test_l3_hides_unused_interface_address():
