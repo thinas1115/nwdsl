@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from typing import Literal
+from typing import Optional, Literal
 
 from .model import Document, Link, PHYSICAL_LINK_TYPES, parse_endpoint
 
@@ -224,6 +224,28 @@ def validate_document(doc: Document) -> list[Issue]:
             issues.append(Issue("error", "ref.domain",
                                 f"link {_link_label(i, link)}: domain '{link.domain}' が "
                                 f"domains に存在しません"))
+
+    # ---- fhrp (ゲートウェイ冗長) ----
+    import ipaddress
+    fhrp_groups: dict[tuple[Optional[str], str], list[tuple[str, str]]] = {}
+    for dev in doc.devices:
+        for intf in dev.interfaces:
+            if not intf.fhrp:
+                continue
+            where = f"device '{dev.id}' の {intf.name}"
+            if intf.ipv4 and ipaddress.ip_address(intf.fhrp.vip) not in ipaddress.ip_interface(intf.ipv4).network:
+                issues.append(Issue("error", "fhrp.vip-subnet",
+                                    f"{where}: 仮想IP {intf.fhrp.vip} が IF のサブネット {intf.ipv4} に含まれません"))
+            if not intf.segment:
+                issues.append(Issue("warning", "fhrp.no-segment",
+                                    f"{where}: fhrp があるのに segment が無いため、図に仮想IPを描けません"))
+            fhrp_groups.setdefault((intf.segment, intf.fhrp.vip), []).append((dev.id, intf.fhrp.role))
+    for (seg, vip), members in fhrp_groups.items():
+        actives = [d for d, r in members if r == "active"]
+        if len(actives) != 1:
+            issues.append(Issue("warning", "fhrp.active-count",
+                                f"仮想IP {vip} の Active が {len(actives)} 台です (1台にしてください): "
+                                + ", ".join(f"{d}={r}" for d, r in members)))
 
     # ---- static_routes ----
     from .graph import resolve_next_hop

@@ -297,6 +297,73 @@
       "title": "Domain",
       "type": "object"
     },
+    "Fhrp": {
+      "additionalProperties": false,
+      "description": "ゲートウェイ冗長 (HSRP / VRRP 等)。冗長ペアの各機器の同じセグメントの IF に書く。",
+      "properties": {
+        "protocol": {
+          "description": "プロトコル (hsrp / vrrp / glbp / other)",
+          "enum": [
+            "hsrp",
+            "vrrp",
+            "glbp",
+            "other"
+          ],
+          "title": "Protocol",
+          "type": "string"
+        },
+        "vip": {
+          "description": "仮想IPアドレス (端末のデフォルトゲートウェイ。例: 10.1.10.1)",
+          "title": "Vip",
+          "type": "string"
+        },
+        "role": {
+          "description": "この機器の役割。active (VRRP の master) / standby (VRRP の backup)。図では IF の端に実IP と並べて書く",
+          "enum": [
+            "active",
+            "standby"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "グループ番号 (図の仮想ゲートウェイに HSRP 10 のように書く)",
+          "title": "Group"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "プライオリティ (図の IF の端に Pri 110 のように書く)",
+          "title": "Priority"
+        }
+      },
+      "required": [
+        "protocol",
+        "vip",
+        "role"
+      ],
+      "title": "Fhrp",
+      "type": "object"
+    },
     "Interface": {
       "additionalProperties": false,
       "properties": {
@@ -343,6 +410,18 @@
           "default": null,
           "description": "所属セグメントID (segments を参照)",
           "title": "Segment"
+        },
+        "fhrp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fhrp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を仮想ゲートウェイ (VIP) に束ね、各 IF に実IP と Active / Standby を添える"
         }
       },
       "required": [

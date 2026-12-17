@@ -52,6 +52,26 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 | `ipv4` | string | - | IPv4アドレス (CIDR形式。例: `10.1.0.1/24`) |
 | `segment` | string | - | 所属セグメントID (segments を参照) |
 | `description` | string | - | 用途 (表の「説明」列に表示) |
+| `fhrp` | object | - | ゲートウェイ冗長 (HSRP / VRRP)。下記 |
+
+#### devices[].interfaces[].fhrp (ゲートウェイ冗長)
+
+HSRP / VRRP などで2台が1つの仮想IPを共有するとき、冗長ペアの**各機器の同じセグメントの IF** に書く。
+
+| フィールド | 型 | 必須 | 説明 |
+|---|---|---|---|
+| `protocol` | enum | ✓ | `hsrp` / `vrrp` / `glbp` / `other` |
+| `vip` | string | ✓ | 仮想IPアドレス (端末のデフォルトゲートウェイ)。IF のサブネットに含まれること |
+| `role` | enum | ✓ | `active` / `standby` (VRRP の master / backup もこれで書く) |
+| `group` | int | - | グループ番号。仮想ゲートウェイに `HSRP 10` のように書く |
+| `priority` | int | - | プライオリティ 0〜255。IF の端に `Pri 110` のように書く |
+
+```yaml
+- {name: Vlan10, ipv4: 10.1.10.2/24, segment: hq-server,
+   fhrp: {protocol: hsrp, vip: 10.1.10.1, role: active, group: 10, priority: 110}}
+```
+
+**図での描き方 (内蔵SVGのみ)**: 論理図で、同じ仮想IP を共有する GW の IF からの線を**仮想ゲートウェイ (点線の楕円。中に `VIP 10.1.10.1` と `HSRP 10`)** に束ね、仮想ゲートウェイからセグメントへ1本引く。端末から見たゲートウェイが VIP で、それを2台の GW が持っていることが線のつながりで分かる。各 GW の線の端には IF 名の下に実IP・役割・プライオリティ (`.2 Active Pri 110`、VRRP は `Master` / `Backup`) を添える。実IP はセグメントが /24 以下の細かさならホスト部 (`.2`) だけ、それ以外はフルで書く。セグメントの箱は VLAN とサブネットだけのまま。凡例に「GW 冗長の仮想ゲートウェイ (VIP)」が加わる。`nwdsl tables` は fhrp があるとき「ゲートウェイ冗長一覧」(セグメント・仮想IP・プロトコル・グループ・機器・IF・実IP・役割・プライオリティ) を出す。`validate` は、仮想IP が IF のサブネット外ならエラー、segment が無い IF の fhrp と、同じ仮想IP の Active が1台でないときに警告を出す。D2/Mermaid は凍結しているため描かない。
 
 links の端点に書く IF は必ずここで宣言する。SVI (`Vlan10`) やトンネルIF (`Tunnel0`) も IF として書ける。
 

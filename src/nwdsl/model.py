@@ -50,11 +50,40 @@ class Site(StrictModel):
     description: Optional[str] = Field(default=None, description="補足")
 
 
+FhrpProtocol = Literal["hsrp", "vrrp", "glbp", "other"]
+FHRP_LABELS = {"hsrp": "HSRP", "vrrp": "VRRP", "glbp": "GLBP"}
+
+
+class Fhrp(StrictModel):
+    """ゲートウェイ冗長 (HSRP / VRRP 等)。冗長ペアの各機器の同じセグメントの IF に書く。"""
+
+    protocol: FhrpProtocol = Field(description="プロトコル (hsrp / vrrp / glbp / other)")
+    vip: str = Field(description="仮想IPアドレス (端末のデフォルトゲートウェイ。例: 10.1.10.1)")
+    role: Literal["active", "standby"] = Field(
+        description="この機器の役割。active (VRRP の master) / standby (VRRP の backup)。"
+                    "図では IF の端に実IP と並べて書く")
+    group: Optional[int] = Field(default=None, ge=0, description="グループ番号 (図の仮想ゲートウェイに HSRP 10 のように書く)")
+    priority: Optional[int] = Field(default=None, ge=0, le=255, description="プライオリティ (図の IF の端に Pri 110 のように書く)")
+
+    @field_validator("vip")
+    @classmethod
+    def _vip(cls, v: str) -> str:
+        try:
+            ipaddress.ip_address(v)
+        except ValueError as exc:
+            raise ValueError(f"fhrp.vip は IPv4 アドレス (例: 10.1.10.1) で指定してください: {v}") from exc
+        return v
+
+
 class Interface(StrictModel):
     name: str = Field(description="インターフェース名 (機器内で一意。例: Gi0/0/1, eth0, Tunnel0)")
     description: Optional[str] = Field(default=None, description="用途説明")
     ipv4: Optional[str] = Field(default=None, description="IPv4アドレス (CIDR形式)")
     segment: Optional[str] = Field(default=None, description="所属セグメントID (segments を参照)")
+    fhrp: Optional[Fhrp] = Field(
+        default=None,
+        description="ゲートウェイ冗長 (HSRP / VRRP)。論理図で同じ仮想IPの GW の線を仮想ゲートウェイ (VIP) に束ね、"
+                    "各 IF に実IP と Active / Standby を添える")
 
     @field_validator("ipv4")
     @classmethod

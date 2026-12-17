@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
-from .model import Circuit, Document, View, parse_endpoint
+from .model import FHRP_LABELS, Circuit, Document, Fhrp, View, parse_endpoint
 
 
 @dataclass
@@ -46,6 +46,7 @@ class RenderEdge:
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
+    src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
 
 
 @dataclass
@@ -441,6 +442,18 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                 graph.segment_members.setdefault(
                                     seg_node_id, []).append(dev.id)
                                 graph.member_ifs[(seg_node_id, dev.id)] = intf.name
+                            elif _is_gateway(dev) and intf.fhrp:
+                                # GW 冗長: 2台の IF の線を仮想ゲートウェイ (VIP) に束ね、
+                                # VIP からセグメントへ1本引く。IF の端に実IP・役割・優先度
+                                vip_id = f"vip__{seg.id}__{intf.fhrp.vip}"
+                                if vip_id not in nodes:
+                                    add_node(RenderNode(
+                                        id=vip_id, kind="vip", site=seg.site,
+                                        label=f"VIP {intf.fhrp.vip}\n{fhrp_group_label(intf.fhrp)}"))
+                                    graph.edges.append(RenderEdge(vip_id, seg_node_id, "segment"))
+                                graph.edges.append(RenderEdge(
+                                    dev.id, vip_id, "segment", src_label=intf.name,
+                                    src_note=_fhrp_note(intf, seg)))
                             elif _is_gateway(dev):
                                 graph.edges.append(RenderEdge(
                                     dev.id, seg_node_id, "segment", src_label=intf.name))
@@ -559,6 +572,38 @@ def resolve_next_hop(doc: Document, dev, route) -> tuple[Optional[str], Optional
     return None, None, None
 
 
+FHRP_ROLE_LABELS = {"vrrp": {"active": "Master", "standby": "Backup"}}
+
+
+def fhrp_role_label(fhrp: Fhrp) -> str:
+    """役割の表記。VRRP は Master / Backup、他は Active / Standby。"""
+    return FHRP_ROLE_LABELS.get(fhrp.protocol, {}).get(
+        fhrp.role, "Active" if fhrp.role == "active" else "Standby")
+
+
+def fhrp_group_label(fhrp: Fhrp) -> str:
+    """GW 冗長のグループ名 (例: "HSRP 10")。"""
+    proto = FHRP_LABELS.get(fhrp.protocol, fhrp.protocol.upper())
+    return f"{proto} {fhrp.group}" if fhrp.group is not None else proto
+
+
+def _fhrp_note(intf, seg) -> str:
+    """GW 冗長の IF の端に添える行 (実IP・役割・優先度。例: ".2 Active Pri 110")。
+
+    実IP は /24 以下の細かさならホスト部 (.2) だけ書く。VIP は仮想ゲートウェイのノードに書く。
+    """
+    fhrp = intf.fhrp
+    ip = intf.ipv4.split("/")[0] if intf.ipv4 else None
+    if ip and seg.ipv4:
+        net = ipaddress.ip_network(seg.ipv4, strict=False)
+        if net.prefixlen >= 24 and ipaddress.ip_address(ip) in net:
+            ip = "." + ip.rsplit(".", 1)[1]
+    role = fhrp_role_label(fhrp)
+    if fhrp.priority is not None:
+        role += f" Pri {fhrp.priority}"
+    return " ".join(x for x in (ip, role) if x)
+
+
 def static_route_label(route) -> str:
     return f"{route.prefix} (AD {route.distance})" if route.distance else route.prefix
 
@@ -574,6 +619,12 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
     only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
                 for n in (e.src, e.dst)} - used
     nodes = [n for n in graph.nodes if not (n.kind == "cloud" and n.id in only_svg)]
+    # GW 冗長の仮想ゲートウェイ (内蔵SVGのみ) は畳み、GW からセグメントへ直接つなぐ (従来の描き方)
+    vip_to_seg = {e.src: e.dst for e in edges if e.src.startswith("vip__")}
+    if vip_to_seg:
+        edges = [replace(e, dst=vip_to_seg[e.dst], src_note=None) if e.dst in vip_to_seg else e
+                 for e in edges if e.src not in vip_to_seg]
+        nodes = [n for n in nodes if n.kind != "vip"]
     return replace(graph, edges=edges, nodes=nodes)
 
 

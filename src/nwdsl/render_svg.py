@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
-from .svg_layout import Placed, RoutedEdge, layout_view, text_w
+from .svg_layout import PORT_LINE_H, Placed, RoutedEdge, layout_view, port_text_w, text_w
 
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
@@ -57,6 +57,18 @@ def _node_svg(p: Placed) -> list[str]:
     parts: list[str] = []
     opacity = ' opacity="0.3"' if n.emphasis == "dim" else ""
     label = n.label
+    if n.kind == "vip":
+        parts.append(
+            f'<ellipse cx="{p.cx:.1f}" cy="{p.y + p.h / 2:.1f}" rx="{p.w / 2:.1f}" '
+            f'ry="{p.h / 2:.1f}" fill="#e0f2f1" stroke="{FHRP_COLOR}" stroke-width="1.5" '
+            f'stroke-dasharray="5 3"{opacity}/>')
+        for i, line in enumerate(label.split("\n")):
+            weight = "700" if i == 0 else "400"
+            parts.append(
+                f'<text x="{p.cx:.1f}" y="{p.y + p.h / 2 - 8 + i * 16:.1f}" text-anchor="middle" '
+                f'dominant-baseline="central" font-size="12" font-weight="{weight}" '
+                f'fill="{FHRP_COLOR}"{opacity}>{_esc(line)}</text>')
+        return parts
     if n.kind == "cloud":
         fill, stroke, sw = "#f1f3f4", "#5f6368", 1.6
         if n.emphasis == "failed":
@@ -131,10 +143,15 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
     for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
         if plabel:
             x, y, text = plabel
-            dy = -5 if above else 13
-            parts.append(
-                f'<text x="{x + 4:.1f}" y="{y + dy:.1f}" font-size="10.5" '
-                f'font-style="italic" fill="#5f6368" opacity="{opacity}">{_esc(text)}</text>')
+            lines = text.split("\n")
+            # 1行目は IF 名 (斜体)。2行目以降は GW 冗長の実IP・役割 (正体・濃い色)
+            y0 = y - 5 - (len(lines) - 1) * PORT_LINE_H if above else y + 13
+            for i, line in enumerate(lines):
+                style = ('font-style="italic" fill="#5f6368"' if i == 0
+                         else 'font-weight="600" fill="#00695c"')
+                parts.append(
+                    f'<text x="{x + 4:.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
+                    f'{style} opacity="{opacity}">{_esc(line)}</text>')
     if r.edge.emphasis == "failed" and len(r.points) >= 2:
         # 障害・リンクダウンの線は中点に赤✕を描く
         segs = list(zip(r.points, r.points[1:]))
@@ -430,8 +447,9 @@ def _lag_marks(layout) -> list[str]:
         for plabel, above in ((r.src_port_label, False), (r.dst_port_label, True)):
             if plabel:
                 x, y, t = plabel
-                dy = -5 if above else 13
-                port_boxes.append((x + 4, y + dy - 10, text_w(t, 10.5), 12))
+                n = t.count("\n")
+                dy = -5 - n * PORT_LINE_H if above else 13
+                port_boxes.append((x + 4, y + dy - 10, port_text_w(t), 12 + n * PORT_LINE_H))
     label_boxes = [r.label_box for r in layout.routed if r.label_box]
     node_boxes = [(p.x, p.y, p.w, p.h) for p in layout.placed.values()]
 
@@ -560,12 +578,16 @@ def _hull_top(graph: RenderGraph, layout) -> float:
 
 STATIC_LEGEND = "静的経路 (→ ネクストホップ)"
 STATIC_BACKUP_LEGEND = "静的経路の副系 (フローティング)"
+FHRP_LEGEND = "GW 冗長の仮想ゲートウェイ (VIP)"
+FHRP_COLOR = "#00695c"
 
 
 def _legend_names(graph: RenderGraph) -> list[str]:
     static = [STATIC_LEGEND] if any(e.type == "static" and not e.backup for e in graph.edges) else []
     if any(e.type == "static" and e.backup for e in graph.edges):
         static.append(STATIC_BACKUP_LEGEND)
+    if any(n.kind == "vip" for n in graph.nodes):
+        static.append(FHRP_LEGEND)
     return [graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels) + static
 
 
@@ -616,8 +638,15 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
+    if FHRP_LEGEND in names:
+        ly = y + 38 + names.index(FHRP_LEGEND) * 20
+        parts.append(f'<ellipse cx="{x + 26:.1f}" cy="{ly - 4:.1f}" rx="14" ry="7" '
+                     f'fill="#e0f2f1" stroke="{FHRP_COLOR}" stroke-width="1.2" '
+                     f'stroke-dasharray="4 2"/>')
+        parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
+                     f'fill="#1e293b">{_esc(FHRP_LEGEND)}</text>')
     if STATIC_BACKUP_LEGEND in names:
-        ly = y + 38 + (len(names) - 1) * 20
+        ly = y + 38 + names.index(STATIC_BACKUP_LEGEND) * 20
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" stroke-dasharray="6 4" '
