@@ -260,3 +260,8 @@ views:
   - id: logical-all
     title: 全社論理構成図
     layers: [logical]
+  - id: hq-zones
+    title: 本社 セキュリティゾーン図
+    layers: [logical]
+    include_sites: [hq]
+    show_zones: true

@@ -287,9 +287,11 @@ zones:
   - {id: untrust, name: Untrust, level: untrust}
   - {id: dmz,     name: DMZ,     level: dmz}
   - {id: trust,   name: Trust,   level: trust}
+views:
+  - {id: zones, title: セキュリティゾーン図, layers: [logical], show_zones: true}   # ゾーンはこのビューにだけ出る
 ```
 
-**図での描き方 (内蔵SVGのみ)**: ゾーンを持つ IF から配線・回線・セグメントをたどり、届いた機器・セグメント・網をゾーンの範囲として**点線の囲み** (色は `level`) で描き、枠の左上に `Untrust ゾーン` のタブを付ける。FW 自身は境界なので囲まない。FW の拠点の外へは広げない (網は囲むが、網の先の拠点は囲まない)。囲みが他のゾーンの機器を含まないよう、各段でゾーンのメンバを隣り合わせに並べ、囲みは段ごとの範囲を段差でつないだ形にする。ゾーンは FW の設定 (IF の所属) という論理の概念なので、**論理図 (layers に lan-cable / wireless / wan-circuit を含まない図) にだけ出す**。物理図・L2 構成図・経路図・拠点を畳んだ図には出さない。`validate` は IF の `zone` が zones に無ければエラー。D2/Mermaid は凍結しているため描かない (例: `examples/device-types`、`examples/complex-lan`)。
+**図での描き方 (内蔵SVGのみ)**: ゾーンを持つ IF から配線・回線・セグメントをたどり、届いた機器・セグメント・網をゾーンの範囲として**点線の囲み** (色は `level`) で描き、枠の左上に `Untrust ゾーン` のタブを付ける。FW 自身は境界なので囲まない。FW の拠点の外へは広げない (網は囲むが、網の先の拠点は囲まない)。囲みが他のゾーンの機器を含まないよう、各段でゾーンのメンバを隣り合わせに並べ、囲みは段ごとの範囲を段差でつないだ形にする。ゾーンは見せたい図でだけ使う任意の表現なので、**views に `show_zones: true` を付けた論理図 (layers に lan-cable / wireless / wan-circuit を含まない図) にだけ出す**。普通の論理図には出さず、ゾーン用のビューを別に用意する。FW の設定 (IF の所属) という論理の概念なので、`show_zones` を付けても物理図・L2 構成図・経路図・拠点を畳んだ図には出さない。`validate` は IF の `zone` が zones に無ければエラー。D2/Mermaid は凍結しているため描かない (例: `examples/device-types`、`examples/complex-lan`)。
 
 ## paths (通信経路)
 
@@ -328,6 +330,7 @@ zones:
 | `collapse_sites` | bool | - | true で拠点を1ノードに畳む。拠点内で閉じる接続は消え、拠点間接続だけが残る (全社概要図向け) |
 | `show_l3` | bool / enum | - | L3表示 (IF IPv4一覧+セグメントノード)。`view`=このビューに現れる接続のIFのみ (`true` と同義・既定挙動) / `used`=いずれかのlinkで使用中のIF / `all`=IPv4を持つ全IF / `false`=非表示。**省略時は純粋なL3ビュー (logical を含む、または物理レイヤ抜きの tunnel のみ) で view モードが自動有効**。セグメントGWのIFは常に表示対象 |
 | `show_vlans` | bool | - | true で配線の VLAN (trunk の許可 VLAN・ネイティブ VLAN、access の VLAN) を IF 名に添える L2 構成図にする。既定 false (物理図では trunk に `Trunk` とだけ書く) |
+| `show_zones` | bool | - | true でセキュリティゾーン (zones) の囲みを描く。論理図でのみ有効。既定 false (ゾーンは描かない) |
 | `note` | string | - | タイトル下に「※ …」で表示する注記。描画範囲の断り書き (例: `他フロア・サーバ室は省略`) 向け。内蔵SVGエンジンで表示 |
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=クロス最小化で見た目を最適化 / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンで有効 (D2 の簡易出力は外部エンジンのため順序を保証できず`auto`と同じ挙動になる) |
 | `description` | string | - | 補足 |
