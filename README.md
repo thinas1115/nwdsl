@@ -41,13 +41,13 @@
 
 ![本社 物理構成図](examples/complex-lan/generated-svg/hq-physical.svg)
 
-### 物理構成図: 機器の種別・無線・セキュリティゾーン
+### 物理構成図: 機器の種別と無線
 
-機器の箱の左端に種別のアイコンを付け、配色も種別で分ける。無線 LAN は AP と端末を点線で結び、SSID を添える。FW の IF に付けたゾーンは、そこからつながる機器を点線で囲んで示す。
+機器の箱の左端に種別のアイコンを付け、配色も種別で分ける。無線 LAN は AP と端末を点線で結び、SSID を添える。
 
-書き方: `devices[].role`、`links[].type: wireless`、`zones` と `interfaces[].zone`　出典: [device-types](examples/device-types/)
+書き方: `devices[].role`、`links[].type: wireless`　出典: [device-types](examples/device-types/)
 
-![機器種別・無線・ゾーンの物理構成図](examples/device-types/generated-svg/physical.svg)
+![機器種別と無線の物理構成図](examples/device-types/generated-svg/physical.svg)
 
 ### L2 構成図(VLAN)
 
@@ -73,13 +73,21 @@ OSPF のエリアや EIGRP・IS-IS・RIP のように IF 単位で決まる範�
 
 ![ルーティングドメインの論理構成図](examples/routing-domains/generated-svg/logical-all.svg)
 
-### 論理構成図: ゲートウェイ冗長(HSRP / VRRP)とゾーン
+### 論理構成図: ゲートウェイ冗長(HSRP / VRRP)
 
-VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点線の楕円)として描き、各ゲートウェイの IF 端に実 IP・Active / Standby・優先度を添える。セキュリティゾーンは論理図にも出る。
+VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点線の楕円)として描き、各ゲートウェイの IF 端に実 IP・Active / Standby・優先度を添える。
 
-書き方: `interfaces[].fhrp`、`zones`　出典: [complex-lan](examples/complex-lan/)
+書き方: `interfaces[].fhrp`　出典: [complex-lan](examples/complex-lan/)
 
-![HSRP の仮想ゲートウェイとゾーンを含む論理構成図](examples/complex-lan/generated-svg/logical-all.svg)
+![HSRP の仮想ゲートウェイを含む論理構成図](examples/complex-lan/generated-svg/logical-all.svg)
+
+### 任意: セキュリティゾーン図
+
+FW のセキュリティゾーンは、見せたいときにだけ作る別の図で描く。FW の IF に付けたゾーンから、つながる機器・セグメント・網を点線で囲む。ゾーンは論理の概念なので、物理図や普通の論理図には出さない。
+
+書き方: `zones` と `interfaces[].zone`、ビューに `show_zones: true`(論理図のみ)　出典: [device-types](examples/device-types/)
+
+![本社 セキュリティゾーン図](examples/device-types/generated-svg/zones.svg)
 
 ### WAN 概要図とトンネル
 
@@ -115,15 +123,14 @@ VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点
 
 | 図 | 表現 | 書き方 | 例 |
 |---|---|---|---|
-| 共通 | 機器種別のアイコンと配色 | `devices[].role` | 機器の種別・無線・ゾーン |
+| 共通 | 機器種別のアイコンと配色 | `devices[].role` | 機器の種別と無線 |
 | 共通 | 冗長ペアの横並び | `devices[].redundancy_group` | 構内の配線 |
-| 共通 | セキュリティゾーンの囲み | `zones`、`interfaces[].zone` | 機器の種別・無線・ゾーン、ゲートウェイ冗長 |
 | 物理 | キャリア回線の番号札と対応表 | `links[].type: wan-circuit`、`circuits` | 拠点と回線 |
 | 物理 | 構内配線と IF 名 | `links[].type: lan-cable` | 構内の配線 |
 | 物理 | 速度・媒体 | `links[].speed` / `media` | 構内の配線 |
 | 物理 | LAG(Port-channel) | `links[].lag` | 構内の配線 |
 | 物理 | トランクの印 | `links[].vlan` | 構内の配線 |
-| 物理 | 無線 LAN | `links[].type: wireless` | 機器の種別・無線・ゾーン |
+| 物理 | 無線 LAN | `links[].type: wireless` | 機器の種別と無線 |
 | L2 | 許可 VLAN・ネイティブ VLAN・アクセス VLAN | `links[].vlan`、`show_vlans: true` | L2 構成図 |
 | 論理 | IF の IP とセグメント、配下のサーバ | `interfaces[].ipv4` / `segment`、`segments` | ルーティング・静的経路・NAT |
 | 論理 | ルーティングの範囲(面・帯) | `domains` | ルーティング・静的経路・NAT、ルーティングドメイン |
@@ -131,6 +138,7 @@ VIP はゲートウェイとセグメントの間の仮想ゲートウェイ(点
 | 論理 | 静的経路(主系・副系) | `devices[].static_routes` | ルーティング・静的経路・NAT |
 | 論理 | NAT の inside / outside と変換表 | `devices[].nat_rules`、`interfaces[].nat` | ルーティング・静的経路・NAT |
 | 論理 | 仮想ゲートウェイ(HSRP / VRRP) | `interfaces[].fhrp` | ゲートウェイ冗長 |
+| ゾーン図(任意) | セキュリティゾーンの囲み | `zones`、`interfaces[].zone`、`show_zones: true` | セキュリティゾーン図 |
 | 物理・論理・概要 | トンネルの管 | `links[].type: tunnel` | WAN 概要図とトンネル |
 | 概要 | 拠点を畳む | `collapse_sites: true` | WAN 概要図とトンネル |
 | 経路 | 経路の強調・障害の ✕・正常時の併記 | `paths`、`type: path` | 通信経路図 |
@@ -235,8 +243,8 @@ playground のサンプル選択にも同じものが並ぶ。
 | [hq-dc-cloud](examples/hq-dc-cloud/) | 3拠点10台 | 本社・DC・AWS のハイブリッド構成(広域イーサネット + Direct Connect + VPN バックアップ) |
 | [routing-domains](examples/routing-domains/) | 4拠点8台 | 拠点ごとに OSPF / EIGRP / IS-IS / RIP、拠点間は BGP |
 | [static-routes](examples/static-routes/) | 3拠点3台 | 静的経路の出口と主系・副系(フローティング) |
-| [device-types](examples/device-types/) | 1拠点11台 | 機器種別のアイコン、FW のセキュリティゾーン、無線 LAN |
-| [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段 LAN(FW・コア冗長 → ディストリ → アクセス、DMZ)、LAG、HSRP、ゾーン、L2 構成図 |
+| [device-types](examples/device-types/) | 1拠点11台 | 機器種別のアイコン、無線 LAN、セキュリティゾーン図 |
+| [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段 LAN(FW・コア冗長 → ディストリ → アクセス、DMZ)、LAG、HSRP、L2 構成図、セキュリティゾーン図 |
 | [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク(東西 DR ハブ + モバイル閉域網バックアップ) |
 | [scale-50](examples/scale-50/) | 3拠点50台 | 規模の検証(本社29台の多段構成) |
 | [stress/](examples/stress/) | 合成4種 | 描画の限界検証(leaf-spine / リング / 多拠点 / LAG) |
