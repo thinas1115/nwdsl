@@ -671,20 +671,21 @@
     },
     "NatRule": {
       "additionalProperties": false,
-      "description": "NAT の変換。構成図で伝えたい変換 (インターネット出口の PAT、公開サーバの静的 NAT・\nポートフォワード等) だけ書く。全ルールを並べるのはパラメータシートの役割。",
+      "description": "NAT の変換。構成図で伝えたい変換 (インターネット出口の動的 NAPT、公開サーバの静的 NAT・\n静的 NAPT 等) だけ書く。全ルールを並べるのはパラメータシートの役割。\n\n種別は「静的/動的」×「NAT (アドレスだけ変換)/NAPT (アドレスとポートを変換)」の4つ。",
       "properties": {
         "type": {
-          "description": "pat=多対1 (送信元をまとめて変換) / static=1対1 / port-forward=宛先ポート転送",
+          "description": "static-nat=1対1で固定 (双方向) / dynamic-nat=外部アドレスのプールから都度割当 (内→外) / static-napt=外部アドレスの特定ポートを内部のサーバへ固定で変換 (外→内、公開サーバ) / dynamic-napt=多数の端末が1つの外部アドレスをポートで分けて共有 (内→外)",
           "enum": [
-            "pat",
-            "static",
-            "port-forward"
+            "static-nat",
+            "dynamic-nat",
+            "static-napt",
+            "dynamic-napt"
           ],
           "title": "Type",
           "type": "string"
         },
         "inside": {
-          "description": "変換前 (内側) のアドレス。pat はネットワーク (例: 10.1.0.0/16)、static / port-forward はアドレス (例: 10.1.10.5)",
+          "description": "内部 (変換前) のアドレス。dynamic-nat / dynamic-napt はネットワーク (例: 10.1.0.0/16)、static-nat / static-napt はアドレス (例: 10.1.10.5)",
           "title": "Inside",
           "type": "string"
         },
@@ -698,7 +699,7 @@
             }
           ],
           "default": null,
-          "description": "変換後 (外側) のアドレス。pat で省略すると outside の IF のアドレスに変換する",
+          "description": "外部 (変換後) のアドレス。dynamic-nat はプール (例: 203.0.113.20-203.0.113.29)。dynamic-napt / static-napt で省略すると outside の IF のアドレス",
           "title": "Outside"
         },
         "port": {
@@ -711,8 +712,23 @@
             }
           ],
           "default": null,
-          "description": "port-forward のポート (例: tcp/443)",
+          "description": "static-napt の外部のポート (例: tcp/443)",
           "title": "Port"
+        },
+        "inside_port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "static-napt の内部のポート番号。省略時は port と同じ (例: tcp/8080 を 80 へなら 80)",
+          "title": "Inside Port"
         },
         "description": {
           "anyOf": [
@@ -1166,6 +1182,12 @@
           "default": false,
           "description": "true のとき配線の VLAN (trunk の許可 VLAN・ネイティブ VLAN、access の VLAN) をIF 名に添える (L2 構成図向け)。false (既定) の物理図では trunk の配線に「Trunk」とだけ書く",
           "title": "Show Vlans",
+          "type": "boolean"
+        },
+        "show_zones": {
+          "default": false,
+          "description": "true のとき FW のセキュリティゾーン (zones) を点線の囲みで描く (論理図のみ)。ゾーンは見せたい図でだけ使う任意の表現なので、既定では描かない",
+          "title": "Show Zones",
           "type": "boolean"
         },
         "note": {

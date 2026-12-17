@@ -452,6 +452,10 @@ class View(StrictModel):
         default=False,
         description="true のとき配線の VLAN (trunk の許可 VLAN・ネイティブ VLAN、access の VLAN) を"
                     "IF 名に添える (L2 構成図向け)。false (既定) の物理図では trunk の配線に「Trunk」とだけ書く")
+    show_zones: bool = Field(
+        default=False,
+        description="true のとき FW のセキュリティゾーン (zones) を点線の囲みで描く (論理図のみ)。"
+                    "ゾーンは見せたい図でだけ使う任意の表現なので、既定では描かない")
     note: Optional[str] = Field(
         default=None,
         description="図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け")
