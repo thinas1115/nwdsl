@@ -123,5 +123,9 @@ views:
     title: 本社 物理構成図
     layers: [lan-cable, wireless, wan-circuit]
   - id: logical
-    title: 本社 論理構成図 (セキュリティゾーン)
+    title: 本社 論理構成図
     layers: [logical]
+  - id: zones
+    title: 本社 セキュリティゾーン図
+    layers: [logical]
+    show_zones: true
