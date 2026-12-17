@@ -240,9 +240,32 @@ class _Sub:
                     sum(pos.get(p, 0) for p in ref[nid]) / len(ref[nid]) if ref[nid]
                     else pos.get(nid, 0)))
 
+        def crossings() -> int:
+            # 隣り合う段の間で交差する辺の組の数
+            total = 0
+            for r in range(max_rank):
+                if r not in order or r + 1 not in order:
+                    continue
+                pa = {nid: i for i, nid in enumerate(order[r])}
+                pb = {nid: i for i, nid in enumerate(order[r + 1])}
+                segs = [(pa[a], pb[b]) for a in order[r] for b in adj_dn[a] if b in pb]
+                for i, (a1, b1) in enumerate(segs):
+                    for a2, b2 in segs[i + 1:]:
+                        if (a1 - a2) * (b1 - b2) < 0:
+                            total += 1
+            return total
+
+        # スイープを繰り返し、交差が最も少なかった並びを採る
+        # (最後の上向きスイープで、子を持たない機器が別の親の子の間に紛れ込むことがあるため)
+        best = {r: list(v) for r, v in order.items()}
+        best_c = crossings()
         for _ in range(4):
-            sweep(True)
-            sweep(False)
+            for down in (True, False):
+                sweep(down)
+                c = crossings()
+                if c < best_c:
+                    best, best_c = {r: list(v) for r, v in order.items()}, c
+        order = best
 
         # セキュリティゾーンのメンバは各段で隣り合わせ、ゾーンの左右の並びを段の間で揃える
         # (ゾーンの囲みが他のゾーンの機器を含まないように)
