@@ -36,7 +36,7 @@ nwdsl `0.1` の全フィールドの意味・制約・例。構文の機械可�
 |---|---|---|---|
 | `id` | string | ✓ | 機器ID (clouds と合わせて一意) |
 | `site` | string | ✓ | 設置拠点ID (sites を参照) |
-| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `client`(PC等の利用者端末) / `other` (default)。図の配色と表の分類に使う |
+| `role` | enum | - | `router` / `l3switch` / `l2switch` / `firewall` / `loadbalancer` / `wlc` / `ap` / `server` / `client`(PC等の利用者端末) / `other` (default)。図の配色と表の分類に使う。内蔵SVGでは `other` 以外の箱の左端に**機器種別のアイコン** (ルータは丸に十字の矢印、L3 スイッチは四角に十字の矢印、L2 スイッチは四角に左右の矢印、FW はレンガの壁、LB は分かれる矢印、WLC・AP は電波、サーバは筐体、端末はモニタ) を描き、凡例に図に出てくる種別名を載せる。配色はルータ・L3 スイッチが青、L2 スイッチが緑、FW が赤、LB が紫、WLC・AP が水色、サーバが灰、端末が橙 (例: `examples/device-types`) |
 | `platform` | string | - | 機種・型番 (図のノードの2行目に表示) |
 | `mgmt_ipv4` | string | - | 管理IP (CIDR形式) |
 | `redundancy_group` | string | - | 冗長グループ名。HSRP/VRRPペア・スタックは同名を指定。内蔵SVGエンジンでは同じ段に横並びで配置され、メンバ間の接続は水平線で直結される |

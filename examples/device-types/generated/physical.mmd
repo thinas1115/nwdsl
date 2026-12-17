@@ -1,0 +1,46 @@
+flowchart TB
+  subgraph sg_hq["本社"]
+    rt01["rt01<br>Cisco C8300"]
+    fw01["fw01<br>FortiGate 200F"]
+    lb01["lb01<br>F5 BIG-IP i2800"]
+    web01["web01<br>公開 Web"]
+    web02["web02<br>公開 Web"]
+    core01["core01<br>Catalyst 9300"]
+    wlc01["wlc01<br>Catalyst 9800-L"]
+    acc01["acc01<br>Catalyst 1000"]
+    ap01["ap01<br>Catalyst 9120"]
+    pc01["pc01<br>事務用 PC"]
+  end
+  internet(("インターネット"))
+  internet ---|"ISP-A 光インターネット 1G<br>(Gi0/0/0)"| rt01
+  rt01 --- fw01
+  fw01 --- lb01
+  lb01 --- web01
+  lb01 --- web02
+  fw01 --- core01
+  core01 --- wlc01
+  core01 --- acc01
+  acc01 --- ap01
+  acc01 --- pc01
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class rt01 role_router
+  class internet node_cloud
+  class fw01 role_firewall
+  class lb01,web01,web02,wlc01,ap01 role_other
+  class core01 role_l3switch
+  class acc01 role_l2switch
+  class pc01 role_client
+  linkStyle 0 stroke:#1a73e8,stroke-width:4px
+  linkStyle 1,2,3,4,5,6,7,8,9 stroke:#4a4a4a,stroke-width:2px

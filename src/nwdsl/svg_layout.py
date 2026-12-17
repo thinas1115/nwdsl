@@ -66,6 +66,15 @@ def text_w(text: str, size: float = 13.0) -> float:
     return w
 
 
+ICON_W = 26.0         # 機器の箱の左端に置く機器種別アイコンの幅
+ICON_ROLES = ("router", "l3switch", "l2switch", "firewall", "loadbalancer",
+              "wlc", "ap", "server", "client")
+
+
+def has_role_icon(node: RenderNode) -> bool:
+    return node.kind in ("device", "external-device") and node.role in ICON_ROLES
+
+
 def nat_tag(node: RenderNode, line: str) -> Optional[str]:
     """箱の IF の行 ("Gi0/0/0: 203.0.113.10/29") に添える NAT の印 ("outside" 等)。"""
     name = line.split(":", 1)[0]
@@ -80,6 +89,8 @@ def node_size(node: RenderNode) -> tuple[float, float]:
         return max(w + 40, 150), CLOUD_H
     if node.kind == "vip":  # GW 冗長の仮想ゲートウェイ (点線の楕円)
         return w + 24, 46.0
+    if has_role_icon(node):
+        w += ICON_W  # 左端に機器種別のアイコンを置く分
     h = 30 + 16 * max(0, len(lines) - 1)
     return w, max(h, 40)
 
