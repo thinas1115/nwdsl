@@ -599,13 +599,42 @@ def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
 BAND_W = 18.0
 
 
-def _domain_band_routes(graph: RenderGraph, layout, dom: str) -> list[list[tuple[float, float]]]:
-    """ドメインに入る線 (link の domain、members の "機器:IF") の経路。"""
+def _inner_devices(graph: RenderGraph, layout, dom: str) -> set[str]:
+    """IF 単位のドメインで、機器ごと入っているとみなせる機器。
+
+    この図で機器・網とつながる IF (ネイバー関係・配線・回線の端) がすべてそのドメインの
+    members にある機器。セグメント側の IF (passive 等) は見ない。ABR のように別のドメインの
+    IF を持つ機器は入らない (帯だけで示す)。"""
+    ifs = set(graph.domain_ifs.get(dom, []))
+    if not ifs:
+        return set()
+    seen: dict[str, list[bool]] = {}
+    for r in layout.routed:
+        e = r.edge
+        ends = [(e.src, e.src_label, e.dst), (e.dst, e.dst_label, e.src)]
+        for nid, label, other in ends:
+            p, q = layout.placed.get(nid), layout.placed.get(other)
+            if p is None or q is None or p.node.kind not in ("device", "external-device"):
+                continue
+            if q.node.kind not in ("device", "external-device", "cloud") or not label:
+                continue
+            seen.setdefault(nid, []).append((nid, label) in ifs)
+    return {nid for nid, oks in seen.items() if oks and all(oks)}
+
+
+def _domain_band_routes(graph: RenderGraph, layout, dom: str,
+                        inner: set[str] = frozenset()) -> list[list[tuple[float, float]]]:
+    """ドメインに入る線 (link の domain、members の "機器:IF") の経路。
+
+    機器ごと入る機器どうしを同じ拠点の中で結ぶ線は、機器の囲みに入るので帯にしない。"""
     ifs = set(graph.domain_ifs.get(dom, []))
     routes = []
     for r in layout.routed:
         e = r.edge
         if len(r.points) < 2:
+            continue
+        if e.src in inner and e.dst in inner and (layout.placed[e.src].node.site
+                                                  == layout.placed[e.dst].node.site):
             continue
         if (e.domain == dom or (e.src, e.src_label) in ifs or (e.dst, e.dst_label) in ifs):
             routes.append(r.points)
@@ -625,7 +654,8 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
     used_labels: list[tuple[float, float, float]] = []
     for dom in sorted(graph.domains):
         color = dmap[dom]
-        routes = _domain_band_routes(graph, layout, dom)
+        inner = _inner_devices(graph, layout, dom)
+        routes = _domain_band_routes(graph, layout, dom, inner)
         if routes:
             polylines = "".join(
                 f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}"/>'
@@ -634,8 +664,9 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             parts.append(f'<g class="domain-band" opacity="0.16" fill="none" stroke="{color}" '
                          f'stroke-width="{BAND_W}" stroke-linecap="round" '
                          f'stroke-linejoin="round">{polylines}</g>')
-            band_labels.append(_band_label(graph, layout, dom, color, routes, used_labels))
-        members = set(graph.domain_members.get(dom, []))
+            if not inner:  # 囲みがあれば名前は囲みに付ける
+                band_labels.append(_band_label(graph, layout, dom, color, routes, used_labels))
+        members = set(graph.domain_members.get(dom, [])) | inner
         # 拠点 (雲は単独) ごとに囲む。拠点をまたぐドメインを1つの凸包で囲むと、
         # 間にある無関係な機器や拠点まで囲んでしまうため
         groups: dict[str, list[tuple[float, float]]] = {}
@@ -648,8 +679,12 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             groups.setdefault(key, []).extend(
                 [(p.x - pad, p.y - pad), (p.x + p.w + pad, p.y - pad),
                  (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)])
-        for corners in _merge_row_groups(layout, members, groups):
-            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels))
+        # 拠点ごとに分かれた囲みでも、ドメイン名は図に1つだけ (左上の囲みに付ける)。
+        # 同じ名前が拠点の数だけ並ぶと煩雑なので、残りの囲みは色と凡例で示す
+        hulls = sorted(_merge_row_groups(layout, members, groups),
+                       key=lambda cs: (min(x for x, _ in cs), min(y for _, y in cs)))
+        for k, corners in enumerate(hulls):
+            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels, label=k == 0))
     return parts, [p for lbl in band_labels for p in lbl]
 
 
@@ -779,7 +814,8 @@ def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
 
 
 def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
-              dmap: dict[str, str], used_labels: list[tuple[float, float, float]]) -> list[str]:
+              dmap: dict[str, str], used_labels: list[tuple[float, float, float]],
+              label: bool = True) -> list[str]:
     parts: list[str] = []
     hull = _hull(corners)
     pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in hull)
@@ -789,6 +825,8 @@ def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
         f'<polygon class="domain-hull" points="{pts}" fill="{color}" '
         f'fill-opacity="0.09" stroke="{color}" stroke-opacity="0.35" '
         f'stroke-width="1.2" stroke-linejoin="round"/>')
+    if not label:
+        return parts
     name = graph.domains[dom]
     lw = text_w(name, 14)
     top = min(hull, key=lambda p: (p[1], p[0]))

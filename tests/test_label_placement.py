@@ -12,7 +12,7 @@ nwdsl: "0.1"
 network: {name: t}
 sites: [{id: hq, name: 本社}]
 devices:
-  - {id: core, site: hq, role: l3switch, interfaces: [{name: Gi1/0/3, ipv4: 10.0.1.1/30}, {name: Vlan100, ipv4: 10.0.100.1/24, segment: srv}]}
+  - {id: core, site: hq, role: l3switch, interfaces: [{name: Gi1/0/3, ipv4: 10.0.1.1/30}, {name: Gi1/0/4, ipv4: 10.0.3.1/30}, {name: Vlan100, ipv4: 10.0.100.1/24, segment: srv}]}
   - id: dist
     site: hq
     role: l3switch
@@ -20,6 +20,9 @@ devices:
       - {name: Gi0/0, ipv4: 10.0.1.2/30}
       - {name: Vlan30, ipv4: 10.30.0.1/24, segment: f3}
       - {name: Vlan40, ipv4: 10.40.0.1/24, segment: f4}
+      - {name: Gi0/1, ipv4: 10.0.2.1/30}
+  # エリア外の IF を持たせ、core / dist を機器ごとの囲みにせず帯で描かせる
+  - {id: ext, site: hq, role: router, interfaces: [{name: a, ipv4: 10.0.3.2/30}, {name: b, ipv4: 10.0.2.2/30}]}
 segments:
   - {id: srv, site: hq, name: サーバ, vlan: 100, ipv4: 10.0.100.0/24}
   - {id: f3, site: hq, name: 3F, vlan: 30, ipv4: 10.30.0.0/24}
@@ -28,6 +31,8 @@ domains:
   - {id: area0, name: OSPF Area 0, protocol: ospf, members: ["core:Gi1/0/3", "dist:Gi0/0"]}
 links:
   - {type: logical, endpoints: ["core:Gi1/0/3", "dist:Gi0/0"], description: "OSPF 隣接 (10.0.1.0/30)"}
+  - {type: logical, endpoints: ["core:Gi1/0/4", "ext:a"], description: "BGP"}
+  - {type: logical, endpoints: ["dist:Gi0/1", "ext:b"], description: "BGP"}
 views:
   - {id: l3, title: L3, layers: [logical], show_l3: all}
 """
