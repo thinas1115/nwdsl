@@ -241,6 +241,8 @@ def edge_mark_xy(r: RoutedEdge, layout, tag_w: float = 0.0) -> tuple[float, floa
     boxes = [(q.x, q.y, q.x + q.w, q.y + q.h) for q in layout.placed.values()]
     boxes += [(o.label_box[0], o.label_box[1], o.label_box[0] + o.label_box[2], o.label_box[1] + o.label_box[3])
               for o in layout.routed if o.label_box and o.edge.label]
+    boxes += [(sb.x, sb.y - 26, sb.x + text_w(sb.label, 14.5) + 8, sb.y - 2)  # 拠点名
+              for sb in layout.site_boxes]
     boxes += getattr(layout, "fail_marks", [])
     for a, b in segs:
         for t in (0.5, 0.35, 0.65, 0.2, 0.8):
@@ -701,20 +703,53 @@ def _band_label(graph: RenderGraph, layout, dom: str, color: str,
     segs = sorted(((a, b) for pts in routes for a, b in zip(pts, pts[1:])),
                   key=lambda ab: -(abs(ab[1][0] - ab[0][0]) + abs(ab[1][1] - ab[0][1])))
 
-    def free(x: float, y: float) -> bool:
+    # 線のラベル・IF 名・拠点名にも重ねない (帯の名前が回線やネイバーのラベルに被ると読めないため)
+    boxes += [r.label_box for r in layout.routed if r.label_box and r.edge.label]
+    boxes += [(x0, y0, x1 - x0, y1 - y0) for x0, y0, x1, y1 in _port_label_boxes(layout)]
+    boxes += [(sb.x, sb.y - 26, text_w(sb.label, 14.5) + 8, 24) for sb in layout.site_boxes]
+    # 帯以外の線と拠点の枠線をまたがない
+    band = {(a, b) for pts in routes for a, b in zip(pts, pts[1:])}
+    lines = [(a, b) for r in layout.routed for a, b in zip(r.points, r.points[1:])
+             if (a, b) not in band]
+    for sb in layout.site_boxes:
+        c = [(sb.x, sb.y), (sb.x + sb.w, sb.y), (sb.x + sb.w, sb.y + sb.h), (sb.x, sb.y + sb.h)]
+        lines += list(zip(c, c[1:] + c[:1]))
+
+    def crosses(x: float, y: float) -> bool:
+        for (ax, ay), (bx, by) in lines:
+            if abs(ax - bx) < 1:  # 縦
+                if x < ax < x + lw and min(ay, by) < y + lh and y < max(ay, by):
+                    return True
+            elif abs(ay - by) < 1:  # 横
+                if y < ay < y + lh and min(ax, bx) < x + lw and x < max(ax, bx):
+                    return True
+        return False
+
+    def free(x: float, y: float, strict: bool = True) -> bool:
+        bs = boxes if strict else boxes[:len(layout.placed)]
         if any(x < bx + bw and bx < x + lw and y < by + bh and by < y + lh
-               for bx, by, bw, bh in boxes):
+               for bx, by, bw, bh in bs):
+            return False
+        if strict and crosses(x, y):
             return False
         return not any(abs(y - uy) < lh and x < ux + uw and ux < x + lw
                        for ux, uy, uw in used_labels)
 
+    def cands_of(a, b):
+        (ax, ay), (bx, by) = a, b
+        for t in (0.5, 0.35, 0.65, 0.2, 0.8):
+            mx, my = ax + (bx - ax) * t, ay + (by - ay) * t
+            if abs(ax - bx) < 1:
+                yield from [(mx + BAND_W / 2 + 2, my - lh / 2), (mx - BAND_W / 2 - 2 - lw, my - lh / 2)]
+            else:
+                yield from [(mx - lw / 2, my - BAND_W / 2 - lh - 1), (mx - lw / 2, my + BAND_W / 2 + 1)]
+
     spot = None
-    for (ax, ay), (bx, by) in segs:
-        mx, my = (ax + bx) / 2, (ay + by) / 2
-        cands = ([(mx + BAND_W / 2 + 2, my - lh / 2), (mx - BAND_W / 2 - 2 - lw, my - lh / 2)]
-                 if abs(ax - bx) < 1 else
-                 [(mx - lw / 2, my - BAND_W / 2 - lh - 1), (mx - lw / 2, my + BAND_W / 2 + 1)])
-        spot = next((c for c in cands if free(*c)), None)
+    for strict in (True, False):
+        for a, b in segs:
+            spot = next((c for c in cands_of(a, b) if free(*c, strict=strict)), None)
+            if spot:
+                break
         if spot:
             break
     if spot is None:
@@ -1180,13 +1215,15 @@ def render_svg(graph: RenderGraph) -> str:
     if graph.note:
         head.append(f'<text x="26" y="52" font-size="12.5" fill="#64748b">'
                     f'※ {_esc(graph.note)}</text>')
+    site_label_parts: list[str] = []
     for box in layout.site_boxes:
         parts.append(
             f'<rect x="{box.x:.1f}" y="{box.y:.1f}" width="{box.w:.1f}" '
             f'height="{box.h:.1f}" rx="6" fill="#f7f9fc" stroke="#8fa8c4"/>')
-        parts.append(
+        # 拠点名は線の後に白縁付きで描く (拠点へ入る線が拠点名を横切って読めなくならないように)
+        site_label_parts.append(
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
-            f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
+            f'font-weight="600" fill="#33475b" {HALO}>{_esc(box.label)}</text>')
     hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
     # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
     hull_label_parts = [p for p in hull_parts if p.startswith('<text class="domain-label"')]
@@ -1205,6 +1242,7 @@ def render_svg(graph: RenderGraph) -> str:
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True, vmap=vmap))
     parts.extend(edge_parts)
+    parts.extend(site_label_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(hull_label_parts)
     parts.extend(_lag_marks(layout))
