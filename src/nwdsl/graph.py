@@ -91,6 +91,7 @@ class RenderGraph:
     zone_members: dict[str, list[list[str]]] = field(default_factory=dict)  # zone_id -> 囲む node_id 列 (FW の拠点ごと)
     domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
     failure_points: list[FailurePointMark] = field(default_factory=list)  # 障害ポイント一覧図 (内蔵SVGのみ)
+    legend: str = "right"  # 凡例の置き場所 (views[].legend)
     vlans: dict[int, str] = field(default_factory=dict)  # L2 構成図の VLAN -> 凡例の表示名 (内蔵SVGのみ)
     show_vlans: bool = False  # L2 構成図 (内蔵SVGでは VLAN ごとに線を色分け)
 
@@ -155,8 +156,11 @@ def _edge_label(doc: Document, link, ifnames: dict[str, Optional[str]]) -> Optio
 def resolve_view(doc: Document, view: View) -> RenderGraph:
     """View を描画用中間グラフに解決する (type により分岐)。"""
     if view.type == "path":
-        return _resolve_path_view(doc, view)
+        graph = _resolve_path_view(doc, view)
+        graph.legend = view.legend
+        return graph
     graph = _resolve_topology_view(doc, view)
+    graph.legend = view.legend
     if view.show_vlans:
         graph.show_vlans = True
         graph.vlans = _vlan_legend(doc, graph)

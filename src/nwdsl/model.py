@@ -484,6 +484,10 @@ class View(StrictModel):
         default=False,
         description="true のとき障害ポイント一覧図にする。failure_points の対象に障害の✕印と番号を付け、"
                     "図の下に「障害ポイント一覧」(番号 / 種別 / 対象 / 想定事象 / 影響) を描く (内蔵SVGのみ)")
+    legend: Literal["right", "bottom"] = Field(
+        default="right",
+        description="凡例の置き場所 (内蔵SVGのみ)。right=図の右 (既定) / "
+                    "bottom=図の下に横並び (横幅の限られた所に載せる図向け。凡例のぶん図が横に広がらない)")
     note: Optional[str] = Field(
         default=None,
         description="図のタイトル下に表示する注記 (例: 他フロア・サーバ室は省略)。描画範囲の断り書き向け")

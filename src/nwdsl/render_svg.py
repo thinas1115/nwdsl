@@ -1120,21 +1120,51 @@ def _legend_width(graph: RenderGraph) -> float:
     return max(text_w(n, 13) for n in names) + 64
 
 
-def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
+LEGEND_ITEM_GAP = 22.0  # 横並びの凡例の項目の間
+
+
+def _legend_slots(graph: RenderGraph, x: float, y: float,
+                  max_w: float = 0.0) -> tuple[list[tuple[float, float]], float, float]:
+    """凡例の各項目の (見本の左端 x, 文字のベースライン y) と、凡例の枠の幅・高さ。
+
+    graph.legend が right なら縦に1列。bottom なら「凡例」の後ろに横に並べ、max_w を超える所で折り返す。"""
+    names = _legend_names(graph)
+    if graph.legend != "bottom":
+        return ([(x, y + 38 + i * 20) for i in range(len(names))],
+                _legend_width(graph), 20 * len(names) + 30)
+    head = 12 + text_w("凡例", 12) + 10
+    cx, row, slots, right = x + head, 0, [], x + head
+    for n in names:
+        iw = 48 + text_w(n, 12.5)
+        if cx + iw > x + max(max_w, head + iw) and cx > x + head:
+            cx, row = x + head, row + 1
+        slots.append((cx - 12, y + 21 + row * 22))
+        right = max(right, cx + iw)
+        cx += iw + LEGEND_ITEM_GAP
+    return slots, right - x + 12, 30 + row * 22
+
+
+def _legend_origin(graph: RenderGraph, layout, bottom: float = 0.0) -> tuple[float, float]:
+    """凡例の枠の左上。right は図の右外側、bottom は図 (と下に置いた表) の下。"""
+    if graph.legend == "bottom":
+        return 40.0, max(layout.height, bottom) + 8
+    return layout.width + 10, 42.0
+
+
+def _legend(graph: RenderGraph, layout, dmap: dict[str, str], bottom: float = 0.0) -> list[str]:
     names = _legend_names(graph)
     if not names:
         return []
-    w = _legend_width(graph)
-    h = 20 * len(names) + 30
-    # 凡例は図の右外側に置く (面塗り・ノードと重ねない)
-    x = layout.width + 10
-    y = 42.0
+    # 凡例は図の外側 (右か下) に置く (面塗り・ノードと重ねない)
+    x, y = _legend_origin(graph, layout, bottom)
+    slots, w, h = _legend_slots(graph, x, y, layout.width - 40)
+    hy = y + 19 if graph.legend != "bottom" else slots[0][1]
     parts = [f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h}" rx="8" '
              f'fill="#ffffff" stroke="#c3ccd6"/>',
-             f'<text x="{x + 12:.1f}" y="{y + 19:.1f}" font-size="12" '
+             f'<text x="{x + 12:.1f}" y="{hy:.1f}" font-size="12" '
              f'fill="#64748b">凡例</text>']
     for i, dom in enumerate(sorted(graph.domains)):
-        ly = y + 38 + i * 20
+        x, ly = slots[i]
         if any(e.domain == dom for e in graph.edges) or dom in graph.domain_ifs:
             # 帯で塗るドメイン: 帯の見本 (線付き)
             parts.append(f'<line x1="{x + 16:.1f}" y1="{ly - 4:.1f}" x2="{x + 36:.1f}" '
@@ -1149,46 +1179,46 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.domains[dom])}</text>')
     for j, name in enumerate(graph.tunnels):
-        ly = y + 38 + (len(graph.domains) + j) * 20
+        x, ly = slots[len(graph.domains) + j]
         parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(name)}</text>')
     vmap = vlan_colors(graph)
     for k, v in enumerate(sorted(graph.vlans)):
-        ly = y + 38 + (len(graph.domains) + len(graph.tunnels) + k) * 20
+        x, ly = slots[len(graph.domains) + len(graph.tunnels) + k]
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
                      f'y2="{ly - 4:.1f}" stroke="{vmap[v]}" stroke-width="2.6"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.vlans[v])}</text>')
     if STATIC_LEGEND in names:
-        ly = y + 38 + names.index(STATIC_LEGEND) * 20
+        x, ly = slots[names.index(STATIC_LEGEND)]
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
     for role in _legend_roles(graph):
-        ly = y + 38 + names.index(ROLE_NAMES[role]) * 20
+        x, ly = slots[names.index(ROLE_NAMES[role])]
         color = _ROLE_FILL[role][1]
         parts.append(f'<g transform="translate({x + 18:.1f},{ly - 12:.1f}) scale(0.8)">'
                      f'{_role_icon(role, 0, 0, color)}</g>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(ROLE_NAMES[role])}</text>')
     if FHRP_LEGEND in names:
-        ly = y + 38 + names.index(FHRP_LEGEND) * 20
+        x, ly = slots[names.index(FHRP_LEGEND)]
         parts.append(f'<ellipse cx="{x + 26:.1f}" cy="{ly - 4:.1f}" rx="14" ry="7" '
                      f'fill="#e0f2f1" stroke="{FHRP_COLOR}" stroke-width="1.2" '
                      f'stroke-dasharray="4 2"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(FHRP_LEGEND)}</text>')
     if FAIL_LEGEND in names:
-        ly = y + 38 + names.index(FAIL_LEGEND) * 20
+        x, ly = slots[names.index(FAIL_LEGEND)]
         parts.append(f'<g transform="translate({x + 26:.1f},{ly - 4:.1f}) scale(0.8)">'
                      + "".join(failure_mark(0, 0)) + '</g>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(FAIL_LEGEND)}</text>')
     if STATIC_BACKUP_LEGEND in names:
-        ly = y + 38 + names.index(STATIC_BACKUP_LEGEND) * 20
+        x, ly = slots[names.index(STATIC_BACKUP_LEGEND)]
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" stroke-dasharray="6 4" '
@@ -1247,10 +1277,11 @@ def render_svg(graph: RenderGraph) -> str:
     parts.extend(hull_label_parts)
     parts.extend(_lag_marks(layout))
     legend_rect = None
-    if _legend_names(graph):
+    if _legend_names(graph) and graph.legend != "bottom":
         legend_rect = (layout.width + 10, 42.0, _legend_width(graph), 20 * len(_legend_names(graph)) + 30)
     nat_parts, nat_rects = _nat_tables(layout, legend_rect)
-    parts.extend(_legend(graph, layout, dmap))
+    if graph.legend != "bottom":
+        parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))
@@ -1267,6 +1298,15 @@ def render_svg(graph: RenderGraph) -> str:
         fparts, fw, fh = _failure_table(graph, 40.0, fy)
         parts.extend(fparts)
         fp_rect = (40.0, fy, fw, fh)
+    legend_box = None
+    if graph.legend == "bottom" and _legend_names(graph):
+        # 図の下 (障害ポイント一覧・図の下に回した NAT 変換表があればその下) に横並びで置く
+        below = max([layout.height] + [ny + nh + 8 for _, ny, _, nh in nat_rects]
+                    + ([fp_rect[1] + fp_rect[3] + 8] if fp_rect else []))
+        parts.extend(_legend(graph, layout, dmap, below))
+        lx, ly = _legend_origin(graph, layout, below)
+        _, lw, lh = _legend_slots(graph, lx, ly, layout.width - 40)
+        legend_box = (lx, ly, lw, lh)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '
         f'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
@@ -1281,7 +1321,10 @@ def render_svg(graph: RenderGraph) -> str:
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     if graph.note:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
-    if _legend_names(graph):
+    if legend_box:
+        x1 = max(x1, legend_box[0] + legend_box[2] + 16)
+        h = max(h, legend_box[1] + legend_box[3] + 16)
+    elif _legend_names(graph):
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
