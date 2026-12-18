@@ -1127,7 +1127,7 @@ def _legend_slots(graph: RenderGraph, x: float, y: float,
                   max_w: float = 0.0) -> tuple[list[tuple[float, float]], float, float]:
     """凡例の各項目の (見本の左端 x, 文字のベースライン y) と、凡例の枠の幅・高さ。
 
-    graph.legend が right なら縦に1列。bottom なら「凡例」の後ろに横に並べ、max_w を超える所で折り返す。"""
+    graph.legend が right なら縦に1列。bottom なら「凡例」の後ろに横に並べ、max_w を超える所で折り返す (枠の右端が図の右余白の内側に収まるよう、呼び出し側は図の幅から左右の余白を引いて渡す)。"""
     names = _legend_names(graph)
     if graph.legend != "bottom":
         return ([(x, y + 38 + i * 20) for i in range(len(names))],
@@ -1157,7 +1157,7 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str], bottom: float = 0.
         return []
     # 凡例は図の外側 (右か下) に置く (面塗り・ノードと重ねない)
     x, y = _legend_origin(graph, layout, bottom)
-    slots, w, h = _legend_slots(graph, x, y, layout.width - 40)
+    slots, w, h = _legend_slots(graph, x, y, layout.width - 92)
     hy = y + 19 if graph.legend != "bottom" else slots[0][1]
     parts = [f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h}" rx="8" '
              f'fill="#ffffff" stroke="#c3ccd6"/>',
@@ -1305,7 +1305,7 @@ def render_svg(graph: RenderGraph) -> str:
                     + ([fp_rect[1] + fp_rect[3] + 8] if fp_rect else []))
         parts.extend(_legend(graph, layout, dmap, below))
         lx, ly = _legend_origin(graph, layout, below)
-        _, lw, lh = _legend_slots(graph, lx, ly, layout.width - 40)
+        _, lw, lh = _legend_slots(graph, lx, ly, layout.width - 92)
         legend_box = (lx, ly, lw, lh)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '

@@ -627,6 +627,9 @@ class _Sub:
             routed = RoutedEdge(e, pts)
             place_label(routed)
             self.routed.append(routed)
+        # 線のラベルを横へ逃がしたとき、拠点の枠からはみ出さないよう領域の幅を広げる
+        self.w = max([self.w] + [r.label_box[0] + r.label_box[2] + 6
+                                 for r in self.routed if r.label_box])
 
 
 def _shift(sub: _Sub, dx: float, dy: float, out: SvgLayout) -> None:
