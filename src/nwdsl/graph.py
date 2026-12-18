@@ -91,6 +91,7 @@ class RenderGraph:
     zone_members: dict[str, list[list[str]]] = field(default_factory=dict)  # zone_id -> 囲む node_id 列 (FW の拠点ごと)
     domain_ifs: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # domain_id -> (node_id, IF名) 列 (members の "機器:IF")
     failure_points: list[FailurePointMark] = field(default_factory=list)  # 障害ポイント一覧図 (内蔵SVGのみ)
+    legend: str = "right"  # 凡例の置き場所 (views[].legend)
     vlans: dict[int, str] = field(default_factory=dict)  # L2 構成図の VLAN -> 凡例の表示名 (内蔵SVGのみ)
     show_vlans: bool = False  # L2 構成図 (内蔵SVGでは VLAN ごとに線を色分け)
 
@@ -155,8 +156,11 @@ def _edge_label(doc: Document, link, ifnames: dict[str, Optional[str]]) -> Optio
 def resolve_view(doc: Document, view: View) -> RenderGraph:
     """View を描画用中間グラフに解決する (type により分岐)。"""
     if view.type == "path":
-        return _resolve_path_view(doc, view)
+        graph = _resolve_path_view(doc, view)
+        graph.legend = view.legend
+        return graph
     graph = _resolve_topology_view(doc, view)
+    graph.legend = view.legend
     if view.show_vlans:
         graph.show_vlans = True
         graph.vlans = _vlan_legend(doc, graph)
@@ -392,6 +396,19 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
             return (dev.role in ("router", "l3switch", "firewall", "loadbalancer")
                     or len(dev_segments[dev.id]) >= 2)
 
+        seg_gws: dict[str, set[str]] = defaultdict(set)
+        for dev in doc.devices:
+            if _is_gateway(dev):
+                for intf in dev.interfaces:
+                    if intf.segment and not intf.fhrp:
+                        seg_gws[intf.segment].add(dev.id)
+
+        def _is_downstream_of(dev, seg_id: str) -> bool:
+            """セグメントの先にいる機器か: 自分以外に GW が2台以上つながる中継セグメントで、
+            自分はほかにもセグメントを持つ (その奥の LAN へ中継する) ルータ。"""
+            return (len(dev_segments[dev.id]) >= 2
+                    and len(seg_gws[seg_id] - {dev.id}) >= 2)
+
         raw_l3 = view.show_l3
         if raw_l3 is None:
             l3_mode = "view" if pure_l3 else None
@@ -565,6 +582,11 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                 graph.edges.append(RenderEdge(
                                     dev.id, vip_id, "segment", src_label=intf.name,
                                     src_note=_fhrp_note(intf, seg)))
+                            elif _is_gateway(dev) and _is_downstream_of(dev, seg.id):
+                                # 2台以上の GW (FW の冗長ペア等) の先にあるルータは、そのセグメントの
+                                # 下に置く (GW と同じ段に並ぶと、セグメントへの線が交差するため)
+                                graph.edges.append(RenderEdge(
+                                    seg_node_id, dev.id, "segment", dst_label=intf.name))
                             elif _is_gateway(dev):
                                 graph.edges.append(RenderEdge(
                                     dev.id, seg_node_id, "segment", src_label=intf.name))

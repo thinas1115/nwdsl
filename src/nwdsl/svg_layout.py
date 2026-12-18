@@ -164,6 +164,14 @@ class _Sub:
         # 冗長グループ (HSRP/VRRPペア・スタック) 内の接続はランク差を生まない (同一段に並べる)
         edges = [e for e in self.edges
                  if not (grp(e.src) and grp(e.src) == grp(e.dst)) and e.type not in OVERLAY_TYPES]
+        # 機器どうしをつなぐ線が重ね描き (ネイバー関係・静的経路) しかない論理だけの図では、
+        # ネイバー関係の線で段を決める。どの線も段を作らないと全機器が横1列に並び、図が横に長くなる
+        def _box(nid: str) -> bool:
+            n = self.nodes.get(nid)
+            return n is not None and n.kind in ("device", "external-device", "cloud")
+        if not any(_box(e.src) and _box(e.dst) for e in edges):
+            edges += [e for e in self.edges if e.type == "peering"
+                      and not (grp(e.src) and grp(e.src) == grp(e.dst))]
         groups: dict[str, list[str]] = defaultdict(list)
         for nid in self.nodes:
             if grp(nid):
@@ -619,6 +627,9 @@ class _Sub:
             routed = RoutedEdge(e, pts)
             place_label(routed)
             self.routed.append(routed)
+        # 線のラベルを横へ逃がしたとき、拠点の枠からはみ出さないよう領域の幅を広げる
+        self.w = max([self.w] + [r.label_box[0] + r.label_box[2] + 6
+                                 for r in self.routed if r.label_box])
 
 
 def _shift(sub: _Sub, dx: float, dy: float, out: SvgLayout) -> None:

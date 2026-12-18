@@ -1270,6 +1270,16 @@
           "title": "Show Failure Points",
           "type": "boolean"
         },
+        "legend": {
+          "default": "right",
+          "description": "凡例の置き場所 (内蔵SVGのみ)。right=図の右 (既定) / bottom=図の下に横並び (横幅の限られた所に載せる図向け。凡例のぶん図が横に広がらない)",
+          "enum": [
+            "right",
+            "bottom"
+          ],
+          "title": "Legend",
+          "type": "string"
+        },
         "note": {
           "anyOf": [
             {

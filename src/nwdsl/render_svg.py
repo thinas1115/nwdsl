@@ -241,6 +241,8 @@ def edge_mark_xy(r: RoutedEdge, layout, tag_w: float = 0.0) -> tuple[float, floa
     boxes = [(q.x, q.y, q.x + q.w, q.y + q.h) for q in layout.placed.values()]
     boxes += [(o.label_box[0], o.label_box[1], o.label_box[0] + o.label_box[2], o.label_box[1] + o.label_box[3])
               for o in layout.routed if o.label_box and o.edge.label]
+    boxes += [(sb.x, sb.y - 26, sb.x + text_w(sb.label, 14.5) + 8, sb.y - 2)  # 拠点名
+              for sb in layout.site_boxes]
     boxes += getattr(layout, "fail_marks", [])
     for a, b in segs:
         for t in (0.5, 0.35, 0.65, 0.2, 0.8):
@@ -597,13 +599,42 @@ def _hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
 BAND_W = 18.0
 
 
-def _domain_band_routes(graph: RenderGraph, layout, dom: str) -> list[list[tuple[float, float]]]:
-    """ドメインに入る線 (link の domain、members の "機器:IF") の経路。"""
+def _inner_devices(graph: RenderGraph, layout, dom: str) -> set[str]:
+    """IF 単位のドメインで、機器ごと入っているとみなせる機器。
+
+    この図で機器・網とつながる IF (ネイバー関係・配線・回線の端) がすべてそのドメインの
+    members にある機器。セグメント側の IF (passive 等) は見ない。ABR のように別のドメインの
+    IF を持つ機器は入らない (帯だけで示す)。"""
+    ifs = set(graph.domain_ifs.get(dom, []))
+    if not ifs:
+        return set()
+    seen: dict[str, list[bool]] = {}
+    for r in layout.routed:
+        e = r.edge
+        ends = [(e.src, e.src_label, e.dst), (e.dst, e.dst_label, e.src)]
+        for nid, label, other in ends:
+            p, q = layout.placed.get(nid), layout.placed.get(other)
+            if p is None or q is None or p.node.kind not in ("device", "external-device"):
+                continue
+            if q.node.kind not in ("device", "external-device", "cloud") or not label:
+                continue
+            seen.setdefault(nid, []).append((nid, label) in ifs)
+    return {nid for nid, oks in seen.items() if oks and all(oks)}
+
+
+def _domain_band_routes(graph: RenderGraph, layout, dom: str,
+                        inner: set[str] = frozenset()) -> list[list[tuple[float, float]]]:
+    """ドメインに入る線 (link の domain、members の "機器:IF") の経路。
+
+    機器ごと入る機器どうしを同じ拠点の中で結ぶ線は、機器の囲みに入るので帯にしない。"""
     ifs = set(graph.domain_ifs.get(dom, []))
     routes = []
     for r in layout.routed:
         e = r.edge
         if len(r.points) < 2:
+            continue
+        if e.src in inner and e.dst in inner and (layout.placed[e.src].node.site
+                                                  == layout.placed[e.dst].node.site):
             continue
         if (e.domain == dom or (e.src, e.src_label) in ifs or (e.dst, e.dst_label) in ifs):
             routes.append(r.points)
@@ -623,7 +654,8 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
     used_labels: list[tuple[float, float, float]] = []
     for dom in sorted(graph.domains):
         color = dmap[dom]
-        routes = _domain_band_routes(graph, layout, dom)
+        inner = _inner_devices(graph, layout, dom)
+        routes = _domain_band_routes(graph, layout, dom, inner)
         if routes:
             polylines = "".join(
                 f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}"/>'
@@ -632,8 +664,9 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             parts.append(f'<g class="domain-band" opacity="0.16" fill="none" stroke="{color}" '
                          f'stroke-width="{BAND_W}" stroke-linecap="round" '
                          f'stroke-linejoin="round">{polylines}</g>')
-            band_labels.append(_band_label(graph, layout, dom, color, routes, used_labels))
-        members = set(graph.domain_members.get(dom, []))
+            if not inner:  # 囲みがあれば名前は囲みに付ける
+                band_labels.append(_band_label(graph, layout, dom, color, routes, used_labels))
+        members = set(graph.domain_members.get(dom, [])) | inner
         # 拠点 (雲は単独) ごとに囲む。拠点をまたぐドメインを1つの凸包で囲むと、
         # 間にある無関係な機器や拠点まで囲んでしまうため
         groups: dict[str, list[tuple[float, float]]] = {}
@@ -646,8 +679,12 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
             groups.setdefault(key, []).extend(
                 [(p.x - pad, p.y - pad), (p.x + p.w + pad, p.y - pad),
                  (p.x - pad, p.y + p.h + pad), (p.x + p.w + pad, p.y + p.h + pad)])
-        for corners in _merge_row_groups(layout, members, groups):
-            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels))
+        # 拠点ごとに分かれた囲みでも、ドメイン名は図に1つだけ (左上の囲みに付ける)。
+        # 同じ名前が拠点の数だけ並ぶと煩雑なので、残りの囲みは色と凡例で示す
+        hulls = sorted(_merge_row_groups(layout, members, groups),
+                       key=lambda cs: (min(x for x, _ in cs), min(y for _, y in cs)))
+        for k, corners in enumerate(hulls):
+            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels, label=k == 0))
     return parts, [p for lbl in band_labels for p in lbl]
 
 
@@ -701,20 +738,53 @@ def _band_label(graph: RenderGraph, layout, dom: str, color: str,
     segs = sorted(((a, b) for pts in routes for a, b in zip(pts, pts[1:])),
                   key=lambda ab: -(abs(ab[1][0] - ab[0][0]) + abs(ab[1][1] - ab[0][1])))
 
-    def free(x: float, y: float) -> bool:
+    # 線のラベル・IF 名・拠点名にも重ねない (帯の名前が回線やネイバーのラベルに被ると読めないため)
+    boxes += [r.label_box for r in layout.routed if r.label_box and r.edge.label]
+    boxes += [(x0, y0, x1 - x0, y1 - y0) for x0, y0, x1, y1 in _port_label_boxes(layout)]
+    boxes += [(sb.x, sb.y - 26, text_w(sb.label, 14.5) + 8, 24) for sb in layout.site_boxes]
+    # 帯以外の線と拠点の枠線をまたがない
+    band = {(a, b) for pts in routes for a, b in zip(pts, pts[1:])}
+    lines = [(a, b) for r in layout.routed for a, b in zip(r.points, r.points[1:])
+             if (a, b) not in band]
+    for sb in layout.site_boxes:
+        c = [(sb.x, sb.y), (sb.x + sb.w, sb.y), (sb.x + sb.w, sb.y + sb.h), (sb.x, sb.y + sb.h)]
+        lines += list(zip(c, c[1:] + c[:1]))
+
+    def crosses(x: float, y: float) -> bool:
+        for (ax, ay), (bx, by) in lines:
+            if abs(ax - bx) < 1:  # 縦
+                if x < ax < x + lw and min(ay, by) < y + lh and y < max(ay, by):
+                    return True
+            elif abs(ay - by) < 1:  # 横
+                if y < ay < y + lh and min(ax, bx) < x + lw and x < max(ax, bx):
+                    return True
+        return False
+
+    def free(x: float, y: float, strict: bool = True) -> bool:
+        bs = boxes if strict else boxes[:len(layout.placed)]
         if any(x < bx + bw and bx < x + lw and y < by + bh and by < y + lh
-               for bx, by, bw, bh in boxes):
+               for bx, by, bw, bh in bs):
+            return False
+        if strict and crosses(x, y):
             return False
         return not any(abs(y - uy) < lh and x < ux + uw and ux < x + lw
                        for ux, uy, uw in used_labels)
 
+    def cands_of(a, b):
+        (ax, ay), (bx, by) = a, b
+        for t in (0.5, 0.35, 0.65, 0.2, 0.8):
+            mx, my = ax + (bx - ax) * t, ay + (by - ay) * t
+            if abs(ax - bx) < 1:
+                yield from [(mx + BAND_W / 2 + 2, my - lh / 2), (mx - BAND_W / 2 - 2 - lw, my - lh / 2)]
+            else:
+                yield from [(mx - lw / 2, my - BAND_W / 2 - lh - 1), (mx - lw / 2, my + BAND_W / 2 + 1)]
+
     spot = None
-    for (ax, ay), (bx, by) in segs:
-        mx, my = (ax + bx) / 2, (ay + by) / 2
-        cands = ([(mx + BAND_W / 2 + 2, my - lh / 2), (mx - BAND_W / 2 - 2 - lw, my - lh / 2)]
-                 if abs(ax - bx) < 1 else
-                 [(mx - lw / 2, my - BAND_W / 2 - lh - 1), (mx - lw / 2, my + BAND_W / 2 + 1)])
-        spot = next((c for c in cands if free(*c)), None)
+    for strict in (True, False):
+        for a, b in segs:
+            spot = next((c for c in cands_of(a, b) if free(*c, strict=strict)), None)
+            if spot:
+                break
         if spot:
             break
     if spot is None:
@@ -744,7 +814,8 @@ def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
 
 
 def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
-              dmap: dict[str, str], used_labels: list[tuple[float, float, float]]) -> list[str]:
+              dmap: dict[str, str], used_labels: list[tuple[float, float, float]],
+              label: bool = True) -> list[str]:
     parts: list[str] = []
     hull = _hull(corners)
     pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in hull)
@@ -754,6 +825,8 @@ def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
         f'<polygon class="domain-hull" points="{pts}" fill="{color}" '
         f'fill-opacity="0.09" stroke="{color}" stroke-opacity="0.35" '
         f'stroke-width="1.2" stroke-linejoin="round"/>')
+    if not label:
+        return parts
     name = graph.domains[dom]
     lw = text_w(name, 14)
     top = min(hull, key=lambda p: (p[1], p[0]))
@@ -1085,21 +1158,51 @@ def _legend_width(graph: RenderGraph) -> float:
     return max(text_w(n, 13) for n in names) + 64
 
 
-def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
+LEGEND_ITEM_GAP = 22.0  # 横並びの凡例の項目の間
+
+
+def _legend_slots(graph: RenderGraph, x: float, y: float,
+                  max_w: float = 0.0) -> tuple[list[tuple[float, float]], float, float]:
+    """凡例の各項目の (見本の左端 x, 文字のベースライン y) と、凡例の枠の幅・高さ。
+
+    graph.legend が right なら縦に1列。bottom なら「凡例」の後ろに横に並べ、max_w を超える所で折り返す (枠の右端が図の右余白の内側に収まるよう、呼び出し側は図の幅から左右の余白を引いて渡す)。"""
+    names = _legend_names(graph)
+    if graph.legend != "bottom":
+        return ([(x, y + 38 + i * 20) for i in range(len(names))],
+                _legend_width(graph), 20 * len(names) + 30)
+    head = 12 + text_w("凡例", 12) + 10
+    cx, row, slots, right = x + head, 0, [], x + head
+    for n in names:
+        iw = 48 + text_w(n, 12.5)
+        if cx + iw > x + max(max_w, head + iw) and cx > x + head:
+            cx, row = x + head, row + 1
+        slots.append((cx - 12, y + 21 + row * 22))
+        right = max(right, cx + iw)
+        cx += iw + LEGEND_ITEM_GAP
+    return slots, right - x + 12, 30 + row * 22
+
+
+def _legend_origin(graph: RenderGraph, layout, bottom: float = 0.0) -> tuple[float, float]:
+    """凡例の枠の左上。right は図の右外側、bottom は図 (と下に置いた表) の下。"""
+    if graph.legend == "bottom":
+        return 40.0, max(layout.height, bottom) + 8
+    return layout.width + 10, 42.0
+
+
+def _legend(graph: RenderGraph, layout, dmap: dict[str, str], bottom: float = 0.0) -> list[str]:
     names = _legend_names(graph)
     if not names:
         return []
-    w = _legend_width(graph)
-    h = 20 * len(names) + 30
-    # 凡例は図の右外側に置く (面塗り・ノードと重ねない)
-    x = layout.width + 10
-    y = 42.0
+    # 凡例は図の外側 (右か下) に置く (面塗り・ノードと重ねない)
+    x, y = _legend_origin(graph, layout, bottom)
+    slots, w, h = _legend_slots(graph, x, y, layout.width - 92)
+    hy = y + 19 if graph.legend != "bottom" else slots[0][1]
     parts = [f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h}" rx="8" '
              f'fill="#ffffff" stroke="#c3ccd6"/>',
-             f'<text x="{x + 12:.1f}" y="{y + 19:.1f}" font-size="12" '
+             f'<text x="{x + 12:.1f}" y="{hy:.1f}" font-size="12" '
              f'fill="#64748b">凡例</text>']
     for i, dom in enumerate(sorted(graph.domains)):
-        ly = y + 38 + i * 20
+        x, ly = slots[i]
         if any(e.domain == dom for e in graph.edges) or dom in graph.domain_ifs:
             # 帯で塗るドメイン: 帯の見本 (線付き)
             parts.append(f'<line x1="{x + 16:.1f}" y1="{ly - 4:.1f}" x2="{x + 36:.1f}" '
@@ -1114,46 +1217,46 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]:
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.domains[dom])}</text>')
     for j, name in enumerate(graph.tunnels):
-        ly = y + 38 + (len(graph.domains) + j) * 20
+        x, ly = slots[len(graph.domains) + j]
         parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(name)}</text>')
     vmap = vlan_colors(graph)
     for k, v in enumerate(sorted(graph.vlans)):
-        ly = y + 38 + (len(graph.domains) + len(graph.tunnels) + k) * 20
+        x, ly = slots[len(graph.domains) + len(graph.tunnels) + k]
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
                      f'y2="{ly - 4:.1f}" stroke="{vmap[v]}" stroke-width="2.6"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.vlans[v])}</text>')
     if STATIC_LEGEND in names:
-        ly = y + 38 + names.index(STATIC_LEGEND) * 20
+        x, ly = slots[names.index(STATIC_LEGEND)]
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" marker-end="url(#{mid})"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(STATIC_LEGEND)}</text>')
     for role in _legend_roles(graph):
-        ly = y + 38 + names.index(ROLE_NAMES[role]) * 20
+        x, ly = slots[names.index(ROLE_NAMES[role])]
         color = _ROLE_FILL[role][1]
         parts.append(f'<g transform="translate({x + 18:.1f},{ly - 12:.1f}) scale(0.8)">'
                      f'{_role_icon(role, 0, 0, color)}</g>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(ROLE_NAMES[role])}</text>')
     if FHRP_LEGEND in names:
-        ly = y + 38 + names.index(FHRP_LEGEND) * 20
+        x, ly = slots[names.index(FHRP_LEGEND)]
         parts.append(f'<ellipse cx="{x + 26:.1f}" cy="{ly - 4:.1f}" rx="14" ry="7" '
                      f'fill="#e0f2f1" stroke="{FHRP_COLOR}" stroke-width="1.2" '
                      f'stroke-dasharray="4 2"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(FHRP_LEGEND)}</text>')
     if FAIL_LEGEND in names:
-        ly = y + 38 + names.index(FAIL_LEGEND) * 20
+        x, ly = slots[names.index(FAIL_LEGEND)]
         parts.append(f'<g transform="translate({x + 26:.1f},{ly - 4:.1f}) scale(0.8)">'
                      + "".join(failure_mark(0, 0)) + '</g>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(FAIL_LEGEND)}</text>')
     if STATIC_BACKUP_LEGEND in names:
-        ly = y + 38 + names.index(STATIC_BACKUP_LEGEND) * 20
+        x, ly = slots[names.index(STATIC_BACKUP_LEGEND)]
         mid = f"arrow-{STATIC_COLOR.lstrip('#')}"
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" y2="{ly - 4:.1f}" '
                      f'stroke="{STATIC_COLOR}" stroke-width="1.6" stroke-dasharray="6 4" '
@@ -1180,13 +1283,15 @@ def render_svg(graph: RenderGraph) -> str:
     if graph.note:
         head.append(f'<text x="26" y="52" font-size="12.5" fill="#64748b">'
                     f'※ {_esc(graph.note)}</text>')
+    site_label_parts: list[str] = []
     for box in layout.site_boxes:
         parts.append(
             f'<rect x="{box.x:.1f}" y="{box.y:.1f}" width="{box.w:.1f}" '
             f'height="{box.h:.1f}" rx="6" fill="#f7f9fc" stroke="#8fa8c4"/>')
-        parts.append(
+        # 拠点名は線の後に白縁付きで描く (拠点へ入る線が拠点名を横切って読めなくならないように)
+        site_label_parts.append(
             f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
-            f'font-weight="600" fill="#33475b">{_esc(box.label)}</text>')
+            f'font-weight="600" fill="#33475b" {HALO}>{_esc(box.label)}</text>')
     hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
     # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
     hull_label_parts = [p for p in hull_parts if p.startswith('<text class="domain-label"')]
@@ -1205,14 +1310,16 @@ def render_svg(graph: RenderGraph) -> str:
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True, vmap=vmap))
     parts.extend(edge_parts)
+    parts.extend(site_label_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下
     parts.extend(hull_label_parts)
     parts.extend(_lag_marks(layout))
     legend_rect = None
-    if _legend_names(graph):
+    if _legend_names(graph) and graph.legend != "bottom":
         legend_rect = (layout.width + 10, 42.0, _legend_width(graph), 20 * len(_legend_names(graph)) + 30)
     nat_parts, nat_rects = _nat_tables(layout, legend_rect)
-    parts.extend(_legend(graph, layout, dmap))
+    if graph.legend != "bottom":
+        parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
         parts.extend(_node_svg(p))
@@ -1229,6 +1336,15 @@ def render_svg(graph: RenderGraph) -> str:
         fparts, fw, fh = _failure_table(graph, 40.0, fy)
         parts.extend(fparts)
         fp_rect = (40.0, fy, fw, fh)
+    legend_box = None
+    if graph.legend == "bottom" and _legend_names(graph):
+        # 図の下 (障害ポイント一覧・図の下に回した NAT 変換表があればその下) に横並びで置く
+        below = max([layout.height] + [ny + nh + 8 for _, ny, _, nh in nat_rects]
+                    + ([fp_rect[1] + fp_rect[3] + 8] if fp_rect else []))
+        parts.extend(_legend(graph, layout, dmap, below))
+        lx, ly = _legend_origin(graph, layout, below)
+        _, lw, lh = _legend_slots(graph, lx, ly, layout.width - 92)
+        legend_box = (lx, ly, lw, lh)
     markers = "".join(
         f'<marker id="arrow-{c}" viewBox="0 0 10 10" refX="9" refY="5" '
         f'markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
@@ -1243,7 +1359,10 @@ def render_svg(graph: RenderGraph) -> str:
             x0, x1 = min(x0, bx - 8), max(x1, bx + bw + 8)
     if graph.note:
         x1 = max(x1, 26 + text_w("※ " + graph.note, 12.5) + 24)
-    if _legend_names(graph):
+    if legend_box:
+        x1 = max(x1, legend_box[0] + legend_box[2] + 16)
+        h = max(h, legend_box[1] + legend_box[3] + 16)
+    elif _legend_names(graph):
         x1 = max(x1, layout.width + 10 + _legend_width(graph) + 16)
     if layout.notes:
         x1 = max(x1, layout.notes_xy[0] + _notes_width(layout) + 16)
