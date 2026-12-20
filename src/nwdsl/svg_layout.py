@@ -37,6 +37,8 @@ CLOUD_H = 76
 
 # 段組みに影響させず、2台を結ぶ線として上から重ねる種類 (ネイバー関係・静的経路)
 OVERLAY_TYPES = ("peering", "static")
+# 回線ではない線 (ネイバー関係・静的経路)。名前は番号札にせず、OSPF の帯の名前と同じく線の上に置く
+NEIGHBOR_TYPES = OVERLAY_TYPES + ("peer-via",)
 PORT_LINE_H = 13     # 複数行の端点ラベル (IF名 + GW 冗長の実IP・役割) の行高
 
 
@@ -877,6 +879,9 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             if center is None and e.type in OVERLAY_TYPES:
                 # ネイバー関係・静的経路の名前は縦線ではなく空域の横線の上に置くので、縦線との干渉は問わない
                 center = anchor
+            if center is None and e.type in NEIGHBOR_TYPES:
+                # 網経由のネイバー (機器→網) の名前も番号札にせず、縦線の上に置く
+                center = anchor
             if center is None and e.emphasis is not None:
                 # 経路図の線 (経路・障害・薄く描く線) は番号札にしない。
                 # 経路のラベルはホップ番号 (①②…) を持つので、番号札と紛れる
@@ -886,10 +891,11 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             label_plan.append((i, e, badge_x, center, w))
 
     # 1つの図の中で「線の横に文字」と「番号札 + 対応表」を混ぜると読みにくいので、
-    # 番号札が要る回線が1本でもあれば、その図の (経路図の線以外の) 回線ラベルは全部番号札にする
+    # 番号札が要る回線が1本でもあれば、その図の (経路図の線以外の) 回線ラベルは全部番号札にする。
+    # ネイバー関係・静的経路は回線ではないので巻き込まない (NEIGHBOR_TYPES)
     use_badges = any(c is None for _, _, _, c, _ in label_plan)
     for i, e, anchor, center, w in label_plan:
-        if use_badges and e.emphasis is None:
+        if use_badges and e.emphasis is None and e.type not in NEIGHBOR_TYPES:
             label_anchor[i] = anchor
             blo, bhi = anchor - BADGE_R - 3, anchor + BADGE_R + 3
             for ri, intervals in enumerate(badge_rows):
@@ -991,9 +997,24 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 far = [end_x[(j, "dst" if _hub_end(j) == "src" else "src")] for j in members]
                 lo, hi = min(far + [hx]), max(far + [hx])
                 cx = hx + (w / 2 + 10 if sum(far) / len(far) >= hx else -(w / 2 + 10))
+            def _label_hit(x: float) -> bool:
+                return any(abs(lane_y - py) < 18 and abs(x - px) < (w + pw) / 2 + 6
+                           for px, py, pw in peer_labels)
+
+            # この横線を縦に横切る他の線 (機器側の脚はレーンより下、網側の脚はレーンより上)
+            crossing = [end_x[(j, end)] for j, _ in sky if j != i and j in lane_of
+                        for end in ("src", "dst") if (j, end) in end_x
+                        and ((getattr(cross[j], end) in cloud_ids)
+                             == (lane_of[j] > lane_of[i]))]
+            # 名前の白地で他の線を隠さないよう、中央から外へ縦線の無い位置を探す
+            span = [cx] + [lo + w / 2 + 4 + k * 4 for k in range(int(max(0.0, hi - lo - w - 8) // 4) + 1)]
+            free = [x for x in sorted(span, key=lambda x: abs(x - cx))
+                    if not _label_hit(x)
+                    and not any(abs(x - bx) < w / 2 + 4 for bx in crossing)]
+            if free and e.emphasis is None:  # 経路図の線は従来どおり
+                cx = free[0]
             for _ in range(8):
-                if not any(abs(lane_y - py) < 18 and abs(cx - px) < (w + pw) / 2 + 6
-                           for px, py, pw in peer_labels):
+                if not _label_hit(cx):
                     break
                 cx += w + 8
                 if cx > hi - w / 2:

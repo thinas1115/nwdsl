@@ -14,7 +14,7 @@ import pytest
 from nwdsl.loader import load_document
 from nwdsl.graph import resolve_view
 from nwdsl.render_svg import render_svg
-from nwdsl.svg_layout import layout_view
+from nwdsl.svg_layout import NEIGHBOR_TYPES, layout_view
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 TARGETS = [
@@ -148,7 +148,9 @@ def test_band_labels_do_not_straddle_other_lines(doc, view):
         assert any(abs(ax - bx) < 0.5 and abs(cx - bx) < 0.5 and min(ay, cy) <= by <= max(ay, cy)
                    for (ax, ay), (cx, cy) in zip(r.points, r.points[1:])), f"番号札が線から外れている ({view.id})"
     if layout.notes:
-        # 1つの図で「線の横に文字」と「番号札」を混ぜない (経路図の線は番号札にしないので除く)
-        assert not any(r.label_box and r.edge.emphasis is None
+        # 1つの図で「線の横に文字」と「番号札」を混ぜない (経路図の線は番号札にしないので除く)。
+        # ネイバー関係・静的経路は回線ではないので、OSPF の帯の名前と同じく線の上に名前を置く
+        assert all(r.edge.type not in NEIGHBOR_TYPES for _, r in layout.notes)
+        assert not any(r.label_box and r.edge.emphasis is None and r.edge.type not in NEIGHBOR_TYPES
                        and r.label_box[1] + r.label_box[3] <= band_bottom
                        for r in layout.routed), f"ラベルと番号札が混在 ({view.id})"
