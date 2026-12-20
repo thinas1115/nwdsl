@@ -72,7 +72,9 @@ def test_svg_arrow_legend_and_direction_in_notes():
     svg = render_svg(_view(doc, "logical-all"))
     assert 'stroke="#e8710a"' in svg and "marker-end" in svg
     assert "静的経路 (→ ネクストホップ)" in svg
-    assert "osk-rt01 → hq-rt02" in svg  # 番号札の対応表は向き付き
+    # 静的経路は回線ではないので、回線が番号札の図でも宛先を線の上に書く (対応表に入れない)
+    assert "10.1.0.0/16 (AD 250)" in svg
+    assert "osk-rt01 → hq-rt02" not in svg
 
 
 def test_frozen_engines_skip_static():

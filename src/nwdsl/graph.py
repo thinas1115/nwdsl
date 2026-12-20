@@ -58,6 +58,8 @@ class RenderEdge:
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
     vlan_note: Optional[str] = None  # 配線の VLAN (内蔵SVGのみ。下側の機器の IF 名の上に添える)
     vlans: list[int] = field(default_factory=list)  # L2 構成図で線を色分けする VLAN (内蔵SVGのみ)
+    peer_label: Optional[str] = None  # 回線に重ねたネイバー関係の名前 (内蔵SVGのみ。D2/Mermaid は従来の
+                                      # ピアリングの線に戻す)
 
 
 @dataclass
@@ -214,6 +216,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     # 回線と同じ図では、網経由のネイバーを拠点同士の両矢印で描く (回線の線と区別するため)。
     # 論理だけの図では、各機器から網へ緑の破線を1本ずつ引く (ハブ&スポークでも線が交差しない)
     circuits_shown = "wan-circuit" in view.layers
+    peer_domains: dict[str, str] = {}  # 回線に帯で重ねたネイバー関係 (id -> 名前。内蔵SVGのみ)
 
     graph = RenderGraph(title=view.title, note=view.note, order=view.order,
                        site_order={s.id: i for i, s in enumerate(doc.sites)})
@@ -343,6 +346,15 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 elif link.domain is not None:
                     graph.edges.append(RenderEdge(a, b, "logical", None, domain=link.domain,
                                                   src_label=ifnames.get(a), dst_label=ifnames.get(b)))
+                elif (not circuits_shown and
+                      (cct := _circuit_between(doc, a, ifnames.get(a), b, ifnames.get(b)))):
+                    # 2台を直接結ぶ回線 (専用線等) の上のネイバー関係は、その回線の L3 の線に
+                    # 帯を重ねて示す (OSPF の帯と同じ)。どの回線の上で張っているかを線そのもので見せる
+                    dom = f"~peer:{a}:{b}"
+                    peer_domains[dom] = link.description or "ネイバー"
+                    graph.edges.append(RenderEdge(a, b, "logical", cct, domain=dom,
+                                                  src_label=ifnames.get(a), dst_label=ifnames.get(b),
+                                                  peer_label=link.description))
                 else:
                     graph.edges.append(RenderEdge(a, b, "peering", link.description,
                                                   src_label=ifnames.get(a), dst_label=ifnames.get(b)))
@@ -682,6 +694,7 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
     used_domains = ({e.domain for e in graph.edges if e.domain} | set(graph.domain_members)
                     | set(graph.domain_ifs))
     graph.domains = {d.id: d.name for d in doc.domains if d.id in used_domains}
+    graph.domains.update({d: n for d, n in peer_domains.items() if d in used_domains})
     _mark_down_nodes(doc, graph)
     if view.show_failure_points:
         graph.failure_points = failure_point_marks(doc, graph)
@@ -936,6 +949,11 @@ SVG_ONLY_EDGE_TYPES = ("static",)
 def frozen_view(graph: RenderGraph) -> RenderGraph:
     """D2/Mermaid 向けに、内蔵SVG専用の表現を除いたグラフを返す。"""
     edges = [e for e in graph.edges if e.type not in SVG_ONLY_EDGE_TYPES]
+    # 回線に帯で重ねたネイバー関係は、従来どおりピアリングの線で描く
+    edges = [replace(e, type="peering", label=e.peer_label, domain=None, peer_label=None)
+             if e.peer_label is not None or (e.domain or "").startswith("~peer:") else e
+             for e in edges]
+    domains = {d: n for d, n in graph.domains.items() if not d.startswith("~peer:")}
     used = {n for e in edges for n in (e.src, e.dst)}
     only_svg = {n for e in graph.edges if e.type in SVG_ONLY_EDGE_TYPES
                 for n in (e.src, e.dst)} - used
@@ -951,7 +969,23 @@ def frozen_view(graph: RenderGraph) -> RenderGraph:
         nodes = [n for n in nodes if n.kind != "vip"]
     # 障害の機器・網につながる線は従来どおり障害の線として描く
     edges = [replace(e, emphasis="failed") if e.emphasis == "affected" else e for e in edges]
-    return replace(graph, edges=edges, nodes=nodes, failure_points=[])
+    return replace(graph, edges=edges, nodes=nodes, failure_points=[], domains=domains)
+
+
+def _circuit_between(doc: Document, a: str, a_if: Optional[str],
+                     b: str, b_if: Optional[str]) -> Optional[str]:
+    """2台の機器を直接結ぶ回線 (網を通らない専用線等) の表示名。IF が分かっていれば IF も合わせる。"""
+    for link in doc.links:
+        if link.type != "wan-circuit":
+            continue
+        eps = dict(parse_endpoint(ep) for ep in link.endpoints)
+        if set(eps) != {a, b} or len(eps) != 2:
+            continue
+        if (a_if and eps[a] and eps[a] != a_if) or (b_if and eps[b] and eps[b] != b_if):
+            continue
+        circuit = next((c for c in doc.circuits if c.id == link.circuit), None)
+        return _circuit_label(circuit) if circuit else (link.circuit or link.description or "回線")
+    return None
 
 
 def _infer_logical_if(doc: Document, dev: str, other: Optional[str],
