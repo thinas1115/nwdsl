@@ -154,3 +154,20 @@ def test_band_labels_do_not_straddle_other_lines(doc, view):
         assert not any(r.label_box and r.edge.emphasis is None and r.edge.type not in NEIGHBOR_TYPES
                        and r.label_box[1] + r.label_box[3] <= band_bottom
                        for r in layout.routed), f"ラベルと番号札が混在 ({view.id})"
+
+
+def test_peering_over_direct_circuit_is_band_on_circuit():
+    """2台を直接結ぶ回線 (専用線) の上のネイバー関係は、論理図でその回線の線に帯を重ねる。
+    どの回線の上で張っているかを線で示し、D2/Mermaid は従来のピアリングの線のまま。"""
+    from nwdsl.graph import frozen_view
+    doc = load_document(EXAMPLES / "hq-dc-cloud" / "network.yaml")
+    view = next(v for v in doc.views if v.id == "logical-all")
+    graph = resolve_view(doc, view)
+    e = next(e for e in graph.edges if {e.src, e.dst} == {"dc-rt01", "aws-vgw01"})
+    assert e.type == "logical" and "Direct Connect" in (e.label or "")
+    assert graph.domains[e.domain] == "BGP (DX上)"
+    assert not any(x.type == "peering" for x in graph.edges)
+    frozen = frozen_view(graph)
+    f = next(e for e in frozen.edges if {e.src, e.dst} == {"dc-rt01", "aws-vgw01"})
+    assert f.type == "peering" and f.label == "BGP (DX上)" and f.domain is None
+    assert not any(d.startswith("~peer:") for d in frozen.domains)
