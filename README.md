@@ -94,9 +94,9 @@ FW のセキュリティゾーンは、見せたいときにだけ作る別の�
 
 ### WAN 概要図とトンネル
 
-拠点を 1 つの箱に畳み、拠点間の回線だけを残す。IPsec などのトンネルは、通っている回線を紫の管で包んで示す。
+拠点を 1 つの箱に畳み、拠点間の回線だけを残す。IPsec などのトンネルは、通っている回線を紫の管で包んで示す。`links[].encap` (必須) に書いた種類で、IPsec は鍵の印、GRE over IPsec は入れ子の管、L2TP・PPTP などの L2 トンネルは緑の管で描き分ける（[tunnels](examples/tunnels/)）。
 
-書き方: ビューに `collapse_sites: true`、`links[].type: tunnel`　出典: [sample-corp](examples/sample-corp/)
+書き方: ビューに `collapse_sites: true`、`links[].type: tunnel` と `links[].encap`　出典: [sample-corp](examples/sample-corp/)
 
 ![全社WAN概要図](examples/sample-corp/generated-svg/wan-overview.svg)
 
@@ -158,7 +158,7 @@ FW のセキュリティゾーンは、見せたいときにだけ作る別の�
 | 論理 | NAT の inside / outside と変換表 | `devices[].nat_rules`、`interfaces[].nat` | ルーティング・静的経路・NAT |
 | 論理 | 仮想ゲートウェイ(HSRP / VRRP) | `interfaces[].fhrp` | ゲートウェイ冗長 |
 | ゾーン図(任意) | セキュリティゾーンの囲み | `zones`、`interfaces[].zone`、`show_zones: true` | セキュリティゾーン図 |
-| 物理・論理・概要 | トンネルの管 | `links[].type: tunnel` | WAN 概要図とトンネル |
+| 物理・論理・概要 | トンネルの管 (種類ごとに描き分け) | `links[].type: tunnel`、`links[].encap` | WAN 概要図とトンネル |
 | 概要 | 拠点を畳む | `collapse_sites: true` | WAN 概要図とトンネル |
 | 経路 | 経路の強調・障害の ✕・正常時の併記 | `paths`、`type: path` | 通信経路図 |
 | 障害 | 障害ポイントの ✕ と番号、障害ポイント一覧 | `failure_points`、`show_failure_points: true` | 障害ポイント一覧図 |

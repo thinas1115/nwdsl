@@ -681,6 +681,30 @@
           "default": null,
           "description": "スイッチポートの VLAN (lan-cable のみ)。access / trunk と通す VLAN、ネイティブ VLAN。物理図の線ラベル (LAG は LAG 名の横) に出す"
         },
+        "encap": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "gre",
+                  "ipsec",
+                  "l2tp",
+                  "l2tpv3",
+                  "pptp",
+                  "l2f"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "トンネルのカプセル化 (tunnel のみ)。gre / ipsec / l2tp / l2tpv3 / pptp / l2f。重ねるときは内側から順に書く (例: [gre, ipsec] = GRE over IPsec、[l2tp, ipsec] = L2TP over IPsec)。1つなら文字列でもよい",
+          "title": "Encap"
+        },
         "description": {
           "anyOf": [
             {

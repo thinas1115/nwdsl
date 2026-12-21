@@ -1,0 +1,62 @@
+flowchart TB
+  subgraph sg_hq["本社"]
+    hq_rt01["hq-rt01<br>Cisco C8300<br>Gi0/0/2: 10.0.0.1/24<br>Tunnel1: 172.31.1.1/30<br>Tunnel2: 172.31.2.1/30<br>Tunnel3: 172.31.3.1/30"]
+    hq_rt02["hq-rt02<br>Cisco ASR1001-X"]
+    seg__hq_lan(["本社LAN<br>VLAN 10 / 10.0.0.0/24"])
+  end
+  subgraph sg_osk["大阪支店"]
+    osk_rt01["osk-rt01<br>Cisco C8200<br>Gi0/0/1: 10.1.0.1/24<br>Tunnel1: 172.31.1.2/30"]
+    seg__osk_lan(["大阪LAN<br>VLAN 10 / 10.1.0.0/24"])
+  end
+  subgraph sg_fk["福岡営業所"]
+    fk_rt01["fk-rt01<br>Yamaha RTX830<br>lan1: 10.2.0.1/24<br>tunnel1: 172.31.2.2/30"]
+    seg__fk_lan(["福岡LAN<br>VLAN 1 / 10.2.0.0/24"])
+  end
+  subgraph sg_dc["データセンター"]
+    dc_rt01["dc-rt01<br>Cisco ASR1001-X<br>Gi0/0/2: 10.9.0.1/24<br>Tunnel3: 172.31.3.2/30"]
+    seg__dc_lan(["DCサーバ<br>VLAN 100 / 10.9.0.0/24"])
+  end
+  subgraph sg_home["在宅勤務"]
+    home_pc01["home-pc01<br>Windows 11"]
+  end
+  subgraph sg_trip["出張先"]
+    trip_pc01["trip-pc01<br>Windows 10 (旧端末)"]
+  end
+  internet(("インターネット"))
+  ipvpn(("IP-VPN網"))
+  wide_ether(("広域Ethernet網"))
+  internet ---|"大阪 VPN (OSPF を通す)"| hq_rt01
+  internet ---|"大阪 VPN (OSPF を通す)"| osk_rt01
+  internet ---|"福岡 VPN"| hq_rt01
+  internet ---|"福岡 VPN"| fk_rt01
+  ipvpn ---|"DC マルチキャスト用"| hq_rt01
+  ipvpn ---|"DC マルチキャスト用"| dc_rt01
+  wide_ether ---|"サーバ VLAN の L2 延伸"| hq_rt02
+  wide_ether ---|"サーバ VLAN の L2 延伸"| dc_rt01
+  internet ---|"在宅リモートアクセス"| home_pc01
+  internet ---|"在宅リモートアクセス"| hq_rt01
+  internet ---|"旧リモートアクセス (廃止予定)"| trip_pc01
+  internet ---|"旧リモートアクセス (廃止予定)"| hq_rt01
+  hq_rt01 --- seg__hq_lan
+  osk_rt01 --- seg__osk_lan
+  fk_rt01 --- seg__fk_lan
+  dc_rt01 --- seg__dc_lan
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class hq_rt01,osk_rt01,fk_rt01,dc_rt01,hq_rt02 role_router
+  class internet,ipvpn,wide_ether node_cloud
+  class home_pc01,trip_pc01 role_client
+  class seg__hq_lan,seg__osk_lan,seg__fk_lan,seg__dc_lan node_segment
+  linkStyle 0,1,2,3,4,5,6,7,8,9,10,11 stroke:#c79be0,stroke-width:10px
+  linkStyle 12,13,14,15 stroke:#0f766e,stroke-width:1.5px

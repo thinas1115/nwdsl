@@ -19,8 +19,8 @@ flowchart TB
   end
   internet(("インターネット"))
   ipvpn(("NTT Com IP-VPN網<br>〔事業者 AS (IP-VPN)〕"))
-  internet ---|"IPsec バックアップVPN"| hq_rt02
-  internet ---|"IPsec バックアップVPN"| osk_rt01
+  internet ---|"バックアップVPN"| hq_rt02
+  internet ---|"バックアップVPN"| osk_rt01
   ipvpn ---|"BGP"| hq_rt01
   ipvpn ---|"BGP"| osk_rt01
   ipvpn ---|"BGP"| ngy_rt01

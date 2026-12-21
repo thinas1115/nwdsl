@@ -66,24 +66,24 @@
 
 ## 接続一覧
 
-| 種別 | 端点1 | 端点2 | 回線 | ドメイン | 備考 |
-|---|---|---|---|---|---|
-| 構内配線 | hq-rt01:Gi0/0/1 | hq-sw01:Gi1/0/1 | - | - | - |
-| 構内配線 | hq-rt02:Gi0/0/1 | hq-sw01:Gi1/0/2 | - | - | - |
-| 構内配線 | dc-rt01:Te0/0/1 | dc-core01:Eth1/1 | - | - | - |
-| 構内配線 | dc-fw01:internal1 | dc-core01:Eth1/2 | - | - | - |
-| 構内配線 | dc-core01:Eth1/3 | dc-srvsw01:Gi1/0/1 | - | - | - |
-| 構内配線 | dc-srvsw01:Gi1/0/11 | dc-srv01:eno1 | - | - | - |
-| 構内配線 | dc-srvsw01:Gi1/0/12 | dc-srv02:eno1 | - | - | - |
-| WAN回線 | hq-rt01:Gi0/0/0 | wide-ether | cct-we-hq1 | - | - |
-| WAN回線 | hq-rt02:Gi0/0/0 | wide-ether | cct-we-hq2 | - | - |
-| WAN回線 | dc-rt01:Te0/0/0 | wide-ether | cct-we-dc | - | - |
-| WAN回線 | dc-rt01:Te0/0/3 | aws-vgw01:dx1 | cct-dx | - | - |
-| WAN回線 | dc-fw01:wan1 | internet | cct-inet-dc | - | - |
-| トンネル | dc-fw01:tunnel.aws | aws-vgw01:vpn1 | - | - | Site-to-Site VPN (DX障害時のバックアップ) |
-| 論理隣接 | hq-rt01 | dc-rt01 | - | OSPF Area 0 | - |
-| 論理隣接 | hq-rt02 | dc-rt01 | - | OSPF Area 0 | - |
-| 論理隣接 | dc-rt01 | aws-vgw01 | - | - | BGP (DX上) |
+| 種別 | 端点1 | 端点2 | 回線 | カプセル化 | ドメイン | 備考 |
+|---|---|---|---|---|---|---|
+| 構内配線 | hq-rt01:Gi0/0/1 | hq-sw01:Gi1/0/1 | - | - | - | - |
+| 構内配線 | hq-rt02:Gi0/0/1 | hq-sw01:Gi1/0/2 | - | - | - | - |
+| 構内配線 | dc-rt01:Te0/0/1 | dc-core01:Eth1/1 | - | - | - | - |
+| 構内配線 | dc-fw01:internal1 | dc-core01:Eth1/2 | - | - | - | - |
+| 構内配線 | dc-core01:Eth1/3 | dc-srvsw01:Gi1/0/1 | - | - | - | - |
+| 構内配線 | dc-srvsw01:Gi1/0/11 | dc-srv01:eno1 | - | - | - | - |
+| 構内配線 | dc-srvsw01:Gi1/0/12 | dc-srv02:eno1 | - | - | - | - |
+| WAN回線 | hq-rt01:Gi0/0/0 | wide-ether | cct-we-hq1 | - | - | - |
+| WAN回線 | hq-rt02:Gi0/0/0 | wide-ether | cct-we-hq2 | - | - | - |
+| WAN回線 | dc-rt01:Te0/0/0 | wide-ether | cct-we-dc | - | - | - |
+| WAN回線 | dc-rt01:Te0/0/3 | aws-vgw01:dx1 | cct-dx | - | - | - |
+| WAN回線 | dc-fw01:wan1 | internet | cct-inet-dc | - | - | - |
+| トンネル | dc-fw01:tunnel.aws | aws-vgw01:vpn1 | - | IPsec | - | Site-to-Site VPN (DX障害時のバックアップ) |
+| 論理隣接 | hq-rt01 | dc-rt01 | - | - | OSPF Area 0 | - |
+| 論理隣接 | hq-rt02 | dc-rt01 | - | - | OSPF Area 0 | - |
+| 論理隣接 | dc-rt01 | aws-vgw01 | - | - | - | BGP (DX上) |
 
 ## セグメント一覧
 

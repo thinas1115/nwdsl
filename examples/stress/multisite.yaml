@@ -475,26 +475,31 @@ links:
   - ipvpn
   circuit: cct-v12
 - type: tunnel
+  encap: ipsec
   endpoints:
   - s01-rt02
   - s02-rt02
   description: IPsec s01-s02
 - type: tunnel
+  encap: ipsec
   endpoints:
   - s01-rt02
   - s03-rt02
   description: IPsec s01-s03
 - type: tunnel
+  encap: ipsec
   endpoints:
   - s01-rt02
   - s04-rt02
   description: IPsec s01-s04
 - type: tunnel
+  encap: ipsec
   endpoints:
   - s01-rt02
   - s05-rt02
   description: IPsec s01-s05
 - type: tunnel
+  encap: ipsec
   endpoints:
   - s01-rt02
   - s06-rt02

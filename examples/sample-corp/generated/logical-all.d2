@@ -59,8 +59,8 @@ s_ngy: "名古屋営業所" {
 n_internet: "　インターネット　" {class: node-cloud}
 n_ipvpn: "　NTT Com IP-VPN網\n〔事業者 AS (IP-VPN)〕　" {class: node-cloud; width: 270}
 
-n_internet -- s_hq.n_hq_rt02: "IPsec バックアップVPN" {class: edge-tunnel}
-n_internet -- s_osk.n_osk_rt01: "IPsec バックアップVPN" {class: edge-tunnel}
+n_internet -- s_hq.n_hq_rt02: "バックアップVPN" {class: edge-tunnel}
+n_internet -- s_osk.n_osk_rt01: "バックアップVPN" {class: edge-tunnel}
 n_ipvpn -- s_hq.n_hq_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
 n_ipvpn -- s_osk.n_osk_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}
 n_ipvpn -- s_ngy.n_ngy_rt01: "BGP" {class: edge-peer-via; target-arrowhead.label: "Gi0/0/0"}

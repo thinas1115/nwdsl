@@ -33,7 +33,7 @@ links:
   - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/1", "internet"], circuit: c-inet-hq}
   - {type: wan-circuit, endpoints: ["br-rt01:Gi0/0/1", "internet"], circuit: c-inet-br}
   - {type: logical, endpoints: ["hq-rt01", "br-rt01"], via: ipvpn, description: BGP}
-  - {type: tunnel, endpoints: ["hq-rt01:Tunnel0", "br-rt01:Tunnel0"], via: internet, description: IPsec}
+  - {type: tunnel, endpoints: ["hq-rt01:Tunnel0", "br-rt01:Tunnel0"], via: internet, encap: ipsec, description: 拠点間VPN}
 views:
   - {id: logical, title: 論理構成図, layers: [logical, tunnel]}
   - {id: overview, title: WAN 概要図, layers: [wan-circuit, tunnel], collapse_sites: true}

@@ -1,0 +1,45 @@
+flowchart TB
+  site__hq["本社"]
+  cloud__internet(("インターネット"))
+  site__osk["大阪支店"]
+  site__fk["福岡営業所"]
+  cloud__ipvpn(("IP-VPN網"))
+  site__dc["データセンター"]
+  cloud__wide_ether(("広域Ethernet網"))
+  site__home["在宅勤務"]
+  site__trip["出張先"]
+  cloud__internet ---|"ISP-A 光インターネット 1G"| site__hq
+  cloud__internet ---|"ISP-A 光インターネット 1G"| site__osk
+  cloud__internet ---|"ISP-B フレッツ光 1G"| site__fk
+  cloud__ipvpn ---|"キャリアA IP-VPN 100M"| site__hq
+  cloud__ipvpn ---|"キャリアA IP-VPN 1G"| site__dc
+  cloud__wide_ether ---|"キャリアB 広域Ethernet 10G"| site__hq
+  cloud__wide_ether ---|"キャリアB 広域Ethernet 10G"| site__dc
+  cloud__internet --- site__home
+  cloud__internet --- site__trip
+  subgraph legend["凡例"]
+    lt0(["▬▬ 大阪 VPN (OSPF を通す)：本社 ⇄ 大阪支店"])
+    lt1(["▬▬ 福岡 VPN：本社 ⇄ 福岡営業所"])
+    lt2(["▬▬ DC マルチキャスト用：本社 ⇄ データセンター"])
+    lt3(["▬▬ サーバ VLAN の L2 延伸：本社 ⇄ データセンター"])
+    lt4(["▬▬ 在宅リモートアクセス：在宅勤務 ⇄ 本社"])
+    lt5(["▬▬ 旧リモートアクセス (廃止予定)：出張先 ⇄ 本社"])
+  end
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class site__hq,site__osk,site__fk,site__dc,site__home,site__trip node_site
+  class cloud__internet,cloud__ipvpn,cloud__wide_ether node_cloud
+  linkStyle 0,1,2,3,4,5,6,7,8 stroke:#c79be0,stroke-width:10px
+  classDef tun fill:#ffffff,stroke:#c79be0,color:#7b1fa2
+  class lt0,lt1,lt2,lt3,lt4,lt5 tun

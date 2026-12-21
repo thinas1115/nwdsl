@@ -922,7 +922,9 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             label_row_of[i] = len(label_rows) - 1
 
     sky_top = cloud_y + (CLOUD_H + 18 if clouds else 0)
-    label_top = sky_top + len(lanes) * SKY_LANE_H + 10
+    # カプセル化を重ねたトンネル (入れ子の管) は太いので、レーンの間を管1層ぶん広げる
+    sky_lane_h = SKY_LANE_H + (8.0 if any(len(cross[i].encap) >= 2 for i in routable) else 0.0)
+    label_top = sky_top + len(lanes) * sky_lane_h + 10
     badge_top = label_top + len(label_rows) * LABEL_ROW_H + (6 if badge_rows else 0)
     # 空域 (雲・拠点間配線・回線ラベル帯) を使う場合はそのぶん拠点行を下げる
     if clouds or lanes or label_rows:
@@ -943,7 +945,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     peer_labels: list[tuple[float, float, float]] = []
     for i, e in sky:
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
-        lane_y = sky_top + lane_of[i] * SKY_LANE_H
+        lane_y = sky_top + lane_of[i] * sky_lane_h
 
         def _end_leg(nid: str, x: float) -> list[tuple[float, float]]:
             """端点からレーンまでの脚。深い段の機器は拠点余白コリドー経由 (I3)。"""

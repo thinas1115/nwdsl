@@ -42,7 +42,7 @@ links の `type` で線の意味が決まる。迷ったらここを見る:
 | `wireless` | AP と端末の無線 | `機器:IF` | 同じ拠点内 |
 | `wan-circuit` | キャリア回線 (専用線、IP-VPN、インターネット) | `機器:IF` か網 (`clouds` の ID) | `circuit` 必須。1 契約 = 1 本 |
 | `logical` | L3 のつながり、ルーティングのネイバー | `機器` か `機器:IF` | 網は端点にできない。網を通るときは `via` |
-| `tunnel` | IPsec / GRE などのトンネル | `機器` か `機器:IF` | 網は端点にできない |
+| `tunnel` | IPsec / GRE / L2TP などのトンネル。種類は `encap` で必須 (内側から順。例 `[gre, ipsec]`。description には種類でなく用途を書く) | `機器` か `機器:IF` | 網は端点にできない |
 
 よくある書き分け:
 

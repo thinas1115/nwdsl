@@ -174,6 +174,10 @@ def validate_document(doc: Document) -> list[Issue]:
                 issues.append(Issue("error", "link.circuit-forbidden",
                                     f"link {label}: {link.type} に circuit は指定できません "
                                     f"(回線はアクセス回線側の wan-circuit link で表現します)"))
+            if link.type == "tunnel" and not link.encap:
+                issues.append(Issue("error", "link.encap-required",
+                                    f"link {label}: tunnel には encap (gre / ipsec / l2tp / l2tpv3 / pptp / l2f) "
+                                    f"を書いてください (図の管の描き分けに使います)"))
             if "cloud" in endpoint_kinds:
                 issues.append(Issue("error", "link.overlay-endpoint",
                                     f"link {label}: {link.type} の端点に cloud は指定できません"))

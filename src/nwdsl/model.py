@@ -22,6 +22,16 @@ CloudKind = Literal["wan", "internet", "other"]
 CircuitStatus = Literal["planned", "active", "decommissioned"]
 LinkStatus = Literal["up", "down"]
 NodeStatus = Literal["up", "down"]
+TunnelEncap = Literal["gre", "ipsec", "l2tp", "l2tpv3", "pptp", "l2f"]
+# L2 トンネル (PPP / Ethernet のフレームを運ぶ)。それ以外 (GRE / IPsec) は IP パケットを運ぶ
+L2_ENCAPS = ("l2tp", "l2tpv3", "pptp", "l2f")
+ENCAP_NAMES = {"gre": "GRE", "ipsec": "IPsec", "l2tp": "L2TP", "l2tpv3": "L2TPv3",
+               "pptp": "PPTP", "l2f": "L2F"}
+
+
+def encap_name(encap) -> str:
+    """カプセル化の表記。内側から順に書いた列を「GRE over IPsec」の形にする。"""
+    return " over ".join(ENCAP_NAMES.get(e, e) for e in encap)
 
 PHYSICAL_LINK_TYPES: tuple[str, ...] = ("lan-cable", "wan-circuit")
 
@@ -379,7 +389,30 @@ class Link(StrictModel):
         default=None,
         description="スイッチポートの VLAN (lan-cable のみ)。access / trunk と通す VLAN、ネイティブ VLAN。"
                     "物理図の線ラベル (LAG は LAG 名の横) に出す")
+    encap: Optional[list[TunnelEncap]] = Field(
+        default=None,
+        description="トンネルのカプセル化 (tunnel のみ)。gre / ipsec / l2tp / l2tpv3 / pptp / l2f。"
+                    "重ねるときは内側から順に書く (例: [gre, ipsec] = GRE over IPsec、"
+                    "[l2tp, ipsec] = L2TP over IPsec)。1つなら文字列でもよい")
     description: Optional[str] = Field(default=None, description="補足 (tunnel では図の線ラベル、logical ではネイバー関係の線のラベルになる)")
+
+    @field_validator("encap", mode="before")
+    @classmethod
+    def _encap_list(cls, v):
+        if isinstance(v, str):
+            return [v]
+        return v
+
+    @model_validator(mode="after")
+    def _encap_tunnel_only(self) -> "Link":
+        if self.encap is not None:
+            if self.type != "tunnel":
+                raise ValueError("encap は type: tunnel でのみ指定できます")
+            if not self.encap:
+                raise ValueError("encap は1つ以上書いてください")
+            if len(set(self.encap)) != len(self.encap):
+                raise ValueError("encap に同じプロトコルを2回書いています")
+        return self
 
 
 class Segment(StrictModel):
