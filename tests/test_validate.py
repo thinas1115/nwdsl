@@ -229,3 +229,19 @@ def test_domain_member_must_exist(tmp_path):
     p.write_text(src.replace('members: ["lab-rt01:lan1"]', "members: [no-such-rt]"), encoding="utf-8")
     issues = validate_document(load_document(p))
     assert any(i.code == "ref.domain-member" for i in issues)
+
+
+def test_tunnel_requires_encap(tmp_path):
+    doc = _load(tmp_path, """
+    links:
+      - type: tunnel
+        endpoints: ["rt1", "rt2"]
+    """)
+    assert "link.encap-required" in _codes(validate_document(doc))
+    doc = _load(tmp_path, """
+    links:
+      - type: tunnel
+        endpoints: ["rt1", "rt2"]
+        encap: [gre, ipsec]
+    """)
+    assert "link.encap-required" not in _codes(validate_document(doc))

@@ -42,7 +42,7 @@ def test_collapse_sites_folds_devices(doc):
     carriers = {frozenset((e.src, e.dst)) for e in g.edges if e.tunnels}
     assert carriers == {frozenset(("cloud__internet", "site__hq")),
                         frozenset(("cloud__internet", "site__osk"))}
-    assert g.tunnels == ["IPsec バックアップVPN：本社 ⇄ 大阪支店"]
+    assert g.tunnels == ["バックアップVPN：本社 ⇄ 大阪支店"]
 
 
 def test_tunnel_without_carrier_circuit_reaches_end_through_cloud():
@@ -64,10 +64,10 @@ def test_tube_drawn_in_builtin_svg_and_d2(doc):
     g = resolve_view(doc, _view(doc, "wan-overview"))
     svg = render_svg(g)
     assert svg.count(f'stroke="{TUBE_FILL}"') >= 3  # 回線2本 + 凡例
-    assert "IPsec バックアップVPN：本社 ⇄ 大阪支店" in svg
+    assert "バックアップVPN：本社 ⇄ 大阪支店" in svg
     d2 = render_d2(g)
     assert d2.count("class: edge-tunnel") == 4  # 回線2本 × (雲–ラベル, ラベル–拠点)
-    assert "▬▬ IPsec バックアップVPN：本社 ⇄ 大阪支店" in d2
+    assert "▬▬ バックアップVPN：本社 ⇄ 大阪支店" in d2
 
 
 def test_include_sites_filters_and_keeps_clouds(doc):

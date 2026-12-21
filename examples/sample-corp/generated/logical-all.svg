@@ -1,27 +1,27 @@
-<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-d2-version="v0.7.1" preserveAspectRatio="xMinYMin meet" viewBox="0 0 1873 1486"><svg class="d2-4169623185 d2-svg" width="1873" height="1486" viewBox="-93 -160 1873 1486"><rect x="-93.000000" y="-160.000000" width="1873.000000" height="1486.000000" rx="0.000000" fill="#FFFFFF" class=" fill-N7" stroke-width="0" /><style type="text/css"><![CDATA[
-.d2-4169623185 .text {
-	font-family: "d2-4169623185-font-regular";
+<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-d2-version="v0.7.1" preserveAspectRatio="xMinYMin meet" viewBox="0 0 1873 1486"><svg class="d2-1728385802 d2-svg" width="1873" height="1486" viewBox="-93 -160 1873 1486"><rect x="-93.000000" y="-160.000000" width="1873.000000" height="1486.000000" rx="0.000000" fill="#FFFFFF" class=" fill-N7" stroke-width="0" /><style type="text/css"><![CDATA[
+.d2-1728385802 .text {
+	font-family: "d2-1728385802-font-regular";
 }
 @font-face {
-	font-family: d2-4169623185-font-regular;
+	font-family: d2-1728385802-font-regular;
 	src: url("data:application/font-woff;base64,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");
 }
 @font-face {
-	font-family: d2-4169623185-font-semibold;
+	font-family: d2-1728385802-font-semibold;
 	src: url("data:application/font-woff;base64,d09GRgABAAAAABKIAAoAAAAAHCAAAguFAAAAAAAAAAAAAAAAAAAAAAAAAABPUy8yAAAA9AAAAGAAAABgXqrWeWNtYXAAAAFUAAAA4QAAAUoHeQhWZ2x5ZgAAAjgAAAs9AAAPfHYf8IVoZWFkAAANeAAAADYAAAA2FnoA72hoZWEAAA2wAAAAJAAAACQKgQX1aG10eAAADdQAAAC2AAAA1GNSCZZsb2NhAAAOjAAAAGwAAABsaRZtAG1heHAAAA74AAAAIAAAACAATQD2bmFtZQAADxgAAANOAAAIcCYSZQ5wb3N0AAASaAAAAB0AAAAg/9EAMgADAhoCWAAFAAACigJYAAAASwKKAlgAAAFeADIBJgAAAgsGAwMEAwICBGAAAvcAAAADAAAAAAAAAABBREJPAAAAIP//Au7/BgAAA9gBESAAAZ8AAAAAAesClAAAACAAA3iclM5JL6MBHIDx39t2prN0pjOdfWyllhYtehEOEhERiYiIuIuIiIM4iY9kPdti+Si+gt79xRsXR8/9lzxIZCUoyCVTaCrLKSmrqKlrGDFuwqQZs+bMW7BoyYpVazZs2bFnP4LUVF/MaGqmX5nl1KzbtG332cS9orwkHmWiFQ/Riru4jZu4jqu4jIs4j7M4jZM4jqM4jIP09K0lmulPw7AxFb369BtQVTNoSF1GVs477+V98NEnnxV88VXRN9+V/PDTL7/98dc//7Vp16FTl7JuPTwBAAD//wEAAP//IZE6sAAAAHicfFd9bBtlmn/f144nH26SiT2e+vtj7Bk7cWzH4/HYSe04X07sON8fTdwkTdOQNilN26Rp76CFK4e4UsDXk7hD9PiDIkRBoOroSeXQHaejRbfdXbSopSxLWaoVC4sgKxakLFmtmvFqZuw0Lav9482bxOP3/T2/5/d7nmdACRgGAGXQs0ABykAVqAEEACxux10sw1AYz/I8RSp4BuLYMPyTcO5GxKf0+5W+wLsNDx06BIcW0bMbD3bvn529PTU+LvzbB9eFafjidQBQXgAABVAOlAEcAA3GMjTNUCqVQsNqKIbCPiEvkNXmSuU28+pHpz96iP01Cyf6+0OLYf6gcBjlNpbefBMAABRgqHAODgyAErGxQZ2O0KowQtpUlIINhrkQTVF48Zeh6+3zsUBduLNlqWtxqD2eSIzMdPVm0jMoZ+nc4RuoUqp7WltGPfAfgrUBt0BzfMgPAICgIb+GaHQOmAAocdA0FwqH2aCOxGiacqhUhFbHBsM8qVLBscEn+gZOD8anrXF9jOaG/DOD3nZT3L1P3fvcgweeHwjauw3W6EL68KMuS8rXIJ49BAD8CuVAhcQvYSdYgiLsxBA8I3yzugptKDdzYebdmU0cYXQOWP8ajgIMjuJYXKWCD4w93T/49M7kHhGKb+eBuRlTsPrEF/aDBSisrXu7/dHFw49WVT6zW/iNvV7GAn6CckAh8YkPHRUJL2D8GOVAifx/OzF0FFaj3MZNEZb8OYqhHNBIn2tIlqY5nMUpBUPpdAQ+dPz9NqWy4pC8oZxw9qngMR6aNpbg4adCS7zwOUDSGRaUA2qg3ZJNFUUROBuU0/eL1FJr6+HOqZGz3akBlKPHMl1Tvu9gz/G4mKbCGY0oByoBuVURGkpB4XdV8Fn7webOphcee2Z2sq2zs20S5Zwjqe4JrfAHCPIATkT5SL0cF51fgxvoHKiT+GZ4nU4+hGF86Efk60hShgxrWh/2t1PZ+khj1Ju1xZjo3kR0gW6ydtT6ouaAcbwxHZlXB319do+P9jg1TKW3PRAaaqin0waLx6m3kxUu/UAnN8aJGAwAoFKUA5gYEcXZCQr/+B347TvIOzOzcVPCmb8DADKhHNgGAKtgNTodyYbDvIZVXHv/4YlqQ7US11ftOv5zlBPe4ucikTkepjaWAAL+/Bq8CteBXnQQ6RAFxUvhYIwUHIFTojcZUVaSzv8vMXDmOcgEnR32Ws++xoldu0uV9m7M0mCa7XWr+xN9O6uZqEnbY6AP7hM+C5vorFm/uI112S0Sn578GrwM14Hxb+hXtJGu7UBz+5EWf9IY0bjJpu5Uo5kl/I5hdWx5YHA5ZiO7cU02ncrq8YzFAhCoy6/BVXQFaERnyHFIBzMcW4yA54qX/HFisWmaq20yKZd3lyqNXWo+oA/q/W2N6tN/3380btb3XdqIc0Z6N/8lWTPS0zcsa0vE/ku4Drbf5z4docXsuiJ0BRsSr4HG9sVEy/5oW9ZXIlwr7W2y8UaGGr10KxisaxOj6D8ab5rvcGpbujR4F2mBgWhLs1zX3HkG/hmugyCIg4wUDc2FRPRicri7pLEEVXCIg2bkIiRmTKtSKWShS8FqCqJ3MOJfa42TXFKjtxN6JjzOal1V/5FVVweHQ9UOvGIbVb9zfFfiWJoKNjidwWCgKV1f2+Y20u2fmKJ1Ma9S7baY/VVKTXtdtNeDlYxU1hnC3bQKK9fixPZoItDng++E/D426PeHhFzAatZiZqfdJeY9BQD8PbpScDaBFcWFSzAxPLWstGaCfV3LTo+twYquXN5trp+bFN6HrljQahFeA/k8iAMArqH3EA1YAAAGQuAfQeFshNAVoJZrE8uzmIZiMCJ1RHH5kVffPvlID7oidH5+Tfjso7GT4vP5NfADugKqZKXgLL6pu7dj7HJ1mRLDqsqt6nQCtW9cJnAIR5Uq+R5FKVwHduke0WBiFu6JBNvcU7tLldaUL9yCUz2+3vRRF+2LLrsYXxSuttl9fg8dLIYXE14rbEWe4HqBp8IdW3kS7da7SRRcbbX57uGpoNM7cB1U3ecySRrMFmnAmthCa+tCLC7+jIfj8XA4Fis4LLY8OLAcm8qm0lnRZ0DyWByuwnXZYyUcLwlvU4w8iyu2eAz+ndKYpCWjeRJWRfmuW0WTXTk/aKBko1n8G0OQuOsyOf7jcF2cDDbjL1QHOXhDmqEI7TZdtTlBwtWdAbZ8VqmsjwhyHQTb82vwX+A6cEu5vVuvable31NrSAsitKobwVln2N7qctPWgMHW7J4eDA1aOANndjl3uB2Juhk1Y07rLQ49YSTK1RTvaRl0kkkNaSXNlko1FfE1jwMItPk1mEVHgE7WFEdxPM9KjVxbkNYPI53JTOX0yZMd20zlWi2r3tv3zWjJE0/s+mYUU45gFTL+9vwa/C1cFfN/jzbxQhn7VMy829ZgWp4qU9gy6rlJGBI+jQVtTtgvEF20D0DRB9IZci8gC72AZxVvvb7SW06UKyuI8t5DF+Bq3pmm6bQzLxAydwCgm3BV0vfW7205gSrMahh27rGjTaUVmBKrKkvMt5RVlyoxNdb04Mkno6WVpUqssjQCV/NU0unsdOSlPUnlBeJLqoNhktQX0n3qfFjCadiaK56/B7JKtaC1VBKYpozxq8veXRmpICqUZZqy9KFL1rGfqZRZVOJ3WeGX39s6KUen/fuN/NAeUavu/Br8FToNKgoekHNPaEX9S3oojG06CPaurOwVlzVgNAasloDJFFC/cf78K6+cP/9G1r+Qze6vq9ufzS74RcxpAOBP0Qmp1oithQuHebGgpXMr/qRl9OQUfKmrTF+z8fmUnE87APAmOi2iYLk4kq1X7K1alUoshCxBj59KhllXzJDwTrVMHGyeb9Y3ki+0jf7ToUBwR6054WcXxiMrD7WhkpmCxj9Ap4Hnfo1TXNHcd28oDsPf9cw7eHM6EGqxD6SmuoJeV9zc5JmMTiw1hSKZ2ANqzpU2e9h6e4NhuNHrrrcbO53enQNcSqus6m9uHPTKPbBGmlVPgDJRoTwrdiRRDhrOzmlEHiji8QtKqFQbKlnhqztP9vdvnDVlTPqAQRh8uReeEU6Nv7zp0+voBLDdF4OEXWMnKOxuyfq+Z57izF0BLpngrLVmXgOHv9umZfR8lm+eU3NU2uhJNEbjuIaCjXvOlVfUjnV0zIRkvN78GvxU0oEbAOhQYcWLFD+e4rHNrEC1cYexLOFz85w7vtDcudTSOGyK47zZ3epRmDKOoX18Fobt7pFMc2MkKvxv65kDJ57vqrUkCaN33xjl3jPbPBWS4vRKc/MJyYtxxNs5O1GpwF5VOdMx4UP4eqSDqVEe+c+XRvYkOx459a+TEmZXfg1+WMSskf0vIdRsMhW+p/hKmP+ZC5hi+rKEn4mko8PmeI2IthaZMtTgPn5XOD7fnFyC/xVppJjhTFxARbAO957ZxCTb+uSBh/+9S9Zsc34N3ARnxfcRcotzzli9XquttlbtdTi84hJ7svQs/B1ipEhHgUrcAQS14AbcDmnxPYLnWKL22xvDUn3vyfdCPbot8kHKAw0p+ZC8Hk8m412RcDhyae7244/fnrNN31pcvDUNIKjL94L1wncYyb0iC4RWtSw93xVPJi8VnrZJ35VqyzRsQ/8v3k9qWIX6696vX1TM3Tkn8kuJ9RGdAUaxj7E8xcmLxaRFUNKieArTsDw1tr1npHpgl66DWCHbif7x6pEpMkmubLcdqz52NXMqc/HixYuZU5mrV6/CqlOgOI+A/4GrxXeo1DJcFQgA8/+NWkAHek/kFd/Cq5WmrVaaRi1Oi9npNFuc4C8AAAD//wEAAP//SCNXsAAAAAABAAAAAguFxeibj18PPPUAAwPoAAAAANhdoKsAAAAA2F4RM/44/s8IbgPdAAAAAwACAAAAAAAAAAEAAAPY/u8AAAiY/jj+OAhuAAEAAAAAAAAAAAAAAAAAAAA1eJwsyzFKxFAAhOF/RgkigqAWj3RRIokJ0YC1igThKYLwFLyCvd7DI3gDD+AFrDyJYGezy2YhpPj5mhl/8Mg3uBtXfiL5it45ya/0ykn6J/md5BuSH0guOPYhucO49Can+qH2OY0W1N6ickdUxoW3idolbtwRfUZ0Oe/eiPok6IUDtwz6Y8e/hElRWdxaFBbBYm+2nSu1z+XUNScauNdAo+fpe6SMCOPXGgAA//8BAAD//2uHHjgAAAAAACwALABQAIYAtADKAPoBBgEWATgBWgGCAcQB1gHyAioCVgKIArwDJgNIA1QDbAOIA7oD3AQIBDoEWgSWBLoE3AT4BTAFXgWKBaIFzAYKBi4GYgaiBrwG/AcSBx4HKgdEB14HbAecB6gHvgABAAAANQCOAAwAZAAHAAEAAAAAAAAAAAAAAAAABAADeJyclEFvG0UcxX9rpzYVIioIRamEqjmC1K6TKKna5oJDGtUisoM3BXHcxGt7FXvX2l0nhI/BR+DGF+DMqR+BA0c+AAcOnNG8mcR1QJBGlZq3npk37//+b/7AWrBKnWDlPvAGPA7Y4I3HNVb5y+M63WDF45W39txjEPQ9bvA4+NnjJr8Ev3v8Htu1Hz2+z3rtV4/fZ6v2h8cf1E3deLzKduNzjx/wqFF5/CEPGj84HMCzhucMAtYbv3lc4+PGnx7XWWs2PF5hrfmJx/f4qLnlcYNHzX1+wrDFBptsYHhy/fUMQ5sBOSckGCIuKalImFJi6JBxSk7BTP/HWhtg+JQxFRUzXtCixYX+hcTXbKFOTmnxGY8xXJBSMcbQJ6EkoeDcsx2Qk1Fh6BIztVrMOhE5cwpOScxDwre/pTUmk8ojCnL9YnWnnJAzYaB7RsyZEFOwRcgG2+ywS5t99uixu8R5xej4nvyDz53rscdLvpb+klTKzRL7mJxK1WecY9jUWij3n7PLlJgzEu0akvCd6rEMO4Q8ZYcdnvP0nbQte5PKlxhDpa4NtNu6cIYhZ3jnvqeq1vbRnntNpq66tYjK73S3Zwxo6bxRrWN5ZsQ8V78LUu0O76TmiFjdNewTYnjlWW+fzIpLZiQcM/aeLZIYyaeKC/m2cHVCKpczZdjWPVelrrYrZyI6HGLoiT9bYj5cYrBv42aaNpUWW9NC2fK9ix6fE5Mq4ydMtLJ4abHubfOVcMULzA13Sk7VhRmV+lCKK5TPI1r0OODwhpL/92igv66/J8yvE+Kqs8mw77tNpO5G5iGGPX13iOTIN3Q45hU9XnOs7zZ9+rTpckyHlzrbo4/hC3p02deJjrBbO1DKu3yL4Us62mO5E++P65h9fzOpL6Xd5TVlykyeW+Whny7JnTpsGHrWq7OlzpySMtROo/5lmlYxI5+KmRRO5eVVNhYvyyViqlpsbxfrI3JN1kKv07IaLv18sGl1mtwUqG7R1fBOmfnvaX1zfh3ppqFUFz4tbamzuY4pOXO5IVd9GQlnlERyrpSv9sz3Ysg1iwq9jJHUW7faTJRE64ubIdbLf/t1JH2F+uN4bbas05NrR4finrvk/A0AAP//AQAA///ZL1xfAAB4nGJgZgCD/+cYjBiwAAAAAAD//wEAAP//LwECAwAAAA==");
 }
-.d2-4169623185 .text-bold {
-	font-family: "d2-4169623185-font-bold";
+.d2-1728385802 .text-bold {
+	font-family: "d2-1728385802-font-bold";
 }
 @font-face {
-	font-family: d2-4169623185-font-bold;
+	font-family: d2-1728385802-font-bold;
 	src: url("data:application/font-woff;base64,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");
 }
-.d2-4169623185 .text-italic {
-	font-family: "d2-4169623185-font-italic";
+.d2-1728385802 .text-italic {
+	font-family: "d2-1728385802-font-italic";
 }
 @font-face {
-	font-family: d2-4169623185-font-italic;
+	font-family: d2-1728385802-font-italic;
 	src: url("data:application/font-woff;base64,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");
 }]]></style><style type="text/css"><![CDATA[.shape {
   shape-rendering: geometricPrecision;
@@ -36,190 +36,190 @@
   opacity: 0.5;
 }
 
-		.d2-4169623185 .fill-N1{fill:#0A0F25;}
-		.d2-4169623185 .fill-N2{fill:#676C7E;}
-		.d2-4169623185 .fill-N3{fill:#9499AB;}
-		.d2-4169623185 .fill-N4{fill:#CFD2DD;}
-		.d2-4169623185 .fill-N5{fill:#DEE1EB;}
-		.d2-4169623185 .fill-N6{fill:#EEF1F8;}
-		.d2-4169623185 .fill-N7{fill:#FFFFFF;}
-		.d2-4169623185 .fill-B1{fill:#0D32B2;}
-		.d2-4169623185 .fill-B2{fill:#0D32B2;}
-		.d2-4169623185 .fill-B3{fill:#E3E9FD;}
-		.d2-4169623185 .fill-B4{fill:#E3E9FD;}
-		.d2-4169623185 .fill-B5{fill:#EDF0FD;}
-		.d2-4169623185 .fill-B6{fill:#F7F8FE;}
-		.d2-4169623185 .fill-AA2{fill:#4A6FF3;}
-		.d2-4169623185 .fill-AA4{fill:#EDF0FD;}
-		.d2-4169623185 .fill-AA5{fill:#F7F8FE;}
-		.d2-4169623185 .fill-AB4{fill:#EDF0FD;}
-		.d2-4169623185 .fill-AB5{fill:#F7F8FE;}
-		.d2-4169623185 .stroke-N1{stroke:#0A0F25;}
-		.d2-4169623185 .stroke-N2{stroke:#676C7E;}
-		.d2-4169623185 .stroke-N3{stroke:#9499AB;}
-		.d2-4169623185 .stroke-N4{stroke:#CFD2DD;}
-		.d2-4169623185 .stroke-N5{stroke:#DEE1EB;}
-		.d2-4169623185 .stroke-N6{stroke:#EEF1F8;}
-		.d2-4169623185 .stroke-N7{stroke:#FFFFFF;}
-		.d2-4169623185 .stroke-B1{stroke:#0D32B2;}
-		.d2-4169623185 .stroke-B2{stroke:#0D32B2;}
-		.d2-4169623185 .stroke-B3{stroke:#E3E9FD;}
-		.d2-4169623185 .stroke-B4{stroke:#E3E9FD;}
-		.d2-4169623185 .stroke-B5{stroke:#EDF0FD;}
-		.d2-4169623185 .stroke-B6{stroke:#F7F8FE;}
-		.d2-4169623185 .stroke-AA2{stroke:#4A6FF3;}
-		.d2-4169623185 .stroke-AA4{stroke:#EDF0FD;}
-		.d2-4169623185 .stroke-AA5{stroke:#F7F8FE;}
-		.d2-4169623185 .stroke-AB4{stroke:#EDF0FD;}
-		.d2-4169623185 .stroke-AB5{stroke:#F7F8FE;}
-		.d2-4169623185 .background-color-N1{background-color:#0A0F25;}
-		.d2-4169623185 .background-color-N2{background-color:#676C7E;}
-		.d2-4169623185 .background-color-N3{background-color:#9499AB;}
-		.d2-4169623185 .background-color-N4{background-color:#CFD2DD;}
-		.d2-4169623185 .background-color-N5{background-color:#DEE1EB;}
-		.d2-4169623185 .background-color-N6{background-color:#EEF1F8;}
-		.d2-4169623185 .background-color-N7{background-color:#FFFFFF;}
-		.d2-4169623185 .background-color-B1{background-color:#0D32B2;}
-		.d2-4169623185 .background-color-B2{background-color:#0D32B2;}
-		.d2-4169623185 .background-color-B3{background-color:#E3E9FD;}
-		.d2-4169623185 .background-color-B4{background-color:#E3E9FD;}
-		.d2-4169623185 .background-color-B5{background-color:#EDF0FD;}
-		.d2-4169623185 .background-color-B6{background-color:#F7F8FE;}
-		.d2-4169623185 .background-color-AA2{background-color:#4A6FF3;}
-		.d2-4169623185 .background-color-AA4{background-color:#EDF0FD;}
-		.d2-4169623185 .background-color-AA5{background-color:#F7F8FE;}
-		.d2-4169623185 .background-color-AB4{background-color:#EDF0FD;}
-		.d2-4169623185 .background-color-AB5{background-color:#F7F8FE;}
-		.d2-4169623185 .color-N1{color:#0A0F25;}
-		.d2-4169623185 .color-N2{color:#676C7E;}
-		.d2-4169623185 .color-N3{color:#9499AB;}
-		.d2-4169623185 .color-N4{color:#CFD2DD;}
-		.d2-4169623185 .color-N5{color:#DEE1EB;}
-		.d2-4169623185 .color-N6{color:#EEF1F8;}
-		.d2-4169623185 .color-N7{color:#FFFFFF;}
-		.d2-4169623185 .color-B1{color:#0D32B2;}
-		.d2-4169623185 .color-B2{color:#0D32B2;}
-		.d2-4169623185 .color-B3{color:#E3E9FD;}
-		.d2-4169623185 .color-B4{color:#E3E9FD;}
-		.d2-4169623185 .color-B5{color:#EDF0FD;}
-		.d2-4169623185 .color-B6{color:#F7F8FE;}
-		.d2-4169623185 .color-AA2{color:#4A6FF3;}
-		.d2-4169623185 .color-AA4{color:#EDF0FD;}
-		.d2-4169623185 .color-AA5{color:#F7F8FE;}
-		.d2-4169623185 .color-AB4{color:#EDF0FD;}
-		.d2-4169623185 .color-AB5{color:#F7F8FE;}.appendix text.text{fill:#0A0F25}.md{--color-fg-default:#0A0F25;--color-fg-muted:#676C7E;--color-fg-subtle:#9499AB;--color-canvas-default:#FFFFFF;--color-canvas-subtle:#EEF1F8;--color-border-default:#0D32B2;--color-border-muted:#0D32B2;--color-neutral-muted:#EEF1F8;--color-accent-fg:#0D32B2;--color-accent-emphasis:#0D32B2;--color-attention-subtle:#676C7E;--color-danger-fg:red;}.sketch-overlay-B1{fill:url(#streaks-darker-d2-4169623185);mix-blend-mode:lighten}.sketch-overlay-B2{fill:url(#streaks-darker-d2-4169623185);mix-blend-mode:lighten}.sketch-overlay-B3{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-B4{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-B5{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-B6{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-AA2{fill:url(#streaks-dark-d2-4169623185);mix-blend-mode:overlay}.sketch-overlay-AA4{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-AA5{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-AB4{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-AB5{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-N1{fill:url(#streaks-darker-d2-4169623185);mix-blend-mode:lighten}.sketch-overlay-N2{fill:url(#streaks-dark-d2-4169623185);mix-blend-mode:overlay}.sketch-overlay-N3{fill:url(#streaks-normal-d2-4169623185);mix-blend-mode:color-burn}.sketch-overlay-N4{fill:url(#streaks-normal-d2-4169623185);mix-blend-mode:color-burn}.sketch-overlay-N5{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-N6{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.sketch-overlay-N7{fill:url(#streaks-bright-d2-4169623185);mix-blend-mode:darken}.light-code{display: block}.dark-code{display: none}]]></style><style type="text/css">.d2-4169623185 .md em,
-.d2-4169623185 .md dfn {
-  font-family: "d2-4169623185-font-italic";
+		.d2-1728385802 .fill-N1{fill:#0A0F25;}
+		.d2-1728385802 .fill-N2{fill:#676C7E;}
+		.d2-1728385802 .fill-N3{fill:#9499AB;}
+		.d2-1728385802 .fill-N4{fill:#CFD2DD;}
+		.d2-1728385802 .fill-N5{fill:#DEE1EB;}
+		.d2-1728385802 .fill-N6{fill:#EEF1F8;}
+		.d2-1728385802 .fill-N7{fill:#FFFFFF;}
+		.d2-1728385802 .fill-B1{fill:#0D32B2;}
+		.d2-1728385802 .fill-B2{fill:#0D32B2;}
+		.d2-1728385802 .fill-B3{fill:#E3E9FD;}
+		.d2-1728385802 .fill-B4{fill:#E3E9FD;}
+		.d2-1728385802 .fill-B5{fill:#EDF0FD;}
+		.d2-1728385802 .fill-B6{fill:#F7F8FE;}
+		.d2-1728385802 .fill-AA2{fill:#4A6FF3;}
+		.d2-1728385802 .fill-AA4{fill:#EDF0FD;}
+		.d2-1728385802 .fill-AA5{fill:#F7F8FE;}
+		.d2-1728385802 .fill-AB4{fill:#EDF0FD;}
+		.d2-1728385802 .fill-AB5{fill:#F7F8FE;}
+		.d2-1728385802 .stroke-N1{stroke:#0A0F25;}
+		.d2-1728385802 .stroke-N2{stroke:#676C7E;}
+		.d2-1728385802 .stroke-N3{stroke:#9499AB;}
+		.d2-1728385802 .stroke-N4{stroke:#CFD2DD;}
+		.d2-1728385802 .stroke-N5{stroke:#DEE1EB;}
+		.d2-1728385802 .stroke-N6{stroke:#EEF1F8;}
+		.d2-1728385802 .stroke-N7{stroke:#FFFFFF;}
+		.d2-1728385802 .stroke-B1{stroke:#0D32B2;}
+		.d2-1728385802 .stroke-B2{stroke:#0D32B2;}
+		.d2-1728385802 .stroke-B3{stroke:#E3E9FD;}
+		.d2-1728385802 .stroke-B4{stroke:#E3E9FD;}
+		.d2-1728385802 .stroke-B5{stroke:#EDF0FD;}
+		.d2-1728385802 .stroke-B6{stroke:#F7F8FE;}
+		.d2-1728385802 .stroke-AA2{stroke:#4A6FF3;}
+		.d2-1728385802 .stroke-AA4{stroke:#EDF0FD;}
+		.d2-1728385802 .stroke-AA5{stroke:#F7F8FE;}
+		.d2-1728385802 .stroke-AB4{stroke:#EDF0FD;}
+		.d2-1728385802 .stroke-AB5{stroke:#F7F8FE;}
+		.d2-1728385802 .background-color-N1{background-color:#0A0F25;}
+		.d2-1728385802 .background-color-N2{background-color:#676C7E;}
+		.d2-1728385802 .background-color-N3{background-color:#9499AB;}
+		.d2-1728385802 .background-color-N4{background-color:#CFD2DD;}
+		.d2-1728385802 .background-color-N5{background-color:#DEE1EB;}
+		.d2-1728385802 .background-color-N6{background-color:#EEF1F8;}
+		.d2-1728385802 .background-color-N7{background-color:#FFFFFF;}
+		.d2-1728385802 .background-color-B1{background-color:#0D32B2;}
+		.d2-1728385802 .background-color-B2{background-color:#0D32B2;}
+		.d2-1728385802 .background-color-B3{background-color:#E3E9FD;}
+		.d2-1728385802 .background-color-B4{background-color:#E3E9FD;}
+		.d2-1728385802 .background-color-B5{background-color:#EDF0FD;}
+		.d2-1728385802 .background-color-B6{background-color:#F7F8FE;}
+		.d2-1728385802 .background-color-AA2{background-color:#4A6FF3;}
+		.d2-1728385802 .background-color-AA4{background-color:#EDF0FD;}
+		.d2-1728385802 .background-color-AA5{background-color:#F7F8FE;}
+		.d2-1728385802 .background-color-AB4{background-color:#EDF0FD;}
+		.d2-1728385802 .background-color-AB5{background-color:#F7F8FE;}
+		.d2-1728385802 .color-N1{color:#0A0F25;}
+		.d2-1728385802 .color-N2{color:#676C7E;}
+		.d2-1728385802 .color-N3{color:#9499AB;}
+		.d2-1728385802 .color-N4{color:#CFD2DD;}
+		.d2-1728385802 .color-N5{color:#DEE1EB;}
+		.d2-1728385802 .color-N6{color:#EEF1F8;}
+		.d2-1728385802 .color-N7{color:#FFFFFF;}
+		.d2-1728385802 .color-B1{color:#0D32B2;}
+		.d2-1728385802 .color-B2{color:#0D32B2;}
+		.d2-1728385802 .color-B3{color:#E3E9FD;}
+		.d2-1728385802 .color-B4{color:#E3E9FD;}
+		.d2-1728385802 .color-B5{color:#EDF0FD;}
+		.d2-1728385802 .color-B6{color:#F7F8FE;}
+		.d2-1728385802 .color-AA2{color:#4A6FF3;}
+		.d2-1728385802 .color-AA4{color:#EDF0FD;}
+		.d2-1728385802 .color-AA5{color:#F7F8FE;}
+		.d2-1728385802 .color-AB4{color:#EDF0FD;}
+		.d2-1728385802 .color-AB5{color:#F7F8FE;}.appendix text.text{fill:#0A0F25}.md{--color-fg-default:#0A0F25;--color-fg-muted:#676C7E;--color-fg-subtle:#9499AB;--color-canvas-default:#FFFFFF;--color-canvas-subtle:#EEF1F8;--color-border-default:#0D32B2;--color-border-muted:#0D32B2;--color-neutral-muted:#EEF1F8;--color-accent-fg:#0D32B2;--color-accent-emphasis:#0D32B2;--color-attention-subtle:#676C7E;--color-danger-fg:red;}.sketch-overlay-B1{fill:url(#streaks-darker-d2-1728385802);mix-blend-mode:lighten}.sketch-overlay-B2{fill:url(#streaks-darker-d2-1728385802);mix-blend-mode:lighten}.sketch-overlay-B3{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-B4{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-B5{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-B6{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-AA2{fill:url(#streaks-dark-d2-1728385802);mix-blend-mode:overlay}.sketch-overlay-AA4{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-AA5{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-AB4{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-AB5{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-N1{fill:url(#streaks-darker-d2-1728385802);mix-blend-mode:lighten}.sketch-overlay-N2{fill:url(#streaks-dark-d2-1728385802);mix-blend-mode:overlay}.sketch-overlay-N3{fill:url(#streaks-normal-d2-1728385802);mix-blend-mode:color-burn}.sketch-overlay-N4{fill:url(#streaks-normal-d2-1728385802);mix-blend-mode:color-burn}.sketch-overlay-N5{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-N6{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.sketch-overlay-N7{fill:url(#streaks-bright-d2-1728385802);mix-blend-mode:darken}.light-code{display: block}.dark-code{display: none}]]></style><style type="text/css">.d2-1728385802 .md em,
+.d2-1728385802 .md dfn {
+  font-family: "d2-1728385802-font-italic";
 }
 
-.d2-4169623185 .md b,
-.d2-4169623185 .md strong {
-  font-family: "d2-4169623185-font-bold";
+.d2-1728385802 .md b,
+.d2-1728385802 .md strong {
+  font-family: "d2-1728385802-font-bold";
 }
 
-.d2-4169623185 .md code,
-.d2-4169623185 .md kbd,
-.d2-4169623185 .md pre,
-.d2-4169623185 .md samp {
-  font-family: "d2-4169623185-font-mono";
+.d2-1728385802 .md code,
+.d2-1728385802 .md kbd,
+.d2-1728385802 .md pre,
+.d2-1728385802 .md samp {
+  font-family: "d2-1728385802-font-mono";
   font-size: 1em;
 }
 
-.d2-4169623185 .md {
+.d2-1728385802 .md {
   tab-size: 4;
 }
 
 /* variables are provided in d2renderers/d2svg/d2svg.go */
 
-.d2-4169623185 .md {
+.d2-1728385802 .md {
   -ms-text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
   margin: 0;
   background-color: transparent; /* we don't want to define the background color */
-  font-family: "d2-4169623185-font-regular";
+  font-family: "d2-1728385802-font-regular";
   font-size: 16px;
   line-height: 1.5;
   word-wrap: break-word;
 }
 
-.d2-4169623185 .md details,
-.d2-4169623185 .md figcaption,
-.d2-4169623185 .md figure {
+.d2-1728385802 .md details,
+.d2-1728385802 .md figcaption,
+.d2-1728385802 .md figure {
   display: block;
 }
 
-.d2-4169623185 .md summary {
+.d2-1728385802 .md summary {
   display: list-item;
 }
 
-.d2-4169623185 .md [hidden] {
+.d2-1728385802 .md [hidden] {
   display: none !important;
 }
 
-.d2-4169623185 .md a {
+.d2-1728385802 .md a {
   background-color: transparent;
   color: var(--color-accent-fg);
   text-decoration: none;
 }
 
-.d2-4169623185 .md a:active,
-.d2-4169623185 .md a:hover {
+.d2-1728385802 .md a:active,
+.d2-1728385802 .md a:hover {
   outline-width: 0;
 }
 
-.d2-4169623185 .md abbr[title] {
+.d2-1728385802 .md abbr[title] {
   border-bottom: none;
   text-decoration: underline dotted;
 }
 
-.d2-4169623185 .md dfn {
+.d2-1728385802 .md dfn {
   font-style: italic;
 }
 
-.d2-4169623185 .md h1 {
+.d2-1728385802 .md h1 {
   margin: 0.67em 0;
   padding-bottom: 0.3em;
   font-size: 2em;
   border-bottom: 1px solid var(--color-border-muted);
 }
 
-.d2-4169623185 .md mark {
+.d2-1728385802 .md mark {
   background-color: var(--color-attention-subtle);
   color: var(--color-text-primary);
 }
 
-.d2-4169623185 .md small {
+.d2-1728385802 .md small {
   font-size: 90%;
 }
 
-.d2-4169623185 .md sub,
-.d2-4169623185 .md sup {
+.d2-1728385802 .md sub,
+.d2-1728385802 .md sup {
   font-size: 75%;
   line-height: 0;
   position: relative;
   vertical-align: baseline;
 }
 
-.d2-4169623185 .md sub {
+.d2-1728385802 .md sub {
   bottom: -0.25em;
 }
 
-.d2-4169623185 .md sup {
+.d2-1728385802 .md sup {
   top: -0.5em;
 }
 
-.d2-4169623185 .md img {
+.d2-1728385802 .md img {
   border-style: none;
   max-width: 100%;
   box-sizing: content-box;
   background-color: var(--color-canvas-default);
 }
 
-.d2-4169623185 .md figure {
+.d2-1728385802 .md figure {
   margin: 1em 40px;
 }
 
-.d2-4169623185 .md hr {
+.d2-1728385802 .md hr {
   box-sizing: content-box;
   overflow: hidden;
   background: transparent;
@@ -231,7 +231,7 @@
   border: 0;
 }
 
-.d2-4169623185 .md input {
+.d2-1728385802 .md input {
   font: inherit;
   margin: 0;
   overflow: visible;
@@ -240,72 +240,72 @@
   line-height: inherit;
 }
 
-.d2-4169623185 .md [type="button"],
-.d2-4169623185 .md [type="reset"],
-.d2-4169623185 .md [type="submit"] {
+.d2-1728385802 .md [type="button"],
+.d2-1728385802 .md [type="reset"],
+.d2-1728385802 .md [type="submit"] {
   -webkit-appearance: button;
 }
 
-.d2-4169623185 .md [type="button"]::-moz-focus-inner,
-.d2-4169623185 .md [type="reset"]::-moz-focus-inner,
-.d2-4169623185 .md [type="submit"]::-moz-focus-inner {
+.d2-1728385802 .md [type="button"]::-moz-focus-inner,
+.d2-1728385802 .md [type="reset"]::-moz-focus-inner,
+.d2-1728385802 .md [type="submit"]::-moz-focus-inner {
   border-style: none;
   padding: 0;
 }
 
-.d2-4169623185 .md [type="button"]:-moz-focusring,
-.d2-4169623185 .md [type="reset"]:-moz-focusring,
-.d2-4169623185 .md [type="submit"]:-moz-focusring {
+.d2-1728385802 .md [type="button"]:-moz-focusring,
+.d2-1728385802 .md [type="reset"]:-moz-focusring,
+.d2-1728385802 .md [type="submit"]:-moz-focusring {
   outline: 1px dotted ButtonText;
 }
 
-.d2-4169623185 .md [type="checkbox"],
-.d2-4169623185 .md [type="radio"] {
+.d2-1728385802 .md [type="checkbox"],
+.d2-1728385802 .md [type="radio"] {
   box-sizing: border-box;
   padding: 0;
 }
 
-.d2-4169623185 .md [type="number"]::-webkit-inner-spin-button,
-.d2-4169623185 .md [type="number"]::-webkit-outer-spin-button {
+.d2-1728385802 .md [type="number"]::-webkit-inner-spin-button,
+.d2-1728385802 .md [type="number"]::-webkit-outer-spin-button {
   height: auto;
 }
 
-.d2-4169623185 .md [type="search"] {
+.d2-1728385802 .md [type="search"] {
   -webkit-appearance: textfield;
   outline-offset: -2px;
 }
 
-.d2-4169623185 .md [type="search"]::-webkit-search-cancel-button,
-.d2-4169623185 .md [type="search"]::-webkit-search-decoration {
+.d2-1728385802 .md [type="search"]::-webkit-search-cancel-button,
+.d2-1728385802 .md [type="search"]::-webkit-search-decoration {
   -webkit-appearance: none;
 }
 
-.d2-4169623185 .md ::-webkit-input-placeholder {
+.d2-1728385802 .md ::-webkit-input-placeholder {
   color: inherit;
   opacity: 0.54;
 }
 
-.d2-4169623185 .md ::-webkit-file-upload-button {
+.d2-1728385802 .md ::-webkit-file-upload-button {
   -webkit-appearance: button;
   font: inherit;
 }
 
-.d2-4169623185 .md a:hover {
+.d2-1728385802 .md a:hover {
   text-decoration: underline;
 }
 
-.d2-4169623185 .md hr::before {
+.d2-1728385802 .md hr::before {
   display: table;
   content: "";
 }
 
-.d2-4169623185 .md hr::after {
+.d2-1728385802 .md hr::after {
   display: table;
   clear: both;
   content: "";
 }
 
-.d2-4169623185 .md table {
+.d2-1728385802 .md table {
   border-spacing: 0;
   border-collapse: collapse;
   display: block;
@@ -314,20 +314,20 @@
   overflow: auto;
 }
 
-.d2-4169623185 .md td,
-.d2-4169623185 .md th {
+.d2-1728385802 .md td,
+.d2-1728385802 .md th {
   padding: 0;
 }
 
-.d2-4169623185 .md details summary {
+.d2-1728385802 .md details summary {
   cursor: pointer;
 }
 
-.d2-4169623185 .md details:not([open]) > *:not(summary) {
+.d2-1728385802 .md details:not([open]) > *:not(summary) {
   display: none !important;
 }
 
-.d2-4169623185 .md kbd {
+.d2-1728385802 .md kbd {
   display: inline-block;
   padding: 3px 5px;
   color: var(--color-fg-default);
@@ -339,279 +339,279 @@
   box-shadow: inset 0 -1px 0 var(--color-neutral-muted);
 }
 
-.d2-4169623185 .md h1,
-.d2-4169623185 .md h2,
-.d2-4169623185 .md h3,
-.d2-4169623185 .md h4,
-.d2-4169623185 .md h5,
-.d2-4169623185 .md h6 {
+.d2-1728385802 .md h1,
+.d2-1728385802 .md h2,
+.d2-1728385802 .md h3,
+.d2-1728385802 .md h4,
+.d2-1728385802 .md h5,
+.d2-1728385802 .md h6 {
   margin-top: 24px;
   margin-bottom: 16px;
   font-weight: 400;
   line-height: 1.25;
-  font-family: "d2-4169623185-font-semibold";
+  font-family: "d2-1728385802-font-semibold";
 }
 
-.d2-4169623185 .md h2 {
+.d2-1728385802 .md h2 {
   padding-bottom: 0.3em;
   font-size: 1.5em;
   border-bottom: 1px solid var(--color-border-muted);
 }
 
-.d2-4169623185 .md h3 {
+.d2-1728385802 .md h3 {
   font-size: 1.25em;
 }
 
-.d2-4169623185 .md h4 {
+.d2-1728385802 .md h4 {
   font-size: 1em;
 }
 
-.d2-4169623185 .md h5 {
+.d2-1728385802 .md h5 {
   font-size: 0.875em;
 }
 
-.d2-4169623185 .md h6 {
+.d2-1728385802 .md h6 {
   font-size: 0.85em;
   color: var(--color-fg-muted);
 }
 
-.d2-4169623185 .md p {
+.d2-1728385802 .md p {
   margin-top: 0;
   margin-bottom: 10px;
 }
 
-.d2-4169623185 .md blockquote {
+.d2-1728385802 .md blockquote {
   margin: 0;
   padding: 0 1em;
   color: var(--color-fg-muted);
   border-left: 0.25em solid var(--color-border-default);
 }
 
-.d2-4169623185 .md ul,
-.d2-4169623185 .md ol {
+.d2-1728385802 .md ul,
+.d2-1728385802 .md ol {
   margin-top: 0;
   margin-bottom: 0;
   padding-left: 2em;
 }
 
-.d2-4169623185 .md ol ol,
-.d2-4169623185 .md ul ol {
+.d2-1728385802 .md ol ol,
+.d2-1728385802 .md ul ol {
   list-style-type: lower-roman;
 }
 
-.d2-4169623185 .md ul ul ol,
-.d2-4169623185 .md ul ol ol,
-.d2-4169623185 .md ol ul ol,
-.d2-4169623185 .md ol ol ol {
+.d2-1728385802 .md ul ul ol,
+.d2-1728385802 .md ul ol ol,
+.d2-1728385802 .md ol ul ol,
+.d2-1728385802 .md ol ol ol {
   list-style-type: lower-alpha;
 }
 
-.d2-4169623185 .md dd {
+.d2-1728385802 .md dd {
   margin-left: 0;
 }
 
-.d2-4169623185 .md pre {
+.d2-1728385802 .md pre {
   margin-top: 0;
   margin-bottom: 0;
   word-wrap: normal;
 }
 
-.d2-4169623185 .md ::placeholder {
+.d2-1728385802 .md ::placeholder {
   color: var(--color-fg-subtle);
   opacity: 1;
 }
 
-.d2-4169623185 .md input::-webkit-outer-spin-button,
-.d2-4169623185 .md input::-webkit-inner-spin-button {
+.d2-1728385802 .md input::-webkit-outer-spin-button,
+.d2-1728385802 .md input::-webkit-inner-spin-button {
   margin: 0;
   -webkit-appearance: none;
   appearance: none;
 }
 
-.d2-4169623185 .md::before {
+.d2-1728385802 .md::before {
   display: table;
   content: "";
 }
 
-.d2-4169623185 .md::after {
+.d2-1728385802 .md::after {
   display: table;
   clear: both;
   content: "";
 }
 
-.d2-4169623185 .md > *:first-child {
+.d2-1728385802 .md > *:first-child {
   margin-top: 0 !important;
 }
 
-.d2-4169623185 .md > *:last-child {
+.d2-1728385802 .md > *:last-child {
   margin-bottom: 0 !important;
 }
 
-.d2-4169623185 .md a:not([href]) {
+.d2-1728385802 .md a:not([href]) {
   color: inherit;
   text-decoration: none;
 }
 
-.d2-4169623185 .md .absent {
+.d2-1728385802 .md .absent {
   color: var(--color-danger-fg);
 }
 
-.d2-4169623185 .md .anchor {
+.d2-1728385802 .md .anchor {
   float: left;
   padding-right: 4px;
   margin-left: -20px;
   line-height: 1;
 }
 
-.d2-4169623185 .md .anchor:focus {
+.d2-1728385802 .md .anchor:focus {
   outline: none;
 }
 
-.d2-4169623185 .md p,
-.d2-4169623185 .md blockquote,
-.d2-4169623185 .md ul,
-.d2-4169623185 .md ol,
-.d2-4169623185 .md dl,
-.d2-4169623185 .md table,
-.d2-4169623185 .md pre,
-.d2-4169623185 .md details {
+.d2-1728385802 .md p,
+.d2-1728385802 .md blockquote,
+.d2-1728385802 .md ul,
+.d2-1728385802 .md ol,
+.d2-1728385802 .md dl,
+.d2-1728385802 .md table,
+.d2-1728385802 .md pre,
+.d2-1728385802 .md details {
   margin-top: 0;
   margin-bottom: 16px;
 }
 
-.d2-4169623185 .md blockquote > :first-child {
+.d2-1728385802 .md blockquote > :first-child {
   margin-top: 0;
 }
 
-.d2-4169623185 .md blockquote > :last-child {
+.d2-1728385802 .md blockquote > :last-child {
   margin-bottom: 0;
 }
 
-.d2-4169623185 .md sup > a::before {
+.d2-1728385802 .md sup > a::before {
   content: "[";
 }
 
-.d2-4169623185 .md sup > a::after {
+.d2-1728385802 .md sup > a::after {
   content: "]";
 }
 
-.d2-4169623185 .md h1:hover .anchor,
-.d2-4169623185 .md h2:hover .anchor,
-.d2-4169623185 .md h3:hover .anchor,
-.d2-4169623185 .md h4:hover .anchor,
-.d2-4169623185 .md h5:hover .anchor,
-.d2-4169623185 .md h6:hover .anchor {
+.d2-1728385802 .md h1:hover .anchor,
+.d2-1728385802 .md h2:hover .anchor,
+.d2-1728385802 .md h3:hover .anchor,
+.d2-1728385802 .md h4:hover .anchor,
+.d2-1728385802 .md h5:hover .anchor,
+.d2-1728385802 .md h6:hover .anchor {
   text-decoration: none;
 }
 
-.d2-4169623185 .md h1 tt,
-.d2-4169623185 .md h1 code,
-.d2-4169623185 .md h2 tt,
-.d2-4169623185 .md h2 code,
-.d2-4169623185 .md h3 tt,
-.d2-4169623185 .md h3 code,
-.d2-4169623185 .md h4 tt,
-.d2-4169623185 .md h4 code,
-.d2-4169623185 .md h5 tt,
-.d2-4169623185 .md h5 code,
-.d2-4169623185 .md h6 tt,
-.d2-4169623185 .md h6 code {
+.d2-1728385802 .md h1 tt,
+.d2-1728385802 .md h1 code,
+.d2-1728385802 .md h2 tt,
+.d2-1728385802 .md h2 code,
+.d2-1728385802 .md h3 tt,
+.d2-1728385802 .md h3 code,
+.d2-1728385802 .md h4 tt,
+.d2-1728385802 .md h4 code,
+.d2-1728385802 .md h5 tt,
+.d2-1728385802 .md h5 code,
+.d2-1728385802 .md h6 tt,
+.d2-1728385802 .md h6 code {
   padding: 0 0.2em;
   font-size: inherit;
 }
 
-.d2-4169623185 .md ul.no-list,
-.d2-4169623185 .md ol.no-list {
+.d2-1728385802 .md ul.no-list,
+.d2-1728385802 .md ol.no-list {
   padding: 0;
   list-style-type: none;
 }
 
-.d2-4169623185 .md ol[type="1"] {
+.d2-1728385802 .md ol[type="1"] {
   list-style-type: decimal;
 }
 
-.d2-4169623185 .md ol[type="a"] {
+.d2-1728385802 .md ol[type="a"] {
   list-style-type: lower-alpha;
 }
 
-.d2-4169623185 .md ol[type="i"] {
+.d2-1728385802 .md ol[type="i"] {
   list-style-type: lower-roman;
 }
 
-.d2-4169623185 .md div > ol:not([type]) {
+.d2-1728385802 .md div > ol:not([type]) {
   list-style-type: decimal;
 }
 
-.d2-4169623185 .md ul ul,
-.d2-4169623185 .md ul ol,
-.d2-4169623185 .md ol ol,
-.d2-4169623185 .md ol ul {
+.d2-1728385802 .md ul ul,
+.d2-1728385802 .md ul ol,
+.d2-1728385802 .md ol ol,
+.d2-1728385802 .md ol ul {
   margin-top: 0;
   margin-bottom: 0;
 }
 
-.d2-4169623185 .md li > p {
+.d2-1728385802 .md li > p {
   margin-top: 16px;
 }
 
-.d2-4169623185 .md li + li {
+.d2-1728385802 .md li + li {
   margin-top: 0.25em;
 }
 
-.d2-4169623185 .md dl {
+.d2-1728385802 .md dl {
   padding: 0;
 }
 
-.d2-4169623185 .md dl dt {
+.d2-1728385802 .md dl dt {
   padding: 0;
   margin-top: 16px;
   font-size: 1em;
   font-style: italic;
-  font-family: "d2-4169623185-font-semibold";
+  font-family: "d2-1728385802-font-semibold";
 }
 
-.d2-4169623185 .md dl dd {
+.d2-1728385802 .md dl dd {
   padding: 0 16px;
   margin-bottom: 16px;
 }
 
-.d2-4169623185 .md table th {
-  font-family: "d2-4169623185-font-semibold";
+.d2-1728385802 .md table th {
+  font-family: "d2-1728385802-font-semibold";
 }
 
-.d2-4169623185 .md table th,
-.d2-4169623185 .md table td {
+.d2-1728385802 .md table th,
+.d2-1728385802 .md table td {
   padding: 6px 13px;
   border: 1px solid var(--color-border-default);
 }
 
-.d2-4169623185 .md table tr {
+.d2-1728385802 .md table tr {
   background-color: var(--color-canvas-default);
   border-top: 1px solid var(--color-border-muted);
 }
 
-.d2-4169623185 .md table tr:nth-child(2n) {
+.d2-1728385802 .md table tr:nth-child(2n) {
   background-color: var(--color-canvas-subtle);
 }
 
-.d2-4169623185 .md table img {
+.d2-1728385802 .md table img {
   background-color: transparent;
 }
 
-.d2-4169623185 .md img[align="right"] {
+.d2-1728385802 .md img[align="right"] {
   padding-left: 20px;
 }
 
-.d2-4169623185 .md img[align="left"] {
+.d2-1728385802 .md img[align="left"] {
   padding-right: 20px;
 }
 
-.d2-4169623185 .md span.frame {
+.d2-1728385802 .md span.frame {
   display: block;
   overflow: hidden;
 }
 
-.d2-4169623185 .md span.frame > span {
+.d2-1728385802 .md span.frame > span {
   display: block;
   float: left;
   width: auto;
@@ -621,81 +621,81 @@
   border: 1px solid var(--color-border-default);
 }
 
-.d2-4169623185 .md span.frame span img {
+.d2-1728385802 .md span.frame span img {
   display: block;
   float: left;
 }
 
-.d2-4169623185 .md span.frame span span {
+.d2-1728385802 .md span.frame span span {
   display: block;
   padding: 5px 0 0;
   clear: both;
   color: var(--color-fg-default);
 }
 
-.d2-4169623185 .md span.align-center {
+.d2-1728385802 .md span.align-center {
   display: block;
   overflow: hidden;
   clear: both;
 }
 
-.d2-4169623185 .md span.align-center > span {
+.d2-1728385802 .md span.align-center > span {
   display: block;
   margin: 13px auto 0;
   overflow: hidden;
   text-align: center;
 }
 
-.d2-4169623185 .md span.align-center span img {
+.d2-1728385802 .md span.align-center span img {
   margin: 0 auto;
   text-align: center;
 }
 
-.d2-4169623185 .md span.align-right {
+.d2-1728385802 .md span.align-right {
   display: block;
   overflow: hidden;
   clear: both;
 }
 
-.d2-4169623185 .md span.align-right > span {
+.d2-1728385802 .md span.align-right > span {
   display: block;
   margin: 13px 0 0;
   overflow: hidden;
   text-align: right;
 }
 
-.d2-4169623185 .md span.align-right span img {
+.d2-1728385802 .md span.align-right span img {
   margin: 0;
   text-align: right;
 }
 
-.d2-4169623185 .md span.float-left {
+.d2-1728385802 .md span.float-left {
   display: block;
   float: left;
   margin-right: 13px;
   overflow: hidden;
 }
 
-.d2-4169623185 .md span.float-left span {
+.d2-1728385802 .md span.float-left span {
   margin: 13px 0 0;
 }
 
-.d2-4169623185 .md span.float-right {
+.d2-1728385802 .md span.float-right {
   display: block;
   float: right;
   margin-left: 13px;
   overflow: hidden;
 }
 
-.d2-4169623185 .md span.float-right > span {
+.d2-1728385802 .md span.float-right > span {
   display: block;
   margin: 13px auto 0;
   overflow: hidden;
   text-align: right;
 }
 
-.d2-4169623185 .md code,
-.d2-4169623185 .md tt {
+.d2-1728385802 .md code,
+.d2-1728385802 .md tt {
   padding: 0.2em 0.4em;
   margin: 0;
   font-size: 85%;
@@ -703,20 +703,20 @@
   border-radius: 6px;
 }
 
-.d2-4169623185 .md code br,
-.d2-4169623185 .md tt br {
+.d2-1728385802 .md code br,
+.d2-1728385802 .md tt br {
   display: none;
 }
 
-.d2-4169623185 .md del code {
+.d2-1728385802 .md del code {
   text-decoration: inherit;
 }
 
-.d2-4169623185 .md pre code {
+.d2-1728385802 .md pre code {
   font-size: 100%;
 }
 
-.d2-4169623185 .md pre > code {
+.d2-1728385802 .md pre > code {
   padding: 0;
   margin: 0;
   word-break: normal;
@@ -725,17 +725,17 @@
   border: 0;
 }
 
-.d2-4169623185 .md .highlight {
+.d2-1728385802 .md .highlight {
   margin-bottom: 16px;
 }
 
-.d2-4169623185 .md .highlight pre {
+.d2-1728385802 .md .highlight pre {
   margin-bottom: 0;
   word-break: normal;
 }
 
-.d2-4169623185 .md .highlight pre,
-.d2-4169623185 .md pre {
+.d2-1728385802 .md .highlight pre,
+.d2-1728385802 .md pre {
   padding: 16px;
   overflow: auto;
   font-size: 85%;
@@ -744,8 +744,8 @@
   border-radius: 6px;
 }
 
-.d2-4169623185 .md pre code,
-.d2-4169623185 .md pre tt {
+.d2-1728385802 .md pre code,
+.d2-1728385802 .md pre tt {
   display: inline;
   max-width: auto;
   padding: 0;
@@ -757,8 +757,8 @@
   border: 0;
 }
 
-.d2-4169623185 .md .csv-data td,
-.d2-4169623185 .md .csv-data th {
+.d2-1728385802 .md .csv-data td,
+.d2-1728385802 .md .csv-data th {
   padding: 5px;
   overflow: hidden;
   font-size: 12px;
@@ -767,38 +767,38 @@
   white-space: nowrap;
 }
 
-.d2-4169623185 .md .csv-data .blob-num {
+.d2-1728385802 .md .csv-data .blob-num {
   padding: 10px 8px 9px;
   text-align: right;
   background: var(--color-canvas-default);
   border: 0;
 }
 
-.d2-4169623185 .md .csv-data tr {
+.d2-1728385802 .md .csv-data tr {
   border-top: 0;
 }
 
-.d2-4169623185 .md .csv-data th {
-  font-family: "d2-4169623185-font-semibold";
+.d2-1728385802 .md .csv-data th {
+  font-family: "d2-1728385802-font-semibold";
   background: var(--color-canvas-subtle);
   border-top: 0;
 }
 
-.d2-4169623185 .md .footnotes {
+.d2-1728385802 .md .footnotes {
   font-size: 12px;
   color: var(--color-fg-muted);
   border-top: 1px solid var(--color-border-default);
 }
 
-.d2-4169623185 .md .footnotes ol {
+.d2-1728385802 .md .footnotes ol {
   padding-left: 16px;
 }
 
-.d2-4169623185 .md .footnotes li {
+.d2-1728385802 .md .footnotes li {
   position: relative;
 }
 
-.d2-4169623185 .md .footnotes li:target::before {
+.d2-1728385802 .md .footnotes li:target::before {
   position: absolute;
   top: -8px;
   right: -8px;
@@ -810,44 +810,44 @@
   border-radius: 6px;
 }
 
-.d2-4169623185 .md .footnotes li:target {
+.d2-1728385802 .md .footnotes li:target {
   color: var(--color-fg-default);
 }
 
-.d2-4169623185 .md .task-list-item {
+.d2-1728385802 .md .task-list-item {
   list-style-type: none;
 }
 
-.d2-4169623185 .md .task-list-item label {
+.d2-1728385802 .md .task-list-item label {
   font-weight: 400;
 }
 
-.d2-4169623185 .md .task-list-item.enabled label {
+.d2-1728385802 .md .task-list-item.enabled label {
   cursor: pointer;
 }
 
-.d2-4169623185 .md .task-list-item + .task-list-item {
+.d2-1728385802 .md .task-list-item + .task-list-item {
   margin-top: 3px;
 }
 
-.d2-4169623185 .md .task-list-item .handle {
+.d2-1728385802 .md .task-list-item .handle {
   display: none;
 }
 
-.d2-4169623185 .md .task-list-item-checkbox {
+.d2-1728385802 .md .task-list-item-checkbox {
   margin: 0 0.2em 0.25em -1.6em;
   vertical-align: middle;
 }
 
-.d2-4169623185 .md .contains-task-list:dir(rtl) .task-list-item-checkbox {
+.d2-1728385802 .md .contains-task-list:dir(rtl) .task-list-item-checkbox {
   margin: 0 -1.6em 0.25em 0.2em;
 }
 </style><g class="dGl0bGU="><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="699.000000" y="-59.000000" width="287" height="51"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><h1>全社論理構成図</h1>
-</div></foreignObject></g></g><g class="c19ocQ== group-site"><g class="shape" ><rect x="12.000000" y="444.000000" width="993.000000" height="640.000000" stroke="#8fa8c4" fill="#f7f9fc" style="stroke-width:2;" /></g><text x="41.000000" y="431.000000" fill="#33475b" class="text" style="text-anchor:middle;font-size:28px">本社</text></g><g class="c19vc2s= group-site"><g class="shape" ><rect x="1025.000000" y="444.000000" width="317.000000" height="357.000000" stroke="#8fa8c4" fill="#f7f9fc" style="stroke-width:2;" /></g><text x="1090.000000" y="431.000000" fill="#33475b" class="text" style="text-anchor:middle;font-size:28px">大阪支店</text></g><g class="c19uZ3k= group-site"><g class="shape" ><rect x="1362.000000" y="444.000000" width="317.000000" height="341.000000" stroke="#8fa8c4" fill="#f7f9fc" style="stroke-width:2;" /></g><text x="1462.500000" y="431.000000" fill="#33475b" class="text" style="text-anchor:middle;font-size:28px">名古屋営業所</text></g><g class="bl9pbnRlcm5ldA== node-cloud"><g class="shape" ><path d="M 474 62 C 474 63 472 64 470 64 C 447 65 428 76 428 90 C 428 105 449 117 475 117 H 653 C 681 117 704 104 704 89 C 704 74 683 62 656 61 C 654 61 652 60 652 59 C 646 44 618 33 586 33 C 565 33 546 38 534 45 C 533 46 530 46 529 46 C 524 45 519 45 514 45 C 493 45 475 52 474 62 Z" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="565.022000" y="96.516000" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">　インターネット　</text></g><g class="bl9pcHZwbg== node-cloud"><g class="shape" ><path d="M 1225 49 C 1225 50 1223 51 1221 51 C 1198 52 1180 67 1180 84 C 1180 102 1200 117 1226 117 H 1400 C 1427 117 1450 101 1450 82 C 1450 64 1429 48 1403 47 C 1401 47 1399 46 1399 45 C 1393 26 1366 12 1335 12 C 1314 12 1296 18 1284 27 C 1283 28 1280 28 1279 28 C 1275 27 1270 26 1264 26 C 1244 26 1226 36 1225 49 Z" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="1313.565000" y="81.270000" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px"><tspan x="1313.565000" dy="0.000000">　NTT Com IP-VPN網</tspan><tspan x="1313.565000" dy="18.500000">〔事業者 AS (IP-VPN)〕　</tspan></text></g><g class="X2xlZ2VuZA=="><g class="shape" ><rect x="460.000000" y="1104.000000" width="765.000000" height="121.000000" stroke="#c3ccd6" fill="#ffffff" style="stroke-width:2;" /></g><text x="842.500000" y="1137.000000" fill="#0A0F25" class="text fill-N1" style="text-anchor:middle;font-size:28px">凡例</text></g><g class="c19ocS5uX2hxX3J0MDI= role-router"><g class="shape" ><rect x="404.000000" y="473.000000" width="207.000000" height="114.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="507.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="507.500000" dy="0.000000">hq-rt02</tspan><tspan x="507.500000" dy="17.250000">Cisco ISR4331</tspan><tspan x="507.500000" dy="17.250000">Tunnel0: 172.31.0.1/30</tspan><tspan x="507.500000" dy="17.250000">〔BGP AS 65001〕</tspan></text></g><g class="c19ocS5uX2hxX3J0MDE= role-router"><g class="shape" ><rect x="631.000000" y="473.000000" width="217.000000" height="114.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="739.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="739.500000" dy="0.000000">hq-rt01</tspan><tspan x="739.500000" dy="17.250000">Cisco ISR4331</tspan><tspan x="739.500000" dy="17.250000">Gi0/0/0: 172.16.255.1/30</tspan><tspan x="739.500000" dy="17.250000">〔BGP AS 65001〕</tspan></text></g><g class="c19ocS5uX2hxX3N3MDE= role-l3switch"><g class="shape" ><rect x="534.000000" y="667.000000" width="180.000000" height="109.000000" stroke="#1a56b0" fill="#d2e3fc" style="stroke-width:2;" /></g><text x="624.000000" y="703.000000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="624.000000" dy="0.000000">hq-sw01</tspan><tspan x="624.000000" dy="17.250000">Cisco Catalyst 9300</tspan><tspan x="624.000000" dy="17.250000">Vlan10: 10.1.10.1/24</tspan><tspan x="624.000000" dy="17.250000">Vlan20: 10.1.20.1/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVy node-segment"><g class="shape" ><rect x="62.000000" y="916.000000" width="668.000000" height="138.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="168.000000" y="880.000000" fill="#0b3d38" class="text" style="text-anchor:middle;font-size:24px"><tspan x="168.000000" dy="0.000000">本社サーバ</tspan><tspan x="168.000000" dy="27.500000">VLAN 10 / 10.1.10.0/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfY2xpZW50 node-segment"><g class="shape" ><rect x="750.000000" y="856.000000" width="205.000000" height="82.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="852.500000" y="894.500000" fill="#0b3d38" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="852.500000" dy="0.000000">本社クライアント</tspan><tspan x="852.500000" dy="18.500000">VLAN 20 / 10.1.20.0/24</tspan></text></g><g class="c19vc2subl9vc2tfcnQwMQ== role-router"><g class="shape" ><rect x="1075.000000" y="473.000000" width="217.000000" height="146.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="1183.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1183.500000" dy="0.000000">osk-rt01</tspan><tspan x="1183.500000" dy="16.833333">Cisco ISR1100</tspan><tspan x="1183.500000" dy="16.833333">Gi0/0/0: 172.16.255.5/30</tspan><tspan x="1183.500000" dy="16.833333">Gi0/1/0: 10.2.10.1/24</tspan><tspan x="1183.500000" dy="16.833333">Tunnel0: 172.31.0.2/30</tspan><tspan x="1183.500000" dy="16.833333">〔BGP AS 65002〕</tspan></text></g><g class="c19vc2subl9zZWdfX29za19sYW4= node-segment"><g class="shape" ><rect x="1086.000000" y="689.000000" width="195.000000" height="82.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="1183.500000" y="727.500000" fill="#0b3d38" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1183.500000" dy="0.000000">大阪LAN</tspan><tspan x="1183.500000" dy="18.500000">VLAN 1 / 10.2.10.0/24</tspan></text></g><g class="c19uZ3kubl9uZ3lfcnQwMQ== role-router"><g class="shape" ><rect x="1412.000000" y="473.000000" width="217.000000" height="130.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="1520.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1520.500000" dy="0.000000">ngy-rt01</tspan><tspan x="1520.500000" dy="17.000000">Cisco ISR1100</tspan><tspan x="1520.500000" dy="17.000000">Gi0/0/0: 172.16.255.9/30</tspan><tspan x="1520.500000" dy="17.000000">Gi0/1/0: 10.3.10.1/24</tspan><tspan x="1520.500000" dy="17.000000">〔BGP AS 65003〕</tspan></text></g><g class="c19uZ3kubl9zZWdfX25neV9sYW4= node-segment"><g class="shape" ><rect x="1423.000000" y="673.000000" width="195.000000" height="82.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="1520.500000" y="711.500000" fill="#0b3d38" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1520.500000" dy="0.000000">名古屋LAN</tspan><tspan x="1520.500000" dy="18.500000">VLAN 1 / 10.3.10.0/24</tspan></text></g><g class="X2xlZ2VuZC5kMA=="><g class="shape" ></g><text x="579.500000" y="1170.000000" fill="#e8710a" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 BGP AS 65001</text></g><g class="X2xlZ2VuZC5kMQ=="><g class="shape" ></g><text x="763.000000" y="1170.000000" fill="#0b8043" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 事業者 AS (IP-VPN)</text></g><g class="X2xlZ2VuZC5kMg=="><g class="shape" ></g><text x="946.500000" y="1170.000000" fill="#8430ce" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 BGP AS 65003</text></g><g class="X2xlZ2VuZC5kMw=="><g class="shape" ></g><text x="1105.500000" y="1170.000000" fill="#00838f" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 BGP AS 65002</text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVyLm5faHFfc3J2MDE= role-other"><g class="shape" ><rect x="112.000000" y="936.000000" width="176.000000" height="98.000000" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="200.000000" y="974.500000" fill="#202124" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="200.000000" dy="0.000000">hq-srv01</tspan><tspan x="200.000000" dy="17.666667">PowerEdge R760</tspan><tspan x="200.000000" dy="17.666667">eno1: 10.1.10.5/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVyLm5faHFfc3J2MDI= role-other"><g class="shape" ><rect x="308.000000" y="936.000000" width="176.000000" height="98.000000" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="396.000000" y="974.500000" fill="#202124" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="396.000000" dy="0.000000">hq-srv02</tspan><tspan x="396.000000" dy="17.666667">PowerEdge R760</tspan><tspan x="396.000000" dy="17.666667">eno1: 10.1.10.6/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVyLm5faHFfc3J2MDM= role-other"><g class="shape" ><rect x="504.000000" y="936.000000" width="176.000000" height="98.000000" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="592.000000" y="974.500000" fill="#202124" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="592.000000" dy="0.000000">hq-srv03</tspan><tspan x="592.000000" dy="17.666667">PowerEdge R760</tspan><tspan x="592.000000" dy="17.666667">eno1: 10.1.10.7/24</tspan></text></g><g class="KG5faW50ZXJuZXQgLS0gc19ocS5uX2hxX3J0MDIpWzBd edge-tunnel"><path d="M 471.004202 122.999999 L 471.245798 468.000001" stroke="#c79be0" fill="none" class="connection" style="stroke-width:10;" mask="url(#d2-4169623185)" /><text x="471.000000" y="301.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">IPsec バックアップVPN</text></g><g class="KG5faW50ZXJuZXQgLS0gc19vc2subl9vc2tfcnQwMSlbMF0= edge-tunnel"><path d="M 612.993776 122.999997 L 612.760373 348.000005 S 612.750000 358.000000 622.750000 358.000000 L 1137.333008 358.000000 S 1147.333008 358.000000 1147.333008 368.000000 L 1147.333008 468.000000" stroke="#c79be0" fill="none" class="connection" style="stroke-width:10;" mask="url(#d2-4169623185)" /><text x="818.000000" y="364.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">IPsec バックアップVPN</text></g><g class="KG5faXB2cG4gLS0gc19ocS5uX2hxX3J0MDEpWzBd edge-peer-via"><path d="M 1248.004150 118.999996 L 1248.062256 147.000022 S 1248.083008 157.000000 1238.083008 157.000000 L 750.250000 157.000000 S 740.250000 157.000000 740.250000 167.000000 L 740.250000 472.000000" stroke="#188038" fill="none" class="connection" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" mask="url(#d2-4169623185)" /><text x="856.000000" y="163.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">BGP</text><text x="770.000000" y="464.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/0</text></g><g class="KG5faXB2cG4gLS0gc19vc2subl9vc2tfcnQwMSlbMF0= edge-peer-via"><path d="M 1315.990734 118.999979 L 1315.629340 197.000107 S 1315.583008 207.000000 1305.583008 207.000000 L 1270.500000 207.000000 S 1260.500000 207.000000 1260.500000 217.000000 L 1260.500000 472.000000" stroke="#188038" fill="none" class="connection" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" mask="url(#d2-4169623185)" /><text x="1261.000000" y="273.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">BGP</text><text x="1291.000000" y="464.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/0</text></g><g class="KG5faXB2cG4gLS0gc19uZ3kubl9uZ3lfcnQwMSlbMF0= edge-peer-via"><path d="M 1383.004150 118.999996 L 1383.062256 147.000022 S 1383.083008 157.000000 1393.083008 157.000000 L 1510.500000 157.000000 S 1520.500000 157.000000 1520.500000 167.000000 L 1520.500000 472.000000" stroke="#188038" fill="none" class="connection" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" mask="url(#d2-4169623185)" /><text x="1521.000000" y="232.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">BGP</text><text x="1551.000000" y="464.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/0</text></g><g class="c19ocS4obl9ocV9ydDAxIC0tIG5faHFfc3cwMSlbMF0= edge-lan-cable"><path d="M 654.250000 589.500000 L 654.250000 665.500000" stroke="#4a4a4a" fill="none" class="connection" style="stroke-width:2;" mask="url(#d2-4169623185)" /><text x="683.500000" y="609.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/1</text><text x="683.500000" y="658.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi1/0/1</text></g><g class="c19ocS4obl9ocV9ydDAyIC0tIG5faHFfc3cwMSlbMF0= edge-lan-cable"><path d="M 508.250000 589.500000 L 508.250000 617.500000 S 508.250000 627.500000 518.250000 627.500000 L 584.250000 627.500000 S 594.250000 627.500000 594.250000 637.500000 L 594.250000 665.500000" stroke="#4a4a4a" fill="none" class="connection" style="stroke-width:2;" mask="url(#d2-4169623185)" /><text x="537.500000" y="609.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/1</text><text x="624.000000" y="658.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi1/0/2</text></g><g class="c19ocS4obl9ocV9zdzAxIC0tIG5fc2VnX19ocV9zZXJ2ZXIpWzBd edge-segment"><path d="M 594.250000 778.000000 L 594.250000 915.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-4169623185)" /><text x="622.000000" y="798.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Vlan10</text></g><g class="c19ocS4obl9ocV9zdzAxIC0tIG5fc2VnX19ocV9jbGllbnQpWzBd edge-segment"><path d="M 654.250000 778.000000 L 654.250000 806.500000 S 654.250000 816.500000 664.250000 816.500000 L 842.500000 816.500000 S 852.500000 816.500000 852.500000 826.500000 L 852.500000 855.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-4169623185)" /><text x="682.000000" y="798.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Vlan20</text></g><g class="c19vc2suKG5fb3NrX3J0MDEgLS0gbl9zZWdfX29za19sYW4pWzBd edge-segment"><path d="M 1183.500000 621.000000 L 1183.500000 688.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-4169623185)" /><text x="1213.000000" y="641.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/1/0</text></g><g class="c19uZ3kuKG5fbmd5X3J0MDEgLS0gbl9zZWdfX25neV9sYW4pWzBd edge-segment"><path d="M 1520.500000 605.000000 L 1520.500000 672.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-4169623185)" /><text x="1550.000000" y="625.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/1/0</text></g><mask id="d2-4169623185" maskUnits="userSpaceOnUse" x="-93" y="-160" width="1873" height="1486">
+</div></foreignObject></g></g><g class="c19ocQ== group-site"><g class="shape" ><rect x="12.000000" y="444.000000" width="993.000000" height="640.000000" stroke="#8fa8c4" fill="#f7f9fc" style="stroke-width:2;" /></g><text x="41.000000" y="431.000000" fill="#33475b" class="text" style="text-anchor:middle;font-size:28px">本社</text></g><g class="c19vc2s= group-site"><g class="shape" ><rect x="1025.000000" y="444.000000" width="317.000000" height="357.000000" stroke="#8fa8c4" fill="#f7f9fc" style="stroke-width:2;" /></g><text x="1090.000000" y="431.000000" fill="#33475b" class="text" style="text-anchor:middle;font-size:28px">大阪支店</text></g><g class="c19uZ3k= group-site"><g class="shape" ><rect x="1362.000000" y="444.000000" width="317.000000" height="341.000000" stroke="#8fa8c4" fill="#f7f9fc" style="stroke-width:2;" /></g><text x="1462.500000" y="431.000000" fill="#33475b" class="text" style="text-anchor:middle;font-size:28px">名古屋営業所</text></g><g class="bl9pbnRlcm5ldA== node-cloud"><g class="shape" ><path d="M 484 62 C 484 63 482 64 480 64 C 457 65 438 76 438 90 C 438 105 459 117 485 117 H 663 C 691 117 714 104 714 89 C 714 74 693 62 666 61 C 664 61 662 60 662 59 C 656 44 628 33 596 33 C 575 33 556 38 544 45 C 543 46 540 46 539 46 C 534 45 529 45 524 45 C 503 45 485 52 484 62 Z" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="575.022000" y="96.516000" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">　インターネット　</text></g><g class="bl9pcHZwbg== node-cloud"><g class="shape" ><path d="M 1207 49 C 1207 50 1205 51 1203 51 C 1180 52 1162 67 1162 84 C 1162 102 1182 117 1208 117 H 1382 C 1409 117 1432 101 1432 82 C 1432 64 1411 48 1385 47 C 1383 47 1381 46 1381 45 C 1375 26 1348 12 1317 12 C 1296 12 1278 18 1266 27 C 1265 28 1262 28 1261 28 C 1257 27 1252 26 1246 26 C 1226 26 1208 36 1207 49 Z" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="1295.565000" y="81.270000" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px"><tspan x="1295.565000" dy="0.000000">　NTT Com IP-VPN網</tspan><tspan x="1295.565000" dy="18.500000">〔事業者 AS (IP-VPN)〕　</tspan></text></g><g class="X2xlZ2VuZA=="><g class="shape" ><rect x="460.000000" y="1104.000000" width="765.000000" height="121.000000" stroke="#c3ccd6" fill="#ffffff" style="stroke-width:2;" /></g><text x="842.500000" y="1137.000000" fill="#0A0F25" class="text fill-N1" style="text-anchor:middle;font-size:28px">凡例</text></g><g class="c19ocS5uX2hxX3J0MDI= role-router"><g class="shape" ><rect x="404.000000" y="473.000000" width="207.000000" height="114.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="507.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="507.500000" dy="0.000000">hq-rt02</tspan><tspan x="507.500000" dy="17.250000">Cisco ISR4331</tspan><tspan x="507.500000" dy="17.250000">Tunnel0: 172.31.0.1/30</tspan><tspan x="507.500000" dy="17.250000">〔BGP AS 65001〕</tspan></text></g><g class="c19ocS5uX2hxX3J0MDE= role-router"><g class="shape" ><rect x="631.000000" y="473.000000" width="217.000000" height="114.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="739.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="739.500000" dy="0.000000">hq-rt01</tspan><tspan x="739.500000" dy="17.250000">Cisco ISR4331</tspan><tspan x="739.500000" dy="17.250000">Gi0/0/0: 172.16.255.1/30</tspan><tspan x="739.500000" dy="17.250000">〔BGP AS 65001〕</tspan></text></g><g class="c19ocS5uX2hxX3N3MDE= role-l3switch"><g class="shape" ><rect x="534.000000" y="667.000000" width="180.000000" height="109.000000" stroke="#1a56b0" fill="#d2e3fc" style="stroke-width:2;" /></g><text x="624.000000" y="703.000000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="624.000000" dy="0.000000">hq-sw01</tspan><tspan x="624.000000" dy="17.250000">Cisco Catalyst 9300</tspan><tspan x="624.000000" dy="17.250000">Vlan10: 10.1.10.1/24</tspan><tspan x="624.000000" dy="17.250000">Vlan20: 10.1.20.1/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVy node-segment"><g class="shape" ><rect x="62.000000" y="916.000000" width="668.000000" height="138.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="168.000000" y="880.000000" fill="#0b3d38" class="text" style="text-anchor:middle;font-size:24px"><tspan x="168.000000" dy="0.000000">本社サーバ</tspan><tspan x="168.000000" dy="27.500000">VLAN 10 / 10.1.10.0/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfY2xpZW50 node-segment"><g class="shape" ><rect x="750.000000" y="856.000000" width="205.000000" height="82.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="852.500000" y="894.500000" fill="#0b3d38" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="852.500000" dy="0.000000">本社クライアント</tspan><tspan x="852.500000" dy="18.500000">VLAN 20 / 10.1.20.0/24</tspan></text></g><g class="c19vc2subl9vc2tfcnQwMQ== role-router"><g class="shape" ><rect x="1075.000000" y="473.000000" width="217.000000" height="146.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="1183.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1183.500000" dy="0.000000">osk-rt01</tspan><tspan x="1183.500000" dy="16.833333">Cisco ISR1100</tspan><tspan x="1183.500000" dy="16.833333">Gi0/0/0: 172.16.255.5/30</tspan><tspan x="1183.500000" dy="16.833333">Gi0/1/0: 10.2.10.1/24</tspan><tspan x="1183.500000" dy="16.833333">Tunnel0: 172.31.0.2/30</tspan><tspan x="1183.500000" dy="16.833333">〔BGP AS 65002〕</tspan></text></g><g class="c19vc2subl9zZWdfX29za19sYW4= node-segment"><g class="shape" ><rect x="1086.000000" y="689.000000" width="195.000000" height="82.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="1183.500000" y="727.500000" fill="#0b3d38" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1183.500000" dy="0.000000">大阪LAN</tspan><tspan x="1183.500000" dy="18.500000">VLAN 1 / 10.2.10.0/24</tspan></text></g><g class="c19uZ3kubl9uZ3lfcnQwMQ== role-router"><g class="shape" ><rect x="1412.000000" y="473.000000" width="217.000000" height="130.000000" stroke="#1a56b0" fill="#e8f0fe" style="stroke-width:2;" /></g><text x="1520.500000" y="511.500000" fill="#1a2340" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1520.500000" dy="0.000000">ngy-rt01</tspan><tspan x="1520.500000" dy="17.000000">Cisco ISR1100</tspan><tspan x="1520.500000" dy="17.000000">Gi0/0/0: 172.16.255.9/30</tspan><tspan x="1520.500000" dy="17.000000">Gi0/1/0: 10.3.10.1/24</tspan><tspan x="1520.500000" dy="17.000000">〔BGP AS 65003〕</tspan></text></g><g class="c19uZ3kubl9zZWdfX25neV9sYW4= node-segment"><g class="shape" ><rect x="1423.000000" y="673.000000" width="195.000000" height="82.000000" rx="12.000000" stroke="#0f766e" fill="#e2f5f0" style="stroke-width:2;" /></g><text x="1520.500000" y="711.500000" fill="#0b3d38" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="1520.500000" dy="0.000000">名古屋LAN</tspan><tspan x="1520.500000" dy="18.500000">VLAN 1 / 10.3.10.0/24</tspan></text></g><g class="X2xlZ2VuZC5kMA=="><g class="shape" ></g><text x="579.500000" y="1170.000000" fill="#e8710a" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 BGP AS 65001</text></g><g class="X2xlZ2VuZC5kMQ=="><g class="shape" ></g><text x="763.000000" y="1170.000000" fill="#0b8043" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 事業者 AS (IP-VPN)</text></g><g class="X2xlZ2VuZC5kMg=="><g class="shape" ></g><text x="946.500000" y="1170.000000" fill="#8430ce" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 BGP AS 65003</text></g><g class="X2xlZ2VuZC5kMw=="><g class="shape" ></g><text x="1105.500000" y="1170.000000" fill="#00838f" class="text-bold" style="text-anchor:middle;font-size:16px">〔〕 BGP AS 65002</text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVyLm5faHFfc3J2MDE= role-other"><g class="shape" ><rect x="112.000000" y="936.000000" width="176.000000" height="98.000000" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="200.000000" y="974.500000" fill="#202124" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="200.000000" dy="0.000000">hq-srv01</tspan><tspan x="200.000000" dy="17.666667">PowerEdge R760</tspan><tspan x="200.000000" dy="17.666667">eno1: 10.1.10.5/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVyLm5faHFfc3J2MDI= role-other"><g class="shape" ><rect x="308.000000" y="936.000000" width="176.000000" height="98.000000" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="396.000000" y="974.500000" fill="#202124" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="396.000000" dy="0.000000">hq-srv02</tspan><tspan x="396.000000" dy="17.666667">PowerEdge R760</tspan><tspan x="396.000000" dy="17.666667">eno1: 10.1.10.6/24</tspan></text></g><g class="c19ocS5uX3NlZ19faHFfc2VydmVyLm5faHFfc3J2MDM= role-other"><g class="shape" ><rect x="504.000000" y="936.000000" width="176.000000" height="98.000000" stroke="#5f6368" fill="#f1f3f4" style="stroke-width:2;" /></g><text x="592.000000" y="974.500000" fill="#202124" class="text-bold" style="text-anchor:middle;font-size:16px"><tspan x="592.000000" dy="0.000000">hq-srv03</tspan><tspan x="592.000000" dy="17.666667">PowerEdge R760</tspan><tspan x="592.000000" dy="17.666667">eno1: 10.1.10.7/24</tspan></text></g><g class="KG5faW50ZXJuZXQgLS0gc19ocS5uX2hxX3J0MDIpWzBd edge-tunnel"><path d="M 499.000000 123.000000 L 499.000000 468.000000" stroke="#c79be0" fill="none" class="connection" style="stroke-width:10;" mask="url(#d2-1728385802)" /><text x="499.500000" y="301.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">バックアップVPN</text></g><g class="KG5faW50ZXJuZXQgLS0gc19vc2subl9vc2tfcnQwMSlbMF0= edge-tunnel"><path d="M 622.000000 123.000000 L 622.000000 348.000000 S 622.000000 358.000000 632.000000 358.000000 L 1137.333008 358.000000 S 1147.333008 358.000000 1147.333008 368.000000 L 1147.333008 468.000000" stroke="#c79be0" fill="none" class="connection" style="stroke-width:10;" mask="url(#d2-1728385802)" /><text x="822.500000" y="364.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">バックアップVPN</text></g><g class="KG5faXB2cG4gLS0gc19ocS5uX2hxX3J0MDEpWzBd edge-peer-via"><path d="M 1229.995634 118.999995 L 1229.604840 298.000024 S 1229.583008 308.000000 1219.583008 308.000000 L 750.250000 308.000000 S 740.250000 308.000000 740.250000 318.000000 L 740.250000 472.000000" stroke="#188038" fill="none" class="connection" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" mask="url(#d2-1728385802)" /><text x="997.000000" y="314.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">BGP</text><text x="770.000000" y="464.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/0</text></g><g class="KG5faXB2cG4gLS0gc19vc2subl9vc2tfcnQwMSlbMF0= edge-peer-via"><path d="M 1251.001401 119.000000 L 1251.248599 472.000000" stroke="#188038" fill="none" class="connection" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" mask="url(#d2-1728385802)" /><text x="1251.000000" y="301.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">BGP</text><text x="1281.000000" y="464.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/0</text></g><g class="KG5faXB2cG4gLS0gc19uZ3kubl9uZ3lfcnQwMSlbMF0= edge-peer-via"><path d="M 1364.979152 118.999891 L 1364.687250 147.000543 S 1364.583008 157.000000 1374.583008 157.000000 L 1510.500000 157.000000 S 1520.500000 157.000000 1520.500000 167.000000 L 1520.500000 472.000000" stroke="#188038" fill="none" class="connection" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" mask="url(#d2-1728385802)" /><text x="1521.000000" y="223.000000" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">BGP</text><text x="1551.000000" y="464.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/0</text></g><g class="c19ocS4obl9ocV9ydDAxIC0tIG5faHFfc3cwMSlbMF0= edge-lan-cable"><path d="M 654.250000 589.500000 L 654.250000 665.500000" stroke="#4a4a4a" fill="none" class="connection" style="stroke-width:2;" mask="url(#d2-1728385802)" /><text x="683.500000" y="609.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/1</text><text x="683.500000" y="658.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi1/0/1</text></g><g class="c19ocS4obl9ocV9ydDAyIC0tIG5faHFfc3cwMSlbMF0= edge-lan-cable"><path d="M 508.250000 589.500000 L 508.250000 617.500000 S 508.250000 627.500000 518.250000 627.500000 L 584.250000 627.500000 S 594.250000 627.500000 594.250000 637.500000 L 594.250000 665.500000" stroke="#4a4a4a" fill="none" class="connection" style="stroke-width:2;" mask="url(#d2-1728385802)" /><text x="537.500000" y="609.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/0/1</text><text x="624.000000" y="658.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi1/0/2</text></g><g class="c19ocS4obl9ocV9zdzAxIC0tIG5fc2VnX19ocV9zZXJ2ZXIpWzBd edge-segment"><path d="M 594.250000 778.000000 L 594.250000 915.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-1728385802)" /><text x="622.000000" y="798.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Vlan10</text></g><g class="c19ocS4obl9ocV9zdzAxIC0tIG5fc2VnX19ocV9jbGllbnQpWzBd edge-segment"><path d="M 654.250000 778.000000 L 654.250000 806.500000 S 654.250000 816.500000 664.250000 816.500000 L 842.500000 816.500000 S 852.500000 816.500000 852.500000 826.500000 L 852.500000 855.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-1728385802)" /><text x="682.000000" y="798.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Vlan20</text></g><g class="c19vc2suKG5fb3NrX3J0MDEgLS0gbl9zZWdfX29za19sYW4pWzBd edge-segment"><path d="M 1183.500000 621.000000 L 1183.500000 688.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-1728385802)" /><text x="1213.000000" y="641.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/1/0</text></g><g class="c19uZ3kuKG5fbmd5X3J0MDEgLS0gbl9zZWdfX25neV9sYW4pWzBd edge-segment"><path d="M 1520.500000 605.000000 L 1520.500000 672.000000" stroke="#0f766e" fill="none" class="connection" style="stroke-width:1;" mask="url(#d2-1728385802)" /><text x="1550.000000" y="625.000000" fill="#0A0F25" class="text-italic fill-N1" style="text-anchor:middle;font-size:16px">Gi0/1/0</text></g><mask id="d2-1728385802" maskUnits="userSpaceOnUse" x="-93" y="-160" width="1873" height="1486">
 <rect x="-93" y="-160" width="1873" height="1486" fill="white"></rect>
-<rect x="379.000000" y="285.000000" width="184" height="21" fill="black"></rect>
-<rect x="726.000000" y="348.000000" width="184" height="21" fill="black"></rect>
-<rect x="840.000000" y="147.000000" width="32" height="21" fill="black"></rect>
-<rect x="1245.000000" y="257.000000" width="32" height="21" fill="black"></rect>
-<rect x="1505.000000" y="216.000000" width="32" height="21" fill="black"></rect>
+<rect x="426.000000" y="285.000000" width="147" height="21" fill="black"></rect>
+<rect x="749.000000" y="348.000000" width="147" height="21" fill="black"></rect>
+<rect x="981.000000" y="298.000000" width="32" height="21" fill="black"></rect>
+<rect x="1235.000000" y="285.000000" width="32" height="21" fill="black"></rect>
+<rect x="1505.000000" y="207.000000" width="32" height="21" fill="black"></rect>
 </mask></svg></svg>

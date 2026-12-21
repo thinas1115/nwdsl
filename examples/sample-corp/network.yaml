@@ -234,7 +234,7 @@ links:
     endpoints: ["hq-rt02:Tunnel0", "osk-rt01:Tunnel0"]
     via: internet
     encap: ipsec
-    description: IPsec バックアップVPN
+    description: バックアップVPN
 
   # ---- 論理隣接 (IP-VPN上のBGPピア。via で網の雲を通して描く) ----
   - type: logical

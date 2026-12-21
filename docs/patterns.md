@@ -89,7 +89,7 @@ links:
     endpoints: ["hq-rt02:Tunnel0", "osk-rt01:Tunnel0"]
     via: internet
     encap: ipsec
-    description: IPsec バックアップVPN
+    description: バックアップVPN
 ```
 
 トンネルは紫の管で描き、`encap: ipsec` を書くと管に鍵の印が付く。GRE over IPsec (`encap: [gre, ipsec]`) は管が入れ子に、L2TP などの L2 トンネルは緑の管になる (出典: [tunnels](../examples/tunnels/))。回線と同じ図(WAN 概要図など)では別の線を足さず、トンネルが通る回線を管で包み、トンネル名と両端は凡例に出す。

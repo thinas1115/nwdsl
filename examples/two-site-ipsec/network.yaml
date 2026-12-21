@@ -90,7 +90,7 @@ links:
     endpoints: ["tk-rt01:tunnel1", "fk-rt01:tunnel1"]
     via: internet
     encap: ipsec
-    description: IPsec本線 (経路は静的)
+    description: 本線 (経路は静的)
 
 segments:
   - id: tk-lan

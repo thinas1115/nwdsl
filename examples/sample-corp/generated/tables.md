@@ -79,7 +79,7 @@
 | WAN回線 | ngy-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-ngy | - | - | - |
 | WAN回線 | hq-rt02:Gi0/0/0 | internet | cct-inet-hq | - | - | - |
 | WAN回線 | osk-rt01:Gi0/0/1 | internet | cct-inet-osk | - | - | - |
-| トンネル | hq-rt02:Tunnel0 | osk-rt01:Tunnel0 | - | IPsec | - | IPsec バックアップVPN |
+| トンネル | hq-rt02:Tunnel0 | osk-rt01:Tunnel0 | - | IPsec | - | バックアップVPN |
 | 論理隣接 | hq-rt01 | osk-rt01 | - | - | - | BGP |
 | 論理隣接 | hq-rt01 | ngy-rt01 | - | - | - | BGP |
 

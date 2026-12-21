@@ -209,7 +209,7 @@ IP-VPN網・広域Ethernet網・インターネットなど、内部構造を持
 | `speed` | string | - | リンク速度 (lan-cable のみ。例: `1G`, `10G`)。物理図の線ラベルに表示 |
 | `media` | string | - | ケーブル・媒体種別 (lan-cable のみ。例: `UTP Cat6`, `SMF LR`, `DAC`)。物理図の線ラベルに `10G SMF` のように表示 |
 | `vlan` | object | - | スイッチポートの VLAN (lan-cable のみ)。`{mode: trunk, vlans: "10,20", native: 999}` / `{mode: access, vlans: "10"}`。`vlans` は trunk なら許可 VLAN の並び (`10,20,100-110`、全許可は `all`)、access なら VLAN ID 1つ。`native` は trunk のみ。内蔵SVGでは、**物理図はトランクと分かる程度**に、trunk の配線の下側の機器の IF 名の上へ `Trunk` とだけ添える (access は書かない)。VLAN まで書くのは views の `show_vlans: true` を付けた **L2 構成図**で、IF 名に `Trunk VLAN 10,20 / native 999`、`Access VLAN 10` を添える (実務でも許可 VLAN・ネイティブ VLAN は物理図ではなく L2 図やポート設計表に書くため)。横に直結する配線は endpoints の1つめの機器の IF 名の下。L2 構成図では、配線を通す VLAN ごとの色の線を平行に並べ (アクセスはその VLAN の色の1本)、凡例に VLAN 番号とセグメント名を載せる。速度・媒体と LAG の束ね (`Po1 ×2`) は物理図と同じに描く (横向きの LAG のトランクは `Po1 ×2 Trunk VLAN …` と LAG 名に並べる)。L3 スイッチなどの SVI (配線の無い IF でセグメントに属するもの) は箱に `Vlan10: 10.1.10.2/24` のように出す。許可 VLAN が `all` や 7 つ以上のときは色分けせず文字だけにする。`nwdsl tables` の接続一覧に VLAN 列が加わる (vlan を書いた構成のみ)。D2/Mermaid は凍結しているため描かない |
-| `encap` | string / list | - | トンネルのカプセル化 (tunnel のみ)。`gre` / `ipsec` / `l2tp` / `l2tpv3` / `pptp` / `l2f`。重ねるときは内側から順に書く (`[gre, ipsec]` = GRE over IPsec、`[l2tp, ipsec]` = L2TP over IPsec)。内蔵SVGの管の描き分けと、`nwdsl tables` の接続一覧のカプセル化列 (encap を書いた構成のみ) に使う (下記「トンネルの種類」) |
+| `encap` | string / list | tunnel は ✓ | トンネルのカプセル化 (**tunnel では必須、他typeでは指定不可**)。`gre` / `ipsec` / `l2tp` / `l2tpv3` / `pptp` / `l2f`。重ねるときは内側から順に書く (`[gre, ipsec]` = GRE over IPsec、`[l2tp, ipsec]` = L2TP over IPsec)。内蔵SVGの管の描き分けと、`nwdsl tables` の接続一覧のカプセル化列 (encap を書いた構成のみ) に使う (下記「トンネルの種類」) |
 | `description` | string | - | 補足 (tunnel では図の線ラベル、logical ではネイバー関係の両矢印のラベルになる) |
 
 LAG・速度・媒体・VLAN の図の例 ([YAML](reference/links/network.yaml)):
@@ -253,7 +253,7 @@ logical (`via`) と tunnel の図の例 ([YAML](reference/overlay/network.yaml))
 | 緑の管 | L2 のフレーム (PPP / Ethernet) を運ぶトンネル | `l2tp`、`l2tpv3`、`pptp`、`l2f` |
 | 鍵の印 | IPsec で暗号化している | `ipsec` を含むもの。管の機器側の端の近くに付ける |
 
-凡例には、回線と同じ図ではトンネルごとに名前と両端と種類 (名前に種類が書いてあれば省く) を、論理図では管の種類ごとに1行を載せる。`encap` を書かないトンネルは従来どおり紫の管1層。種類の違うトンネルが同じ回線を通るとき、その回線の管は種類を描き分けず紫の管1層にする (種類は凡例で分かる)。D2/Mermaid は凍結しているため描き分けない。
+`encap` は tunnel では必須 (無いと `link.encap-required` のエラー)。トンネルの種類を線のラベル (`description`) に書く運用に頼らず、YAML に必ず種類が入り、図に必ず出るようにするため。`description` には種類ではなく用途 (「本線」「バックアップVPN」など) を書く。凡例には、回線と同じ図ではトンネルごとに名前と両端と種類 (名前に種類が書いてあれば省く) を、論理図では管の種類ごとに1行を載せる。種類の違うトンネルが同じ回線を通るとき、その回線の管は種類を描き分けず紫の管1層にする (種類は凡例で分かる)。D2/Mermaid は凍結しているため描き分けない。
 
 図の例 ([YAML](../examples/tunnels/network.yaml)):
 
@@ -498,6 +498,7 @@ YAML の構文とスキーマ違反 (未定義のフィールド、型、IP ア�
 | `link.phys-attr-forbidden` | error | `speed` / `media` / `lag` を lan-cable 以外に書いた |
 | `link.vlan-forbidden` | error | `vlan` を lan-cable 以外に書いた |
 | `link.via-forbidden` | error | `via` を logical / tunnel 以外に書いた |
+| `link.encap-required` | error | tunnel に `encap` (トンネルの種類) を書いていない |
 | `link.port-reuse` | error | 同じ物理ポートを複数の配線・回線が使っている (無線 IF は対象外) |
 | `circuit.multi-use` | error | 1つの回線契約を複数の link が参照している (1契約 = 1結線) |
 | `fhrp.vip-subnet` | error | 仮想IP が IF のサブネットに含まれない |

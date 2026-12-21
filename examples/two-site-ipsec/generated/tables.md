@@ -46,7 +46,7 @@
 | 構内配線 | fk-rt01:lan1 | fk-sw01:port1 | - | - | - | - |
 | WAN回線 | tk-rt01:lan2 | internet | cct-tk | - | - | - |
 | WAN回線 | fk-rt01:lan2 | internet | cct-fk | - | - | - |
-| トンネル | tk-rt01:tunnel1 | fk-rt01:tunnel1 | - | IPsec | - | IPsec本線 (経路は静的) |
+| トンネル | tk-rt01:tunnel1 | fk-rt01:tunnel1 | - | IPsec | - | 本線 (経路は静的) |
 
 ## セグメント一覧
 

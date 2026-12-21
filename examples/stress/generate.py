@@ -83,7 +83,7 @@ for i in range(1, 13):
         b.cable(f"{sid}-rt02", f"{sid}-sw01")
         b.wan(f"{sid}-rt02", "inet", f"cct-i{i:02d}", service="フレッツ光")
 for i in range(2, 7):  # ハブ(s01)から各インターネット拠点へIPsec
-    doc["links"].append({"type": "tunnel",
+    doc["links"].append({"type": "tunnel", "encap": "ipsec",
                          "endpoints": ["s01-rt02", f"s{i:02d}-rt02"],
                          "description": f"IPsec s01-s{i:02d}"})
 for i in range(2, 13):  # BGP ハブ&スポーク
