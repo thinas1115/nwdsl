@@ -65,23 +65,23 @@
 
 ## 接続一覧
 
-| 種別 | 端点1 | 端点2 | 回線 | ドメイン | 備考 |
-|---|---|---|---|---|---|
-| 構内配線 | hq-rt01:Gi0/0/1 | hq-sw01:Gi1/0/1 | - | - | - |
-| 構内配線 | hq-rt02:Gi0/0/1 | hq-sw01:Gi1/0/2 | - | - | - |
-| 構内配線 | osk-rt01:Gi0/1/0 | osk-sw01:Gi1/0/1 | - | - | - |
-| 構内配線 | ngy-rt01:Gi0/1/0 | ngy-sw01:Gi1/0/1 | - | - | - |
-| 構内配線 | hq-sw01:Gi1/0/3 | hq-srv01:eno1 | - | - | - |
-| 構内配線 | hq-sw01:Gi1/0/4 | hq-srv02:eno1 | - | - | - |
-| 構内配線 | hq-sw01:Gi1/0/5 | hq-srv03:eno1 | - | - | - |
-| WAN回線 | hq-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-hq | - | - |
-| WAN回線 | osk-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-osk | - | - |
-| WAN回線 | ngy-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-ngy | - | - |
-| WAN回線 | hq-rt02:Gi0/0/0 | internet | cct-inet-hq | - | - |
-| WAN回線 | osk-rt01:Gi0/0/1 | internet | cct-inet-osk | - | - |
-| トンネル | hq-rt02:Tunnel0 | osk-rt01:Tunnel0 | - | - | IPsec バックアップVPN |
-| 論理隣接 | hq-rt01 | osk-rt01 | - | - | BGP |
-| 論理隣接 | hq-rt01 | ngy-rt01 | - | - | BGP |
+| 種別 | 端点1 | 端点2 | 回線 | カプセル化 | ドメイン | 備考 |
+|---|---|---|---|---|---|---|
+| 構内配線 | hq-rt01:Gi0/0/1 | hq-sw01:Gi1/0/1 | - | - | - | - |
+| 構内配線 | hq-rt02:Gi0/0/1 | hq-sw01:Gi1/0/2 | - | - | - | - |
+| 構内配線 | osk-rt01:Gi0/1/0 | osk-sw01:Gi1/0/1 | - | - | - | - |
+| 構内配線 | ngy-rt01:Gi0/1/0 | ngy-sw01:Gi1/0/1 | - | - | - | - |
+| 構内配線 | hq-sw01:Gi1/0/3 | hq-srv01:eno1 | - | - | - | - |
+| 構内配線 | hq-sw01:Gi1/0/4 | hq-srv02:eno1 | - | - | - | - |
+| 構内配線 | hq-sw01:Gi1/0/5 | hq-srv03:eno1 | - | - | - | - |
+| WAN回線 | hq-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-hq | - | - | - |
+| WAN回線 | osk-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-osk | - | - | - |
+| WAN回線 | ngy-rt01:Gi0/0/0 | ipvpn | cct-ipvpn-ngy | - | - | - |
+| WAN回線 | hq-rt02:Gi0/0/0 | internet | cct-inet-hq | - | - | - |
+| WAN回線 | osk-rt01:Gi0/0/1 | internet | cct-inet-osk | - | - | - |
+| トンネル | hq-rt02:Tunnel0 | osk-rt01:Tunnel0 | - | IPsec | - | IPsec バックアップVPN |
+| 論理隣接 | hq-rt01 | osk-rt01 | - | - | - | BGP |
+| 論理隣接 | hq-rt01 | ngy-rt01 | - | - | - | BGP |
 
 ## セグメント一覧
 

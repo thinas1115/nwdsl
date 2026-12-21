@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from .model import ENCAP_NAMES, L2_ENCAPS, encap_name
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
 from .svg_layout import (ICON_W, NOTE_LINE_H, PORT_LINE_H, Placed, RoutedEdge, has_role_icon, layout_view,
                          nat_tag, port_text_w, text_w)
@@ -396,13 +397,89 @@ TUBE_FILL = "#f1e4f7"    # 管の中
 TUBE_W = 13.0
 
 
-def _tube_svg(points: list[tuple[float, float]], opacity: float) -> list[str]:
-    """トンネルの「管」: 縁取りした太い帯。回線の上を通るときは回線の線を中に通す。"""
+TUBE_L2_COLOR = "#00796b"  # L2 トンネル (L2TP / PPTP 等。フレームを運ぶ) の管の縁
+TUBE_L2_FILL = "#d3eee8"
+TUBE_LAYER_STEP = 8.0      # カプセル化を重ねた管の、1層ごとの太さの差
+LOCK_COLOR = "#7b1fa2"
+
+
+def _tube_layers(encap: tuple[str, ...] | list[str]) -> list[tuple[float, str, str]]:
+    """管の層 (太さ, 縁の色, 中の色) を外側から。カプセル化1つにつき1層 (GRE over IPsec は
+    IPsec の管の中に GRE の管)。L2 トンネルは緑、IP を運ぶトンネル (GRE / IPsec) は紫。"""
+    layers = list(encap) or ["?"]
+    out = []
+    for i, e in enumerate(reversed(layers)):
+        w = TUBE_W + TUBE_LAYER_STEP * (len(layers) - 1 - i)
+        l2 = e in L2_ENCAPS
+        out.append((w, TUBE_L2_COLOR if l2 else TUBE_COLOR, TUBE_L2_FILL if l2 else TUBE_FILL))
+    return out
+
+
+def _tube_svg(points: list[tuple[float, float]], opacity: float,
+              encap: tuple[str, ...] | list[str] = ()) -> list[str]:
+    """トンネルの「管」: 縁取りした太い帯。回線の上を通るときは回線の線を中に通す。
+    カプセル化を重ねたトンネルは管を入れ子にする。"""
     pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    return [f'<polyline points="{pts}" fill="none" stroke="{TUBE_COLOR}" '
-            f'stroke-width="{TUBE_W}" stroke-linejoin="round" opacity="{opacity}"/>',
-            f'<polyline points="{pts}" fill="none" stroke="{TUBE_FILL}" '
-            f'stroke-width="{TUBE_W - 3.2}" stroke-linejoin="round" opacity="{opacity}"/>']
+    parts = []
+    for w, edge, fill in _tube_layers(encap):
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="{edge}" '
+                     f'stroke-width="{w}" stroke-linejoin="round" opacity="{opacity}"/>')
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="{fill}" '
+                     f'stroke-width="{w - 3.2}" stroke-linejoin="round" opacity="{opacity}"/>')
+    return parts
+
+
+def _lock_svg(cx: float, cy: float, opacity: float = 1.0, scale: float = 1.0) -> list[str]:
+    """暗号化 (IPsec) の鍵の印。管の上に白抜きで重ねる。"""
+    w, h = 10.0 * scale, 8.0 * scale
+    x, y = cx - w / 2, cy - h / 2 + 2.0 * scale
+    r = 3.0 * scale
+    return [f'<g class="tunnel-lock" opacity="{opacity}">'
+            f'<path d="M{cx - r:.1f},{y + 0.5:.1f} v{-2.2 * scale:.1f} a{r:.1f},{r:.1f} 0 0 1 {2 * r:.1f},0 '
+            f'v{2.2 * scale:.1f}" fill="none" stroke="#ffffff" stroke-width="{4.2 * scale:.1f}"/>'
+            f'<path d="M{cx - r:.1f},{y + 0.5:.1f} v{-2.2 * scale:.1f} a{r:.1f},{r:.1f} 0 0 1 {2 * r:.1f},0 '
+            f'v{2.2 * scale:.1f}" fill="none" stroke="{LOCK_COLOR}" stroke-width="{1.6 * scale:.1f}"/>'
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{1.5 * scale:.1f}" '
+            f'fill="{LOCK_COLOR}" stroke="#ffffff" stroke-width="{1.2 * scale:.1f}"/>'
+            f'<circle cx="{cx:.1f}" cy="{y + h * 0.45:.1f}" r="{1.1 * scale:.1f}" fill="#ffffff"/></g>']
+
+
+def _point_at(points: list[tuple[float, float]], frac: float) -> tuple[float, float]:
+    segs = [(a, b, ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5) for a, b in zip(points, points[1:])]
+    total = sum(s[2] for s in segs) or 1.0
+    d = total * frac
+    for a, b, ln in segs:
+        if d <= ln or (a, b, ln) == segs[-1]:
+            t = d / ln if ln else 0.0
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        d -= ln
+    return points[-1]
+
+
+def _lock_pos(r: RoutedEdge, taken: list[tuple[float, float, float, float]],
+              end_at_dst: bool) -> tuple[float, float] | None:
+    """鍵の印の位置: 管の機器 (拠点) 側の端の近くで、番号札・線ラベル・IF 名・ほかの印と
+    重ならない所。網の近くは管が集まって、どの管の印か分からなくなるので避ける。"""
+    if len(r.points) < 2:
+        return None
+    total = sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(r.points, r.points[1:]))
+    if total < 30:
+        return None
+    boxes = list(taken)
+    if r.badge:
+        boxes.append((r.badge[0] - 12, r.badge[1] - 12, 24, 24))
+    if r.label_box:
+        boxes.append(r.label_box)
+    for pl in (r.src_port_label, r.dst_port_label):
+        if pl:
+            boxes.append((pl[0] - 2, pl[1] - 16, text_w(pl[2], 10.5) + 8, 32))
+    fracs = [min(d / total, 0.5) for d in (34, 56, 80, 110, 145)] + [0.5, 0.65, 0.8]
+    for frac in fracs:
+        x, y = _point_at(r.points, 1.0 - frac if end_at_dst else frac)
+        if all(not (x + 9 > bx and x - 9 < bx + bw and y + 11 > by and y - 11 < by + bh)
+               for bx, by, bw, bh in boxes):
+            return x, y
+    return None
 
 
 VLAN_PALETTE = ["#1a73e8", "#e8710a", "#0b8043", "#a142f4", "#d93025", "#00838f",
@@ -464,7 +541,7 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
             'dur="1.2s" repeatCount="indefinite"/>') if animated else ""
     parts: list[str] = []
     if tube and not skip_tube:
-        parts.extend(_tube_svg(r.points, opacity))
+        parts.extend(_tube_svg(r.points, opacity, r.edge.encap))
     if vmap and r.edge.vlans and r.edge.emphasis is None and len(r.points) >= 2:
         parts.extend(_vlan_stripes(r, vmap, opacity))
     elif r.edge.type != "tunnel" or r.edge.emphasis in ("path", "failed", "affected", "disabled"):
@@ -1023,7 +1100,9 @@ def _notes(layout, dmap: dict[str, str]) -> list[str]:
         dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
         parts.extend(_badge_svg(x + 9, cy, n, color))
         if r.edge.tunnels or r.edge.type == "tunnel":
-            parts.extend(_tube_svg([(x + 24, cy), (x + 52, cy)], 1.0))
+            parts.extend(_tube_svg([(x + 24, cy), (x + 52, cy)], 1.0, r.edge.encap))
+            if "ipsec" in r.edge.encap:
+                parts.extend(_lock_svg(x + 38, cy, 1.0, 0.8))
         if r.edge.type != "tunnel":
             parts.append(f'<line x1="{x + 24:.1f}" y1="{cy:.1f}" x2="{x + 52:.1f}" y2="{cy:.1f}" '
                          f'stroke="{color}" stroke-width="{min(width, 3.0)}"{dash_attr}/>')
@@ -1140,9 +1219,28 @@ def _legend_names(graph: RenderGraph) -> list[str]:
     if (graph.failure_points or any(n.emphasis == "failed" for n in graph.nodes)
             or any(e.emphasis == "failed" for e in graph.edges)):
         static.append(FAIL_LEGEND)
-    return ([graph.domains[d] for d in sorted(graph.domains)] + list(graph.tunnels)
+    return ([graph.domains[d] for d in sorted(graph.domains)] + [t for t, _ in _tunnel_legend(graph)]
             + [graph.vlans[v] for v in sorted(graph.vlans)] + static
             + [ROLE_NAMES[r] for r in _legend_roles(graph)])
+
+
+def _tunnel_legend(graph: RenderGraph) -> list[tuple[str, tuple[str, ...]]]:
+    """凡例のトンネルの行 (文字, カプセル化)。回線を管で包む図はトンネルごと (名前と両端、
+    名前に種類が無ければ種類を添える)。論理図は線に名前があるので、管の種類ごとに1行。"""
+    if graph.tunnels:
+        out = []
+        for text, encap in zip(graph.tunnels, graph.tunnel_encaps or [()] * len(graph.tunnels)):
+            kind = encap_name(encap) if encap else ""
+            name = text.split("：")[0]
+            if kind and not all(ENCAP_NAMES[e].lower() in name.lower() for e in encap):
+                text += f"（{kind}）"
+            out.append((text, encap))
+        return out
+    kinds: list[tuple[str, ...]] = []
+    for e in graph.edges:
+        if e.type == "tunnel" and e.encap and e.encap not in kinds:
+            kinds.append(e.encap)
+    return [(f"{encap_name(k)} トンネル", k) for k in kinds]
 
 
 def _legend_roles(graph: RenderGraph) -> list[str]:
@@ -1216,14 +1314,17 @@ def _legend(graph: RenderGraph, layout, dmap: dict[str, str], bottom: float = 0.
                          f'stroke-opacity="0.5"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(graph.domains[dom])}</text>')
-    for j, name in enumerate(graph.tunnels):
+    tunnel_rows = _tunnel_legend(graph)
+    for j, (name, encap) in enumerate(tunnel_rows):
         x, ly = slots[len(graph.domains) + j]
-        parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0))
+        parts.extend(_tube_svg([(x + 12, ly - 4), (x + 40, ly - 4)], 1.0, encap))
+        if "ipsec" in encap:
+            parts.extend(_lock_svg(x + 26, ly - 4, 1.0, 0.8))
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
                      f'fill="#1e293b">{_esc(name)}</text>')
     vmap = vlan_colors(graph)
     for k, v in enumerate(sorted(graph.vlans)):
-        x, ly = slots[len(graph.domains) + len(graph.tunnels) + k]
+        x, ly = slots[len(graph.domains) + len(tunnel_rows) + k]
         parts.append(f'<line x1="{x + 12:.1f}" y1="{ly - 4:.1f}" x2="{x + 40:.1f}" '
                      f'y2="{ly - 4:.1f}" stroke="{vmap[v]}" stroke-width="2.6"/>')
         parts.append(f'<text x="{x + 48:.1f}" y="{ly:.1f}" font-size="12.5" '
@@ -1306,9 +1407,19 @@ def render_svg(graph: RenderGraph) -> str:
     for r in layout.routed:
         if r.edge.type == "tunnel" or r.edge.tunnels:
             _, _, _, opacity, _ = _edge_attrs(r.edge, dmap)
-            edge_parts.extend(_tube_svg(r.points, opacity))
+            edge_parts.extend(_tube_svg(r.points, opacity, r.edge.encap))
     for r in sorted(layout.routed, key=lambda r: 1 if r.edge.emphasis == "path" else 0):
         edge_parts.extend(_edge_svg(r, marker_ids, dmap, skip_tube=True, vmap=vmap))
+    # IPsec の管には鍵の印 (線の上、ラベル・番号札を避けた所)
+    locks: list[tuple[float, float, float, float]] = []
+    cloud_ids = {n.id for n in graph.nodes if n.kind == "cloud"}
+    for r in layout.routed:
+        if (r.edge.type == "tunnel" or r.edge.tunnels) and "ipsec" in r.edge.encap:
+            pos = _lock_pos(r, locks, end_at_dst=r.edge.src in cloud_ids)
+            if pos:
+                _, _, _, opacity, _ = _edge_attrs(r.edge, dmap)
+                edge_parts.extend(_lock_svg(pos[0], pos[1], opacity, 1.25))
+                locks.append((pos[0] - 10, pos[1] - 12, 20, 24))
     parts.extend(edge_parts)
     parts.extend(site_label_parts)
     parts.extend(band_label_parts)  # 帯のドメイン名は線の上・機器の下

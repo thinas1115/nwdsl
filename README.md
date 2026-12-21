@@ -94,7 +94,7 @@ FW のセキュリティゾーンは、見せたいときにだけ作る別の�
 
 ### WAN 概要図とトンネル
 
-拠点を 1 つの箱に畳み、拠点間の回線だけを残す。IPsec などのトンネルは、通っている回線を紫の管で包んで示す。
+拠点を 1 つの箱に畳み、拠点間の回線だけを残す。IPsec などのトンネルは、通っている回線を紫の管で包んで示す。`links[].encap` に種類を書くと、IPsec は鍵の印、GRE over IPsec は入れ子の管、L2TP・PPTP などの L2 トンネルは緑の管で描き分ける（[tunnels](examples/tunnels/)）。
 
 書き方: ビューに `collapse_sites: true`、`links[].type: tunnel`　出典: [sample-corp](examples/sample-corp/)
 

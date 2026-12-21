@@ -133,6 +133,7 @@ links:
   - type: tunnel
     endpoints: ["dc-fw01:tunnel.aws", "aws-vgw01:vpn1"]
     via: internet
+    encap: ipsec
     description: Site-to-Site VPN (DX障害時のバックアップ)
   # 論理隣接
   - {type: logical, endpoints: ["hq-rt01", "dc-rt01"], via: wide-ether, domain: ospf-wan}

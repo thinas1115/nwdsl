@@ -1,0 +1,138 @@
+# tunnels: トンネルの種類 (links[].encap) の描き分け
+#   GRE / IPsec / GRE over IPsec / L2TPv3 (拠点間の L2 延伸) / L2TP over IPsec・PPTP (リモートアクセス)
+nwdsl: "0.1"
+
+network:
+  name: tunnels
+  description: 本社を中心に、種類の違うトンネルで拠点・データセンター・在宅端末をつなぐ構成
+
+sites:
+  - {id: hq, name: 本社}
+  - {id: osk, name: 大阪支店}
+  - {id: fk, name: 福岡営業所}
+  - {id: dc, name: データセンター}
+  - {id: home, name: 在宅勤務}
+  - {id: trip, name: 出張先}
+
+devices:
+  - id: hq-rt01
+    site: hq
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, description: インターネット}
+      - {name: Gi0/0/1, description: IP-VPN}
+      - {name: Gi0/0/2, ipv4: 10.0.0.1/24, segment: hq-lan}
+      - {name: Tunnel1, description: 大阪向け GRE over IPsec, ipv4: 172.31.1.1/30}
+      - {name: Tunnel2, description: 福岡向け IPsec (VTI), ipv4: 172.31.2.1/30}
+      - {name: Tunnel3, description: DC 向け GRE, ipv4: 172.31.3.1/30}
+      - {name: Virtual-Template1, description: リモートアクセス (L2TP over IPsec / PPTP)}
+  - id: hq-rt02
+    site: hq
+    role: router
+    platform: Cisco ASR1001-X
+    interfaces:
+      - {name: Te0/0/0, description: 広域Ethernet}
+      - {name: Gi0/0/1, description: 本社 L2 延伸 (xconnect)}
+  - id: osk-rt01
+    site: osk
+    role: router
+    platform: Cisco C8200
+    interfaces:
+      - {name: Gi0/0/0, description: インターネット}
+      - {name: Gi0/0/1, ipv4: 10.1.0.1/24, segment: osk-lan}
+      - {name: Tunnel1, description: 本社向け GRE over IPsec, ipv4: 172.31.1.2/30}
+  - id: fk-rt01
+    site: fk
+    role: router
+    platform: Yamaha RTX830
+    interfaces:
+      - {name: lan2, description: インターネット}
+      - {name: lan1, ipv4: 10.2.0.1/24, segment: fk-lan}
+      - {name: tunnel1, description: 本社向け IPsec, ipv4: 172.31.2.2/30}
+  - id: dc-rt01
+    site: dc
+    role: router
+    platform: Cisco ASR1001-X
+    interfaces:
+      - {name: Gi0/0/0, description: IP-VPN}
+      - {name: Te0/0/1, description: 広域Ethernet}
+      - {name: Gi0/0/2, ipv4: 10.9.0.1/24, segment: dc-lan}
+      - {name: Tunnel3, description: 本社向け GRE, ipv4: 172.31.3.2/30}
+  - id: home-pc01
+    site: home
+    role: client
+    platform: Windows 11
+    interfaces:
+      - {name: VPN, description: L2TP/IPsec 接続}
+  - id: trip-pc01
+    site: trip
+    role: client
+    platform: Windows 10 (旧端末)
+    interfaces:
+      - {name: VPN, description: PPTP 接続}
+
+clouds:
+  - {id: internet, name: インターネット, kind: internet}
+  - {id: ipvpn, name: IP-VPN網, kind: wan}
+  - {id: wide-ether, name: 広域Ethernet網, kind: wan}
+
+circuits:
+  - {id: c-inet-hq, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+  - {id: c-inet-osk, provider: ISP-A, service: 光インターネット, bandwidth: 1G}
+  - {id: c-inet-fk, provider: ISP-B, service: フレッツ光, bandwidth: 1G}
+  - {id: c-vpn-hq, provider: キャリアA, service: IP-VPN, bandwidth: 100M}
+  - {id: c-vpn-dc, provider: キャリアA, service: IP-VPN, bandwidth: 1G}
+  - {id: c-we-hq, provider: キャリアB, service: 広域Ethernet, bandwidth: 10G}
+  - {id: c-we-dc, provider: キャリアB, service: 広域Ethernet, bandwidth: 10G}
+
+links:
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/0", "internet"], circuit: c-inet-hq}
+  - {type: wan-circuit, endpoints: ["osk-rt01:Gi0/0/0", "internet"], circuit: c-inet-osk}
+  - {type: wan-circuit, endpoints: ["fk-rt01:lan2", "internet"], circuit: c-inet-fk}
+  - {type: wan-circuit, endpoints: ["hq-rt01:Gi0/0/1", "ipvpn"], circuit: c-vpn-hq}
+  - {type: wan-circuit, endpoints: ["dc-rt01:Gi0/0/0", "ipvpn"], circuit: c-vpn-dc}
+  - {type: wan-circuit, endpoints: ["hq-rt02:Te0/0/0", "wide-ether"], circuit: c-we-hq}
+  - {type: wan-circuit, endpoints: ["dc-rt01:Te0/0/1", "wide-ether"], circuit: c-we-dc}
+
+  # ---- トンネル (encap は内側から順に書く) ----
+  - type: tunnel
+    endpoints: ["hq-rt01:Tunnel1", "osk-rt01:Tunnel1"]
+    via: internet
+    encap: [gre, ipsec]
+    description: 大阪 VPN (OSPF を通す)
+  - type: tunnel
+    endpoints: ["hq-rt01:Tunnel2", "fk-rt01:tunnel1"]
+    via: internet
+    encap: ipsec
+    description: 福岡 VPN
+  - type: tunnel
+    endpoints: ["hq-rt01:Tunnel3", "dc-rt01:Tunnel3"]
+    via: ipvpn
+    encap: gre
+    description: DC マルチキャスト用
+  - type: tunnel
+    endpoints: ["hq-rt02:Gi0/0/1", "dc-rt01:Te0/0/1"]
+    via: wide-ether
+    encap: l2tpv3
+    description: サーバ VLAN の L2 延伸
+  - type: tunnel
+    endpoints: ["home-pc01:VPN", "hq-rt01:Virtual-Template1"]
+    via: internet
+    encap: [l2tp, ipsec]
+    description: 在宅リモートアクセス
+  - type: tunnel
+    endpoints: ["trip-pc01:VPN", "hq-rt01:Virtual-Template1"]
+    via: internet
+    encap: pptp
+    description: 旧リモートアクセス (廃止予定)
+
+segments:
+  - {id: hq-lan, site: hq, name: 本社LAN, vlan: 10, ipv4: 10.0.0.0/24}
+  - {id: osk-lan, site: osk, name: 大阪LAN, vlan: 10, ipv4: 10.1.0.0/24}
+  - {id: fk-lan, site: fk, name: 福岡LAN, vlan: 1, ipv4: 10.2.0.0/24}
+  - {id: dc-lan, site: dc, name: DCサーバ, vlan: 100, ipv4: 10.9.0.0/24}
+
+views:
+  - {id: overview, title: WAN 概要図, layers: [wan-circuit, tunnel], collapse_sites: true}
+  - {id: logical, title: 論理構成図, layers: [logical, tunnel]}
