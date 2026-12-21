@@ -17,7 +17,7 @@
 ## Q&A
 
 **Q. 図が崩れる/重なるときは?**
-内蔵SVG (既定) は重なりゼロを機械検証しているので、重なりが出たらバグとして報告してほしい。読みにくいだけならビューを分ける (`collapse_sites` / `include_sites`)。D2 / Mermaid は簡易出力で、新しい表現 (管・範囲など) には追従しない ([ADR-0010](adr/0010-builtin-svg-canonical.md))。
+内蔵SVG (既定) は重なりゼロを機械検証しているので、重なりが出たらバグとして報告してほしい。読みにくいだけならビューを分ける (`collapse_sites` / `include_sites`)。D2 / Mermaid は簡易出力で、新しい表現 (管・範囲など) には追従しない。
 
 **Q. D2バイナリはどこから?** (D2 の簡易出力を SVG にしたい場合だけ必要)
 Windowsは `.\scripts\install_d2.ps1` を実行すると [GitHub Releases](https://github.com/terrastruct/d2/releases) から `.tools/` に取得され自動検出される(`.tools/` は`.gitignore`対象なのでclone後に各自実行が必要)。手動で入れる場合はtar.gzを展開してPATHへ、またはリポジトリの `.tools/` に置いても自動検出される。図は内蔵SVGエンジンが描くので、通常は不要。
@@ -38,7 +38,7 @@ Mermaid描画はCDN (jsdelivr) から mermaid.js を取得するためオフラ�
 Docsビューア右上の「.md をコピー」でリファレンス等の原文を取得してプロンプトに貼る。加えて `nwdsl schema -o nwdsl.schema.json` のJSON Schemaを渡すと構文ミスが減る。書かせた後は必ず `nwdsl validate --strict` を通すこと。Claude Code などのエージェントには [Agent Skill](../skills/nwdsl/SKILL.md) を入れておくと、書き方と確認の手順をまとめて渡せる。
 
 **Q. 経路 (paths) は自動計算できないの?**
-しない (設計判断、ADR-0006)。設計書に書くべきは「意図した経路」であり、明示+バリデータ検証が正。実機からのas-built取得は将来のAWX連携スコープ。
+しない (設計判断)。設計書に書くべきは「意図した経路」であり、明示+バリデータ検証が正。実機からのas-built取得は将来のAWX連携スコープ。
 
 **Q. 表の「接続先」「収容先」はどこから来る?**
 links からの逆引き導出。手入力ではないので図と表が食い違うことは構造的にない。

@@ -127,13 +127,11 @@ def _doc_list() -> list[dict[str, str]]:
     if not docs:
         return []
     entries: list[dict[str, str]] = []
-    for pattern in ("*.md", "adr/*.md"):
-        for path in sorted(docs.glob(pattern)):
-            rel = path.relative_to(docs).as_posix()
-            entries.append({"name": rel, "title": _doc_title(path)})
+    # 利用者向けのガイドだけを出す (docs/adr/ は開発者向けなので出さない)
+    for path in sorted(docs.glob("*.md")):
+        entries.append({"name": path.name, "title": _doc_title(path)})
     guide_rank = {name: i for i, name in enumerate(_DOC_ORDER)}
-    entries.sort(key=lambda e: (e["name"].startswith("adr/"),
-                                guide_rank.get(e["name"], 99), e["name"]))
+    entries.sort(key=lambda e: (guide_rank.get(e["name"], 99), e["name"]))
     return entries
 
 

@@ -138,10 +138,13 @@
   /* ---- Docs ビューア ---- */
   #docs-overlay { position: fixed; inset: 0; background: rgba(9,17,34,.6); display: none;
                   backdrop-filter: blur(2px); }
-  #docs-panel { position: absolute; top: 3.5%; left: 7%; right: 7%; bottom: 3.5%;
+  /* 本文は読みやすい行長に収めたいので、パネル自体をその幅にして中央に置く
+     (本文側を max-width で止めると、広い画面で右に大きな空きが残る) */
+  #docs-panel { position: absolute; top: 3.5%; bottom: 3.5%; left: 50%; transform: translateX(-50%);
+                width: min(1160px, 96vw);
                 background: #fff; border-radius: 14px; display: flex; overflow: hidden;
                 box-shadow: 0 24px 80px rgba(9,17,34,.45); }
-  #docs-nav { width: 270px; border-right: 1px solid var(--line); overflow-y: auto;
+  #docs-nav { width: 240px; border-right: 1px solid var(--line); overflow-y: auto;
               padding: 18px 14px; background: #f7f9fd; flex-shrink: 0; }
   #docs-nav h3 { font-size: 11px; color: var(--faint); margin: 18px 6px 6px;
                  text-transform: uppercase; letter-spacing: .8px; }
@@ -150,7 +153,7 @@
                 text-decoration: none; border-radius: 7px; cursor: pointer; margin-bottom: 1px; }
   #docs-nav a:hover { background: #e9eef8; }
   #docs-nav a.active { background: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
-  #docs-body { flex: 1; overflow-y: auto; padding: 30px 44px 60px; }
+  #docs-body { flex: 1; max-width: none; overflow-y: auto; padding: 26px 36px 60px; }
   #docs-close { position: absolute; top: 12px; right: 14px; font-size: 15px; cursor: pointer;
                 background: #f1f4f9; border: 1px solid var(--line); border-radius: 99px;
                 width: 32px; height: 32px; color: var(--muted); }
@@ -536,12 +539,8 @@ async function openDocs(name) {
   overlay.style.display = "block";
   const list = (await api("/api/docs")).docs;
   const nav = $("docs-nav");
-  const top = list.filter((d) => !d.name.startsWith("adr/"));
-  const adr = list.filter((d) => d.name.startsWith("adr/"));
   nav.innerHTML = "<h3>ガイド</h3>" +
-    top.map((d) => `<a data-name="${d.name}">${esc(d.title)}</a>`).join("") +
-    "<h3>設計判断記録 (ADR)</h3>" +
-    adr.map((d) => `<a data-name="${d.name}">${esc(d.title)}</a>`).join("");
+    list.map((d) => `<a data-name="${d.name}">${esc(d.title)}</a>`).join("");
   nav.querySelectorAll("a").forEach((a) =>
     a.addEventListener("click", () => showDoc(a.dataset.name)));
   showDoc(name || (list[0] && list[0].name));

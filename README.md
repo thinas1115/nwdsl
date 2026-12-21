@@ -279,7 +279,6 @@ playground のサンプル選択にも同じものが並ぶ。
 - [実務パターン集](docs/patterns.md) — 冗長構成・網接続・専用線・DMZ・OSPF エリアなどの書き方
 - [FAQ](docs/faq.md) — エラーの対処とよくある質問
 - [Agent Skill](skills/nwdsl/SKILL.md) — AI エージェントに network.yaml を書かせるときに使う。Claude Code なら `skills/nwdsl` を `.claude/skills/` にコピーする
-- [設計判断記録(ADR)](docs/adr/)
 
 ---
 
@@ -289,7 +288,7 @@ playground のサンプル選択にも同じものが並ぶ。
 src/nwdsl/     スキーマ(model.py)、検証、ビュー解決(graph.py)、内蔵SVG(render_svg.py / svg_layout.py)、表、CLI、playground
 examples/      サンプルと生成物(generated-svg/ が上の図)
 tests/         pytest
-docs/          ドキュメント
+docs/          ドキュメント(docs/adr/ は開発者向けの設計判断記録)
 scripts/       サンプルの一括再生成、Pages 版の書き出し
 ```
 
