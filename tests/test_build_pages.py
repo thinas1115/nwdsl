@@ -29,7 +29,7 @@ def test_build_pages(tmp_path):
     assert "src/nwdsl/webapp.py" in names
     assert "examples/sample-corp/network.yaml" in names
     assert "docs/reference.md" in names
-    assert any(n.startswith("docs/adr/") for n in names)
+    assert not any(n.startswith("docs/adr/") for n in names)  # ADR は利用者に見せない
 
     # ドキュメントに貼った図は静的ファイルとして配る (ドキュメント欄で表示するため)
     assert (out / "docs" / "tutorial" / "step1" / "generated-svg" / "physical.svg").is_file()

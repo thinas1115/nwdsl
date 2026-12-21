@@ -27,7 +27,6 @@ def _bundle_files() -> list[Path]:
     files = sorted((ROOT / "src" / "nwdsl").glob("*.py"))
     files += sorted((ROOT / "examples").glob("*/network.yaml"))
     files += sorted((ROOT / "docs").glob("*.md"))
-    files += sorted((ROOT / "docs" / "adr").glob("*.md"))
     return files
 
 

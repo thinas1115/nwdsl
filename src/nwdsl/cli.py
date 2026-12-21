@@ -136,8 +136,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--out", default="diagrams", help="出力ディレクトリ (default: diagrams)")
     p.add_argument("--view", action="append", help="対象ビューID (複数指定可、省略時は全ビュー)")
     p.add_argument("--format", choices=["svg", "d2", "mermaid", "all"], default="svg",
-                   help="svg (既定) は正規の内蔵レンダラ (D2バイナリ不要、ADR-0008)。"
-                        "d2/mermaid は簡易出力で新しい表現には追従しない (ADR-0010)。all は3つとも")
+                   help="svg (既定) は正規の内蔵レンダラ (D2バイナリ不要)。"
+                        "d2/mermaid は簡易出力で新しい表現には追従しない。all は3つとも")
     p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("tables", help="設計書向けMarkdown表を生成する")
