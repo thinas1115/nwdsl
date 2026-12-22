@@ -216,7 +216,7 @@
   <div id="docs-panel">
     <nav id="docs-nav"></nav>
     <div id="docs-body" class="md-body"></div>
-    <button id="docs-copy" title="表示中ドキュメントのMarkdown原文をコピー (AIへの読み込み用)">.md をコピー</button>
+    <button id="docs-copy" title="表示中ドキュメントのMarkdown原文をコピー">.md をコピー</button>
     <button id="docs-close" title="閉じる">✕</button>
   </div>
 </div>
@@ -256,6 +256,8 @@ function issuesHtml(r) {
   return html;
 }
 
+const REPO_URL = "https://github.com/thinas1115/nwdsl";
+
 function mdToHtml(md, base) {
   if (!window.marked) return `<pre class="raw">${esc(md)}</pre>`;
   const html = marked.parse(md);
@@ -266,6 +268,23 @@ function mdToHtml(md, base) {
   t.content.querySelectorAll("img[src]").forEach((img) => {
     const src = img.getAttribute("src");
     if (!/^([a-z]+:|\/|#)/i.test(src)) img.setAttribute("src", "docs/" + base + src);
+  });
+  // 本文中のリンク: docs/ 直下の .md はドキュメント欄で開き、ほかのファイルは GitHub で開く
+  t.content.querySelectorAll("a[href]").forEach((a) => {
+    const href = a.getAttribute("href");
+    if (href.startsWith("#")) return;
+    if (!/^([a-z]+:|\/)/i.test(href)) {
+      const path = new URL(href, "http://repo/docs/" + base).pathname.slice(1);
+      const doc = path.match(/^docs\/([^/]+\.md)$/);
+      if (doc) {
+        a.setAttribute("href", "?doc=" + doc[1]);
+        a.dataset.doc = decodeURIComponent(doc[1]);
+        return;
+      }
+      a.setAttribute("href", `${REPO_URL}/${path.endsWith("/") ? "tree" : "blob"}/main/${path.replace(/\/$/, "")}`);
+    }
+    a.target = "_blank";  // 編集中の YAML を失わないよう別タブで開く
+    a.rel = "noopener";
   });
   return t.innerHTML;
 }
@@ -607,6 +626,12 @@ document.querySelectorAll(".tabs .tab").forEach((t) =>
   }));
 document.querySelectorAll("header [data-doc]").forEach((b) =>
   b.addEventListener("click", () => openDocs(b.dataset.doc)));
+$("docs-body").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-doc]");
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  showDoc(a.dataset.doc);
+});
 $("docs-close").addEventListener("click", () => { $("docs-overlay").style.display = "none"; });
 $("docs-overlay").addEventListener("click", (e) => {
   if (e.target === $("docs-overlay")) $("docs-overlay").style.display = "none";

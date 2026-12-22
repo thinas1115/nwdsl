@@ -234,7 +234,7 @@ class Device(StrictModel):
     interfaces: list[Interface] = Field(default_factory=list, description="インターフェース定義")
     nat_rules: list[NatRule] = Field(
         default_factory=list,
-        description="図で伝えたい NAT 変換。論理図で機器の箱に変換を書き添える")
+        description="図で伝えたい NAT 変換。論理図で機器の横に NAT 変換表を置く")
     static_routes: list[StaticRoute] = Field(
         default_factory=list,
         description="図で伝えたい静的経路 (全経路を書く必要はない)。論理図でネクストホップへ向かう"
@@ -314,7 +314,7 @@ class Domain(StrictModel):
 
 
 class LinkVlan(StrictModel):
-    """配線 (lan-cable) のスイッチポートの VLAN 設定。物理図の線ラベルに出す。"""
+    """配線 (lan-cable) のスイッチポートの VLAN 設定。物理図には Trunk の印、L2 構成図に VLAN を出す。"""
 
     mode: Literal["access", "trunk"] = Field(description="access (1つの VLAN) / trunk (複数の VLAN を通す)")
     vlans: str = Field(
@@ -388,7 +388,7 @@ class Link(StrictModel):
     vlan: Optional[LinkVlan] = Field(
         default=None,
         description="スイッチポートの VLAN (lan-cable のみ)。access / trunk と通す VLAN、ネイティブ VLAN。"
-                    "物理図の線ラベル (LAG は LAG 名の横) に出す")
+                    "物理図には「Trunk」とだけ出し、VLAN は show_vlans: true の L2 構成図に出す")
     encap: Optional[list[TunnelEncap]] = Field(
         default=None,
         description="トンネルのカプセル化 (tunnel のみ)。gre / ipsec / l2tp / l2tpv3 / pptp / l2f。"

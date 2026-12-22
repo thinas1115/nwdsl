@@ -131,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--strict", action="store_true", help="警告もエラー扱いにする")
     p.set_defaults(func=cmd_validate)
 
-    p = sub.add_parser("render", help="ビュー定義に従って図ソース (.d2/.mmd) を書き出す")
+    p = sub.add_parser("render", help="ビュー定義に従って図 (既定は内蔵SVG) を書き出す")
     p.add_argument("file")
     p.add_argument("-o", "--out", default="diagrams", help="出力ディレクトリ (default: diagrams)")
     p.add_argument("--view", action="append", help="対象ビューID (複数指定可、省略時は全ビュー)")
