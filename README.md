@@ -1,6 +1,16 @@
 # nwdsl — ネットワーク構成記述 DSL
 
-ネットワークの構成を YAML に 1 回書くと、次の図と表が出る。
+ネットワークの構成を YAML で書くと、構成図と設計書の表が出る。
+
+<p align="center">
+  <a href="https://thinas1115.github.io/nwdsl/"><img src="docs/images/open-playground.svg" width="260" alt="ブラウザで試す"></a>
+</p>
+
+[![playground: 左で YAML を編集すると右の図がその場で描き直される](docs/images/nwdsl-ui.png)](https://thinas1115.github.io/nwdsl/)
+
+左に YAML を書くと、右の図がその場で描き直される。
+
+YAML を 1 回書けば、次のものがすべて出る。
 
 - 物理構成図、L2 構成図、論理構成図、WAN 概要図、通信経路図、障害ポイント一覧図(SVG)
 - 設計書に貼る機器一覧・インターフェース一覧・回線一覧など(Markdown の表)
@@ -9,13 +19,11 @@ IF 名や回線を変えるときは YAML を 1 か所直して生成し直す�
 
 ![1つのYAMLソースから物理図・論理図・概要図・表を導出](docs/images/concept-one-source.png)
 
-ブラウザ版の playground(https://thinas1115.github.io/nwdsl/ )なら、インストールせずに試せる。
-
 ---
 
 ## はじめに
 
-本社と支店を IP-VPN でつなぐ構成。このまま `network.yaml` に保存するか、playground の左側に貼る。手元で動かす場合は、先に[インストール](#インストール)する。
+本社と支店を IP-VPN でつなぐ構成。このまま `network.yaml` に保存するか、[playground](https://thinas1115.github.io/nwdsl/) の左側に貼る。手元で動かす場合は、先に[インストール](#インストール)する。
 
 ```yaml
 nwdsl: "0.1"
@@ -130,8 +138,6 @@ uv run nwdsl serve      # http://127.0.0.1:8321/ が開く
 ```
 
 左で YAML を編集すると、その場で検証して右の図と表を描き直す。サンプルの読み込み、ビューの切替、SVG・PNG・表のダウンロード、ドキュメントの閲覧(Markdown のままコピーできる)もここでできる。[ブラウザ版](https://thinas1115.github.io/nwdsl/)も同じ画面で、初回の読み込みに数秒かかる。
-
-![playground: 左で YAML を編集すると右の図がその場で描き直される](docs/images/nwdsl-ui.png)
 
 ### コマンドで検証・生成する
 
