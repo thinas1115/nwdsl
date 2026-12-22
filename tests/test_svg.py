@@ -65,9 +65,14 @@ def test_invariants(doc, view):
 
     # 空域ラベル同士の重なりゼロ (領域内ラベルは逃がし配置のためここでは対象外)
     boxes = [r.label_box for r in layout.routed if r.label_box is not None]
-    # ノードとラベルの重なりもゼロ
+    # ノードとラベルの重なりもゼロ (網の中を通すトンネルの名前は、その網の帯の中に書く)
+    inside = {id(r.label_box): nid for r in layout.routed if r.label_box and r.edge.type == "tunnel"
+              for nid, p in layout.placed.items() if p.band
+              and any(y == ly for _, y in r.points for ly in p.band.lane_y.values())}
     for lb in boxes:
         for ida, ra in rects:
+            if inside.get(id(lb)) == ida:
+                continue
             assert not _overlap(lb, ra), f"ラベルとノード {ida} が重なり ({view.id})"
 
     # キャンバス内に収まっている

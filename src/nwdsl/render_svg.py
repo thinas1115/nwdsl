@@ -116,6 +116,33 @@ def _edge_attrs(edge: RenderEdge,
     return color, width, dash, opacity, animated
 
 
+def _band_svg(p: Placed, fill: str, stroke: str, sw: float, opacity: str) -> list[str]:
+    """網の帯。別の網の線が通り過ぎる所 (gaps) で切り、切り口には縁を引かない。"""
+    r, y0, y1 = BAND_R, p.y, p.y + p.h
+    cuts: list[tuple[float, float]] = []
+    for a, b in p.band.gaps:
+        if cuts and a <= cuts[-1][1] + 4:  # 隣り合う線の切れ目はまとめる
+            cuts[-1] = (cuts[-1][0], max(b, cuts[-1][1]))
+        else:
+            cuts.append((a, b))
+    xs = [p.x] + [v for c in cuts for v in c] + [p.x + p.w]
+    parts = []
+    for k in range(0, len(xs), 2):
+        a, b = xs[k], xs[k + 1]
+        first, last = k == 0, k == len(xs) - 2
+        top = f"M{a + r if first else a:.1f},{y0:.1f} H{b - r if last else b:.1f}"
+        right = (f" a{r},{r} 0 0 1 {r},{r} V{y1 - r:.1f} a{r},{r} 0 0 1 -{r},{r}" if last
+                 else f" M{b:.1f},{y1:.1f}")
+        bottom = f" H{a + r if first else a:.1f}"
+        left = f" a{r},{r} 0 0 1 -{r},-{r} V{y0 + r:.1f} a{r},{r} 0 0 1 {r},-{r}" if first else ""
+        # 塗りは切り口まで閉じた形、縁は切り口を除いた線
+        solid = top + right.replace(" M", " L") + bottom + left + " Z"
+        parts.append(f'<path class="cloud-band" d="{solid}" fill="{fill}"{opacity}/>')
+        parts.append(f'<path d="{top + right + bottom + left}" fill="none" stroke="{stroke}" '
+                     f'stroke-width="{sw}"{opacity}/>')
+    return parts
+
+
 def _node_svg(p: Placed) -> list[str]:
     n: RenderNode = p.node
     parts: list[str] = []
@@ -137,9 +164,14 @@ def _node_svg(p: Placed) -> list[str]:
         fill, stroke, sw = "#f1f3f4", "#5f6368", 1.6
         if n.emphasis == "failed":
             fill, stroke, sw = "#fce8e6", FAIL_COLOR, 3
+        parts.extend(_band_svg(p, fill, stroke, sw, opacity))
+        x, y = p.band.name_xy
         parts.append(
-            f'<ellipse cx="{p.cx:.1f}" cy="{p.y + p.h / 2:.1f}" rx="{p.w / 2:.1f}" '
-            f'ry="{p.h / 2:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{opacity}/>')
+            f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="middle" dominant-baseline="central" '
+            f'font-size="14" font-weight="600" fill="#1e293b"{opacity}>{_esc(label)}</text>')
+        if n.emphasis == "failed":
+            parts.extend(failure_mark(*node_mark_xy(p)))
+        return parts
     else:
         if n.emphasis == "failed":
             fill, stroke, sw = "#fce8e6", FAIL_COLOR, 3.0
@@ -180,6 +212,7 @@ def _node_svg(p: Placed) -> list[str]:
 
 
 FAIL_COLOR = "#c5221f"
+BAND_R = 22.0  # 網の帯の端の丸み
 FAIL_LEGEND = "障害ポイント"
 
 
@@ -202,9 +235,9 @@ def failure_mark(cx: float, cy: float, no: int | None = None) -> list[str]:
 
 
 def node_mark_xy(p: Placed) -> tuple[float, float]:
-    """機器・網の✕印の位置: 箱の右上の角 (雲は輪郭の右上)。"""
+    """機器・網の✕印の位置: 箱の右上の角 (網は帯の右上の丸み)。"""
     if p.node.kind == "cloud":
-        return p.cx + p.w / 2 * 0.72, p.y + p.h / 2 * (1 - 0.69)
+        return p.x + p.w - BAND_R * 0.3, p.y + BAND_R * 0.3
     return p.x + p.w, p.y
 
 
@@ -463,6 +496,8 @@ def _lock_pos(r: RoutedEdge, taken: list[tuple[float, float, float, float]],
     重ならない所。網の近くは管が集まって、どの管の印か分からなくなるので避ける。"""
     if len(r.points) < 2:
         return None
+    if r.edge.type == "tunnel" and r.label_box and len(r.points) >= 4:
+        return r.label_box[0] - 13, r.label_box[1] + r.label_box[3] / 2  # 網の中を通る管は名前の左
     total = sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(r.points, r.points[1:]))
     if total < 30:
         return None
@@ -1404,6 +1439,10 @@ def render_svg(graph: RenderGraph) -> str:
     marker_ids: set[str] = set()
     vmap = vlan_colors(graph)
     edge_parts: list[str] = []
+    # 網の帯は線の下に描く (網の中を通るトンネルと、網を通り過ぎる線が見えるように)
+    for p in layout.placed.values():
+        if p.band:
+            edge_parts.extend(_node_svg(p))
     # 管はすべての線の下に先に描く (管を横切る他の回線が途切れて見えないように)
     for r in layout.routed:
         if r.edge.type == "tunnel" or r.edge.tunnels:
@@ -1414,9 +1453,10 @@ def render_svg(graph: RenderGraph) -> str:
     # IPsec の管には鍵の印 (線の上、ラベル・番号札を避けた所)
     locks: list[tuple[float, float, float, float]] = []
     cloud_ids = {n.id for n in graph.nodes if n.kind == "cloud"}
+    bands = [(p.x, p.y, p.w, p.h) for p in layout.placed.values() if p.band]
     for r in layout.routed:
         if (r.edge.type == "tunnel" or r.edge.tunnels) and "ipsec" in r.edge.encap:
-            pos = _lock_pos(r, locks, end_at_dst=r.edge.src in cloud_ids)
+            pos = _lock_pos(r, locks + bands, end_at_dst=r.edge.src in cloud_ids)
             if pos:
                 _, _, _, opacity, _ = _edge_attrs(r.edge, dmap)
                 edge_parts.extend(_lock_svg(pos[0], pos[1], opacity, 1.25))
@@ -1434,7 +1474,8 @@ def render_svg(graph: RenderGraph) -> str:
         parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
-        parts.extend(_node_svg(p))
+        if not p.band:
+            parts.extend(_node_svg(p))
     parts.extend(zone_label_parts)  # ゾーン名は機器の箱より手前 (隠れないように)
     parts.extend(nat_parts)  # NAT 変換表は機器の箱より手前 (箱に隠れないように)
     # 障害の✕印は最前面。線の印 (リンクダウン・障害回線) は線・IF 名・箱を避けて置く

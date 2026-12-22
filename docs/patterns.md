@@ -98,7 +98,7 @@ links:
 
 ![トンネルが回線を包む WAN 概要図](../examples/sample-corp/generated-svg/wan-overview.svg)
 
-論理構成図(`layers: [logical, tunnel]`)では、拠点のルータから網を通る管として描く。
+論理構成図(`layers: [logical, tunnel]`)では、網の中を通る 1 本の管で両端のルータをつなぎ、トンネル名を管の上に書く。
 
 出典: [two-site-ipsec](../examples/two-site-ipsec/)
 
