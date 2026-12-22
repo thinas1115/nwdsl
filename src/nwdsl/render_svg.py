@@ -75,7 +75,9 @@ def _role_icon(role: str, x: float, y: float, color: str, opacity: str = "") -> 
     return f'<g transform="translate({x:.1f},{y:.1f})"{opacity}>{body}</g>'
 
 STATIC_COLOR = "#e8710a"
-NAT_COLOR = "#ad1457"  # 機器の箱に書き添える NAT の行
+NAT_COLOR = "#1a56b0"   # NAT の文字と引き出し線 (ルータの枠と同じ青)
+NAT_FILL = "#e8f0fe"    # NAT 変換表の見出しの塗り (ルータの箱と同じ淡い青)
+NAT_BORDER = "#8fa8c4"  # NAT 変換表の枠 (拠点の枠と同じ灰青)
 _EDGE_STYLE = {
     "lan-cable": ("#4a4a4a", 2.0, None),
     "wireless": ("#5f6368", 1.6, "2 4"),
@@ -371,21 +373,20 @@ def _nat_tables(layout, legend_rect=None) -> tuple[list[str], list[tuple[float, 
             parts.append(f'<path d="M{ax:.1f},{ay:.1f} L{bx:.1f},{by:.1f}" stroke="{NAT_COLOR}" '
                          f'stroke-width="1.3" stroke-dasharray="4 3" fill="none"/>')
         parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{th:.1f}" rx="4" '
-                     f'fill="#ffffff" stroke="{NAT_COLOR}" stroke-width="1.3"/>')
+                     f'fill="#ffffff" stroke="{NAT_BORDER}" stroke-width="1.3"/>')
         parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{tw:.1f}" height="{NAT_ROW_H + 2:.1f}" rx="4" '
-                     f'fill="{NAT_COLOR}"/>')
+                     f'fill="{NAT_FILL}" stroke="{NAT_BORDER}" stroke-width="1.3"/>')
         title = n.label.split("\n")[0]
         parts.append(f'<text x="{x + 7:.1f}" y="{y + 13:.1f}" font-size="{NAT_FONT}" font-weight="700" '
-                     f'fill="#ffffff">NAT 変換 ({_esc(title)})</text>')
+                     f'fill="{NAT_COLOR}">NAT 変換 ({_esc(title)})</text>')
         for ri, row in enumerate([NAT_TABLE_HEAD] + list(n.nat_table)):
             ry = y + NAT_ROW_H * (ri + 1) + 2
             if ri:
                 parts.append(f'<line x1="{x:.1f}" y1="{ry:.1f}" x2="{x + tw:.1f}" y2="{ry:.1f}" '
-                             f'stroke="#f3c6d9"/>')
+                             f'stroke="#e2e8f0"/>')
             cxp = x
             for ci, cell in enumerate(row):
-                style = (f'fill="#880e4f" font-weight="600"' if ri == 0
-                         else 'fill="#1e293b"')
+                style = 'fill="#1e293b"' + (' font-weight="600"' if ri == 0 else "")
                 parts.append(f'<text x="{cxp + 7:.1f}" y="{ry + 12.5:.1f}" font-size="{NAT_FONT}" '
                              f'{style}>{_esc(cell)}</text>')
                 cxp += cols[ci]
