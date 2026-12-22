@@ -1,6 +1,13 @@
 # nwdsl — ネットワーク構成記述 DSL
 
-ネットワークの構成を YAML で書くと、構成図と設計書の表が出る。
+ネットワークの構成を YAML に 1 回書くと、次の図と表が出る。
+
+- 物理構成図、L2 構成図、論理構成図、WAN 概要図、通信経路図、障害ポイント一覧図(SVG)
+- 設計書に貼る機器一覧・インターフェース一覧・回線一覧など(Markdown の表)
+
+IF 名や回線を変えるときは YAML を 1 か所直して生成し直す。すべての図と表に反映される。
+
+![1つのYAMLソースから物理図・論理図・概要図・表を導出](docs/images/concept-one-source.png)
 
 <p align="center">
   <a href="https://thinas1115.github.io/nwdsl/"><img src="docs/images/open-playground.svg" width="260" alt="ブラウザで試す"></a>
@@ -9,15 +16,6 @@
 [![playground: 左で YAML を編集すると右の図がその場で描き直される](docs/images/nwdsl-ui.png)](https://thinas1115.github.io/nwdsl/)
 
 左に YAML を書くと、右の図がその場で描き直される。
-
-YAML を 1 回書けば、次のものがすべて出る。
-
-- 物理構成図、L2 構成図、論理構成図、WAN 概要図、通信経路図、障害ポイント一覧図(SVG)
-- 設計書に貼る機器一覧・インターフェース一覧・回線一覧など(Markdown の表)
-
-IF 名や回線を変えるときは YAML を 1 か所直して生成し直す。すべての図と表に反映される。
-
-![1つのYAMLソースから物理図・論理図・概要図・表を導出](docs/images/concept-one-source.png)
 
 ---
 
