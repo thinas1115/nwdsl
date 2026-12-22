@@ -8,8 +8,9 @@
 | `ref.endpoint` | 端点のIDが devices/clouds に無い | ID のタイポを確認。cloud を使う場合は `clouds` に定義があるか確認 |
 | `link.circuit-required` | wan-circuit に回線契約が無い | `circuits` に契約を定義し `circuit:` で参照する |
 | `link.circuit-forbidden` | lan-cable/logical/tunnel に circuit を指定 | 回線はアクセス回線側の wan-circuit link に付ける |
+| `link.encap-required` | tunnel に種類が書かれていない | `encap: ipsec` のようにトンネルの種類を書く (重ねるときは `[gre, ipsec]`) |
 | `link.lan-cross-site` | lan-cable が拠点をまたいでいる | 拠点間は wan-circuit (専用線) か tunnel を使う |
-| `link.port-reuse` | 同じ物理ポートを2本の物理linkが使用 | IF を分ける。意図的な並列リンク (LAG) は別IFで書けば自動で×N束ねになる |
+| `link.port-reuse` | 同じ物理ポートを2本の物理linkが使用 | IF を分ける。LAG は配線ごとに別の IF を書き、同じ `lag` を付ける |
 | `circuit.multi-use` | 1契約を複数linkが参照 | 1契約=1結線。回線が2本あるなら circuits も2つ定義する |
 | `path.hop-not-adjacent` | 経路の隣接ホップを結ぶlinkが無い | 経路は実在の link 上しか通れない。中間ホップ (cloudやSW) の書き漏れが典型 |
 | `circuit.unused` (警告) | active な回線が未使用 | 解約済みなら `status: decommissioned` に。移行中ならそのままでよい |
@@ -26,7 +27,7 @@ Windowsは `.\scripts\install_d2.ps1` を実行すると [GitHub Releases](https
 しない (設計判断)。IF宣言の強制はタイポ検出とIF一覧表の品質保証のため。書くのが手間な場合は playground でエラーを見ながら追記するのが速い。
 
 **Q. 図とYAMLどちらを直すべき?**
-内容の問題 (機器がない・線が違う) は常にYAML。見た目の問題はエンジン切替かビュー分割で対処。`.d2`/`.mmd`/`.svg` の手編集は再生成で消えるため禁止。
+内容の問題 (機器がない・線が違う) は常にYAML。見た目の問題はビューを分けて対処。`.d2`/`.mmd`/`.svg` の手編集は再生成で消えるため禁止。
 
 **Q. 拠点が多くて全社図が読めない**
 全社図は `collapse_sites: true` で拠点を畳み、詳細は `include_sites: [拠点]` の拠点別ビューに分ける。「全部入り1枚」はどのツールでも破綻する。
@@ -35,7 +36,7 @@ Windowsは `.\scripts\install_d2.ps1` を実行すると [GitHub Releases](https
 Mermaid描画はCDN (jsdelivr) から mermaid.js を取得するためオフラインでは不可。「Mermaid」タブのソースをコピーして GitHub/Obsidian に貼れば描画される。
 
 **Q. AIにDSLを書かせたい**
-Docsビューア右上の「.md をコピー」でリファレンス等の原文を取得してプロンプトに貼る。加えて `nwdsl schema -o nwdsl.schema.json` のJSON Schemaを渡すと構文ミスが減る。書かせた後は必ず `nwdsl validate --strict` を通すこと。Claude Code などのエージェントには [Agent Skill](../skills/nwdsl/SKILL.md) を入れておくと、書き方と確認の手順をまとめて渡せる。
+[Agent Skill](../skills/nwdsl/SKILL.md) を使う。YAML の書き方、`nwdsl validate --strict` での確認、図と表の作り直しまでの手順が入っている。Claude Code では、nwdsl リポジトリの `skills/nwdsl` フォルダを、`network.yaml` を置くリポジトリの `.claude/skills/` にコピーする (`.claude/skills/nwdsl/SKILL.md` になる)。どのリポジトリでも使うなら `~/.claude/skills/` に置く。エージェントが検証と生成を実行できるよう、`nwdsl` コマンドも入れておく。
 
 **Q. 経路 (paths) は自動計算できないの?**
 しない (設計判断)。設計書に書くべきは「意図した経路」であり、明示+バリデータ検証が正。実機からのas-built取得は将来のAWX連携スコープ。

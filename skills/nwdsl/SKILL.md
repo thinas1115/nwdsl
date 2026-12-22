@@ -32,7 +32,7 @@ nwdsl はネットワーク構成を YAML (`network.yaml`) で書き、構成図
 
 ## 書き方の要点
 
-トップレベル: `nwdsl: "0.1"`、`network` (必須)、`sites`、`devices`、`clouds`、`circuits`、`links`、`segments`、`domains`、`zones`、`paths`、`views`。
+トップレベル: `nwdsl: "0.1"`、`network` (必須)、`sites`、`devices`、`clouds`、`circuits`、`links`、`segments`、`domains`、`zones`、`paths`、`failure_points`、`views`。
 
 links の `type` で線の意味が決まる。迷ったらここを見る:
 
@@ -54,6 +54,7 @@ links の `type` で線の意味が決まる。迷ったらここを見る:
 - トランクの許可 VLAN は `links[].vlan` に書き、VLAN まで見せたい図は `show_vlans: true` のビューを作る。物理図には `Trunk` とだけ出る。
 - セキュリティゾーンは FW の IF の `zone` に書き、`show_zones: true` の論理図ビューでだけ描かれる。
 - 経路 (`paths`) は自動計算されない。意図した経路を、実在する link をたどるホップで書く。
+- 想定する障害点は `failure_points` に書き、`show_failure_points: true` のビューで番号付きの一覧図にする。いま止まっている機器・網・接続は `status: down`。
 
 ビューの定番:
 
@@ -75,6 +76,7 @@ views:
 | `ref.endpoint` | ID の綴りを確認する。網なら `clouds` に定義があるか |
 | `link.circuit-required` | `circuits` に契約を足し、link に `circuit:` を付ける |
 | `link.circuit-forbidden` | `circuit` は `wan-circuit` にだけ付ける |
+| `link.encap-required` | tunnel に `encap` (例: `ipsec`) を書く |
 | `link.lan-cross-site` | 拠点間は `wan-circuit` か `tunnel` にする |
 | `link.port-reuse` | 同じ物理ポートを 2 本で使っている。IF を分ける (LAG は `lag` を付けて別 IF で書く) |
 | `circuit.multi-use` | 回線ごとに `circuits` を分ける |
@@ -124,6 +126,8 @@ https://github.com/thinas1115/nwdsl/tree/main/examples
 | `hq-dc-cloud` | 本社・DC・AWS のハイブリッド |
 | `routing-domains` | OSPF / EIGRP / IS-IS / RIP と拠点間 BGP |
 | `static-routes` | 静的経路の出口と主系・副系 |
+| `tunnels` | トンネルの種類 (GRE / IPsec / L2TP など) |
+| `status-down` | 障害中の機器・網・配線 |
 | `device-types` | 機器種別、無線 LAN、セキュリティゾーン図 |
 | `complex-lan` | 多段 LAN、LAG、HSRP、L2 構成図 |
 | `branch-20` | 20 拠点のハブ&スポーク |

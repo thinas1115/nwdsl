@@ -347,4 +347,4 @@ nwdsl: "0.1"
 - セキュリティゾーン図
 - 障害の✕印と障害ポイント一覧図
 
-全フィールドと検証規則は [リファレンス](reference.md)、まとまった構成例は [examples/sample-corp/](../examples/sample-corp/) を参照。AI エージェントに YAML を書かせるときは [skills/nwdsl](../skills/nwdsl/SKILL.md) を使う。
+全フィールドと検証規則は [リファレンス](reference.md)、まとまった構成例は [examples/sample-corp/](../examples/sample-corp/) を参照。AI エージェントに YAML を書かせるときは [Agent Skill](../skills/nwdsl/SKILL.md) を使う。入れ方は [FAQ](faq.md) の「AIにDSLを書かせたい」にある。

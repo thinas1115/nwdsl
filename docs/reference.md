@@ -559,7 +559,7 @@ nwdsl serve
 | `devices` | 機器一覧 | 常に出す |
 | `interfaces` | インターフェース一覧 (接続先を links から求める) | 常に出す |
 | `circuits` | 回線一覧 (収容先を links から求める) | 常に出す |
-| `links` | 接続一覧 (`vlan` を書いた構成では VLAN 列が加わる) | 常に出す |
+| `links` | 接続一覧 (`vlan` を書いた構成では VLAN 列、`encap` を書いた構成ではカプセル化列が加わる) | 常に出す |
 | `segments` | セグメント一覧 | 常に出す |
 | `routes` | 静的経路一覧 | `static_routes` があるときだけ |
 | `fhrp` | ゲートウェイ冗長一覧 | `fhrp` があるときだけ |
@@ -596,4 +596,4 @@ View ──▶ Site (include / exclude) / Path (type: path)
 
 ## playground
 
-`nwdsl serve` で起動するローカルの画面 (ブラウザ版は https://thinas1115.github.io/nwdsl/ )。YAML を編集すると、その場で検証して図を描き直す。図・表・D2 / Mermaid のソースをタブで切り替えられ、SVG・PNG・表を保存できる。描画は内蔵SVGが既定で、D2 / Mermaid の簡易出力にも切り替えられる。ドキュメント欄では docs/ の文書を読め、右上の「.md をコピー」で Markdown のまま取り出せる (AI に読ませる用)。プレビューはドラッグで移動、ホイールで拡大・縮小できる。
+`nwdsl serve` で起動するローカルの画面 (ブラウザ版は https://thinas1115.github.io/nwdsl/ )。YAML を編集すると、その場で検証して図を描き直す。図・表・D2 / Mermaid のソースをタブで切り替えられ、SVG・PNG・表を保存できる。描画は内蔵SVGが既定で、D2 / Mermaid の簡易出力にも切り替えられる。ドキュメント欄では docs/ の文書を読め、右上の「.md をコピー」で Markdown のまま取り出せる。プレビューはドラッグで移動、ホイールで拡大・縮小できる。
