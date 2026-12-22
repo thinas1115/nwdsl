@@ -3,7 +3,7 @@
 ネットワークの構成を YAML で書くと、構成図と設計書の表が出る。
 
 <p align="center">
-  <a href="https://thinas1115.github.io/nwdsl/"><img src="docs/images/open-playground.svg" width="400" alt="ブラウザで試す（インストール不要）"></a>
+  <a href="https://thinas1115.github.io/nwdsl/"><img src="docs/images/open-playground.svg" width="260" alt="ブラウザで試す"></a>
 </p>
 
 [![playground: 左で YAML を編集すると右の図がその場で描き直される](docs/images/nwdsl-ui.png)](https://thinas1115.github.io/nwdsl/)

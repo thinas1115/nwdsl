@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="64" viewBox="0 0 400 64" role="img" aria-label="ブラウザで試す（インストール不要）">
-  <rect width="400" height="64" rx="10" fill="#2563eb"/>
-  <path d="M34 21v22l18-11z" fill="#fff"/>
-  <g fill="#fff" font-family="'Hiragino Sans','Yu Gothic UI','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif">
-    <text x="68" y="40" font-size="22" font-weight="700" textLength="154" lengthAdjust="spacingAndGlyphs">ブラウザで試す</text>
-    <text x="238" y="39" font-size="15" textLength="135" lengthAdjust="spacingAndGlyphs">インストール不要</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="64" viewBox="0 0 260 64" role="img" aria-label="ブラウザで試す">
+  <rect width="260" height="64" rx="10" fill="#2563eb"/>
+  <path d="M36 21v22l18-11z" fill="#fff"/>
+  <text x="70" y="40" fill="#fff" font-family="'Hiragino Sans','Yu Gothic UI','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif" font-size="22" font-weight="700" textLength="154" lengthAdjust="spacingAndGlyphs">ブラウザで試す</text>
 </svg>
