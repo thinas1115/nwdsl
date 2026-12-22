@@ -382,14 +382,6 @@ clouds:
 
 ![障害中の全社物理構成図](examples/status-down/generated-svg/physical.svg)
 
-### 多拠点
-
-拠点が増えても、機器・文字・線が重ならないように配置する。下は 20 拠点のハブ&スポーク。
-
-出典: [branch-20](examples/branch-20/)
-
-![20拠点 WAN概要図](examples/branch-20/generated-svg/wan-overview.svg)
-
 ### 表現の一覧
 
 | 図 | 表現 | 書き方 | 例 |
