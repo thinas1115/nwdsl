@@ -579,20 +579,31 @@ D2 / Mermaid は**テキストで貼れる簡易出力**で、機能を凍結し
 
 ## エンティティの参照関係
 
-```
-Site ◀── Device ── Interface ──▶ Segment / Zone
-            ▲          ▲
-            │ endpoints │ (device:interface)
-           Link ──▶ Circuit        Link ──▶ Cloud (端点・via)
-            │
-            └──▶ Domain ◀── Domain.members (Device / Cloud / device:interface)
-           Path.hops (ノードの列。隣接は link で確かめる)
-           Path.failure ──▶ Device / Cloud / Circuit
-           FailurePoint.target ──▶ Device / Cloud / Circuit / Link
-View ──▶ Site (include / exclude) / Path (type: path)
-```
+箱はトップレベルの項目 (`interfaces` は機器の中の項目)、箱の中の行は ID を書くフィールド。矢印は、そのフィールドに書いた ID がどの項目を指すかを表す。
 
-- 参照はすべて `validate` が確かめる。逆向き (IF → 接続先、回線契約 → 収容先) は表を作るときに求める
+### 拠点・機器・セグメント・ゾーン
+
+![devices・interfaces・segments が sites・segments・zones を参照する図](images/reference-sites-devices.svg)
+
+- 機器とセグメントは、それぞれ `site` で拠点に属する
+- セグメントとゾーンへの所属は、機器ではなく IF ごとに書く
+
+### 接続・回線契約・ルーティングドメイン
+
+![links と domains が circuits・devices・interfaces・clouds を参照する図](images/reference-links.svg)
+
+- `endpoints` と `members` の書き方は、機器が `機器ID`、IF が `機器ID:IF名`、網が `網ID`。`endpoints` に使える書き方は接続の `type` で決まる (前の「type の意味と制約」の表)
+- ドメインへの所属は、接続の `domain` とドメインの `members` のどちらからでも書ける
+
+### 経路・障害ポイント・ビュー
+
+![paths・failure_points・views が devices・clouds・circuits・links・sites を参照する図](images/reference-paths-views.svg)
+
+- 点線の枠を指す矢印は、機器と網のどちらの ID も書けることを表す
+- `hops` で隣り合うノードの間には、実際の接続 (links) が要る
+- `fallback_of` には、迂回する前の正常時の経路を書く
+
+参照先があるかどうかは、すべて `validate` が確かめる。逆向き (IF → 接続先、回線契約 → 収容先) は表を作るときに求める。
 
 ## playground
 
