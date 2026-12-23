@@ -141,8 +141,11 @@ def test_band_labels_do_not_straddle_other_lines(doc, view):
                 and r.label_box[1] + r.label_box[3] <= band_bottom):
             assert _crossing_lines(layout, r) == 0, f"{r.edge.label} が他の線を跨いでいる ({view.id})"
     assert [n for n, _ in layout.notes] == list(range(1, len(layout.notes) + 1))
-    assert all(r.badge and r.badge[2] == n and r.label_box is None for n, r in layout.notes)
-    for _, r in layout.notes:
+    badged = [r for r in layout.routed if r.badge]
+    assert all(r.label_box is None for r in badged)
+    # 札の番号と対応表の番号は過不足なく対応する (1本のトンネルの両端などは同じ番号)
+    assert {n for r in badged for n in r.badge_numbers} == {n for n, _ in layout.notes}
+    for r in badged:
         # 番号札は自分の線の縦区間の上にある
         bx, by, _ = r.badge
         assert any(abs(ax - bx) < 0.5 and abs(cx - bx) < 0.5 and min(ay, cy) <= by <= max(ay, cy)

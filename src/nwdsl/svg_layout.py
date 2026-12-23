@@ -12,10 +12,11 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import cos, pi, sin
 from typing import Optional
 
+from .cloud_row import CLOUD_GAP, CloudSpec, order_units, plan_row
 from .graph import RenderEdge, RenderGraph, RenderNode
 
 NODE_H = 46
@@ -31,8 +32,9 @@ SKY_LANE_H = 18
 LABEL_ROW_H = 36
 BADGE_R = 9          # 番号札 (ラベルを置くと他の線を跨ぐ回線に付ける) の半径
 BADGE_ROW_H = 24
+BADGE_STACK_MAX = 5   # まとめた管の番号札を縦に並べる数の上限 (超えたら範囲で書く)
 NOTE_LINE_H = 22     # 番号札の対応表の行高
-CLOUD_H = 76
+CLOUD_H = 60
 
 
 # 段組みに影響させず、2台を結ぶ線として上から重ねる種類 (ネイバー関係・静的経路)
@@ -88,7 +90,7 @@ def node_size(node: RenderNode) -> tuple[float, float]:
     w = max(90.0, max(text_w(s, 13) + (text_w(" " + t, 13) if (t := nat_tag(node, s)) else 0)
                       for s in lines) + 28)
     if node.kind == "cloud":
-        return max(w + 40, 150), CLOUD_H
+        return max(w + 4, 100), CLOUD_H
     if node.kind == "vip":  # GW 冗長の仮想ゲートウェイ (点線の楕円)
         return w + 24, 46.0
     if has_role_icon(node):
@@ -118,6 +120,22 @@ class RoutedEdge:
     src_port_label: Optional[tuple[float, float, str]] = None
     dst_port_label: Optional[tuple[float, float, str]] = None
     badge: Optional[tuple[float, float, int]] = None  # 番号札 (cx, cy, 番号)。ラベルは対応表へ
+    badge_numbers: list[int] = field(default_factory=list)  # まとめた管の番号札 (下から上へ積む)
+    note_ends: list[tuple[str, str]] = field(default_factory=list)  # 対応表に書くトンネルの両端
+    note_shared: bool = False  # 対応表の1行が、同じ内容の回線の何本かを表す
+
+    def badge_marks(self) -> list[tuple[float, float, str]]:
+        """番号札の (cx, cy, 文字)。"""
+        if not self.badge:
+            return []
+        (cx, cy, _), nums = self.badge, self.badge_numbers
+        if len(nums) <= 1:
+            return [(cx, cy, str(self.badge[2]))]
+        if len(nums) > BADGE_STACK_MAX:
+            text = (f"{nums[0]}–{nums[-1]}" if nums[-1] - nums[0] == len(nums) - 1
+                    else f"{nums[0]} 他{len(nums) - 1}")
+            return [(cx, cy, text)]
+        return [(cx, cy - k * BADGE_ROW_H, str(n)) for k, n in enumerate(reversed(nums))]
 
 
 @dataclass
@@ -146,7 +164,12 @@ class SvgLayout:
 class _Sub:
     """1領域 (拠点内部 or 非グループ全体) の Sugiyama レイアウト。座標は領域ローカル。"""
 
-    def __init__(self, nodes: list[RenderNode], edges: list[RenderEdge]):
+    def __init__(self, nodes: list[RenderNode], edges: list[RenderEdge],
+                 min_w: dict[str, float] | None = None,
+                 rising: list[tuple[RenderEdge, str]] | None = None):
+        self.min_w = min_w or {}  # 網・他拠点への線の本数ぶんの、箱の最小幅
+        self.rising = rising or []  # 領域の外へ上がる線 (線, 機器)。左からの順
+        self.risers: dict[tuple[int, str], list[tuple[float, float]]] = {}  # 下の段の機器から領域の上端まで
         self.nodes = {n.id: n for n in nodes}
         self.edges = edges
         self.placed: dict[str, Placed] = {}
@@ -228,6 +251,23 @@ class _Sub:
             if r1 > r2:  # 経路点列は常に src 起点で持つ
                 chain = list(reversed(chain))
             chains.append((e, chain))
+        # 下の段の機器から領域の外へ上がる線も、上端までの通り道を1本ずつ確保する
+        n_rising: dict[str, int] = defaultdict(int)
+        riser_of: dict[int, tuple[RenderEdge, str]] = {}  # chain id -> (線, 機器)
+        for e, nid in self.rising:
+            if rank[nid] == 0:
+                continue
+            chain = []
+            for r in range(rank[nid]):
+                dummy_no += 1
+                did = f"__d{dummy_no}"
+                rank[did] = r
+                rows[r].append(did)
+                chain.append(did)
+            chain.append(nid)
+            chains.append((RenderEdge(chain[0], nid, "riser"), chain))
+            riser_of[id(chain)] = (e, nid)
+            n_rising[nid] += 1
 
         # ---- 順序付け: 重心法スイープ ----
         adj_up: dict[str, list[str]] = defaultdict(list)
@@ -305,6 +345,16 @@ class _Sub:
                                 and self.nodes[m].group == g)
             order[r] = seen
 
+        def _top_chains(nid: str) -> list[tuple[list[str], str]]:
+            """機器の上辺につながる線と、その端 ("src" | "dst")。"""
+            res = []
+            for _, chain in chains:
+                if chain[0] == nid and rank[chain[1]] < rank[nid]:
+                    res.append((chain, "src"))
+                elif chain[-1] == nid and rank[chain[-2]] < rank[nid]:
+                    res.append((chain, "dst"))
+            return res
+
         # ---- 座標: スロット割当 (I1) + 親子の重心整列 ----
         widths: dict[str, float] = {}
         for r in rows:
@@ -316,6 +366,8 @@ class _Sub:
                     w, _ = node_size(node)
                     n_out = sum(1 for e in self.edges if e.src == nid)
                     n_in = sum(1 for e in self.edges if e.dst == nid)
+                    if nid in n_rising:  # 上辺につながる線をすべて数える (_top_chains と同じ)
+                        n_in = max(n_in, len(_top_chains(nid)))
                     # 端点IF名ラベルが隣同士で重ならないよう、ポート間隔をラベル幅以上にする
                     lbls = [src_port_text(e) for e in self.edges if e.src == nid and e.src_label]
                     lbls += [dst_port_text(e) for e in self.edges
@@ -325,7 +377,7 @@ class _Sub:
                     if any((e.src == nid and e.src_note) or (e.dst == nid and e.vlan_note)
                            for e in self.edges):
                         slots += 1  # 実IP・役割の行は長いので、ポート間隔をラベル幅いっぱいにとる
-                    widths[nid] = max(w, pitch * slots)
+                    widths[nid] = max(w, pitch * slots, self.min_w.get(nid, 0.0))
         # 同ランク辺で直結される隣接ペアは、IF名ラベルが収まるよう間隔を広げる
         pair_gap: dict[frozenset, float] = {}
         for e in same_rank:
@@ -418,13 +470,27 @@ class _Sub:
             for i, (_, e, chain) in enumerate(items):
                 port_of[(id(chain), "dst")] = port_x(nid, i, len(items))
 
+        # 領域の外へ上がる線がある機器は、上辺の線を向きによらずまとめて並べる
+        for nid in n_rising:
+            tops = [(_cx(chain[1] if end == "src" else chain[-2]), k, chain, end)
+                    for k, (chain, end) in enumerate(_top_chains(nid))]
+            for i, (_, _, chain, end) in enumerate(sorted(tops, key=lambda t: t[:2])):
+                port_of[(id(chain), end)] = port_x(nid, i, len(tops))
+                if id(chain) in riser_of:
+                    # 通り道と機器の端がわずかにずれるときは、そろえてまっすぐ上げる
+                    want = port_of[(id(chain), end)] - DUMMY_W / 2
+                    if all(abs(xs[d] - want) <= X_GAP / 2 - 3 for d in chain[:-1]):
+                        for d in chain[:-1]:
+                            xs[d] = want
+                        port_of[(id(chain), "src")] = want + DUMMY_W / 2
+
         # ---- 直交配線: チャネルごとの水平レーンを区間スケジューリングで予約 (I2/I3) ----
         channel_lanes: dict[int, list[list[tuple[float, float]]]] = defaultdict(list)
 
-        def alloc_lane(ch: int, x1: float, x2: float) -> int:
+        def alloc_lane(ch: int, x1: float, x2: float, low: int = 0) -> int:
             lo, hi = min(x1, x2) - 8, max(x1, x2) + 8
             for li, intervals in enumerate(channel_lanes[ch]):
-                if all(hi < a or lo > b for a, b in intervals):
+                if li >= low and all(hi < a or lo > b for a, b in intervals):
                     intervals.append((lo, hi))
                     return li
             channel_lanes[ch].append([(lo, hi)])
@@ -453,6 +519,30 @@ class _Sub:
         sr_lane: dict[int, int] = {}  # same-rank edge index -> lane
         for si, e in enumerate(same_rank):
             sr_lane[si] = alloc_lane(rank[e.src], _cx(e.src), _cx(e.dst))
+
+        if riser_of:
+            # 上から下りる縦線と、別の線の下へ下りる縦線が同じ x にあるときは、
+            # 前者の横線を上の段にする (逆だと縦線どうしが重なる)
+            segs: dict[int, dict[tuple[int, int], tuple[float, float]]] = defaultdict(dict)
+            for _, chain in chains:
+                seq = chain_seq(chain)
+                for k in range(len(seq) - 1):
+                    if (id(chain), k) in seg_lane:
+                        segs[rank[seq[k]]][(id(chain), k)] = seg_x(chain, seq, k)
+            for ch, items in segs.items():
+                above = {b: {a for a, (xa, _) in items.items() if a != b and abs(xa - items[b][1]) < X_GAP / 2}
+                         for b in items}
+                channel_lanes[ch] = []
+                for si, e in enumerate(same_rank):
+                    if rank[e.src] == ch:
+                        sr_lane[si] = alloc_lane(ch, _cx(e.src), _cx(e.dst))
+                left = list(items)
+                while left:
+                    # 上に来るべき線が残っていないものから置く (循環するときは残りが最少のもの)
+                    key = min(left, key=lambda b: len(above[b] & set(left)))
+                    left.remove(key)
+                    low = max((seg_lane[a] + 1 for a in above[key] if a not in left), default=0)
+                    seg_lane[key] = alloc_lane(ch, *items[key], low)
 
         # ---- y座標: チャネル高さはレーン数に応じて確保 ----
         row_h = {r: max([max(node_size(self.nodes[n])[1], NODE_H)
@@ -499,6 +589,8 @@ class _Sub:
         node_rects = [(p.x, p.y, p.w, p.h) for p in self.placed.values()]
 
         def _clear(rect: tuple[float, float, float, float]) -> bool:
+            if self.risers and rect[0] < -SITE_PAD:  # 左は枠の余白まで
+                return False
             return all(rect[0] + rect[2] < r[0] or rect[0] > r[0] + r[2]
                        or rect[1] + rect[3] < r[1] or rect[1] > r[1] + r[3]
                        for r in label_rects + node_rects)
@@ -523,7 +615,9 @@ class _Sub:
                 low = pts[0] if pts[0][1] > pts[-1][1] else pts[-1]
                 mx, my = low[0], low[1] - 18 - h / 2
             placed = False
-            for dx in (0.0, -(w / 2 + 6), w / 2 + 6):
+            # 上がる線をよけて横に置くときは、自分の線の曲がり角も隠さない
+            side = w / 2 + 6 + (abs(pts[m - 1][0] - pts[m][0]) / 2 if self.risers else 0.0)
+            for dx in (0.0, -side, side):
                 for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
                     rect = (mx + dx - w / 2, my + dy - h / 2, w, h)
                     if _clear(rect):
@@ -557,6 +651,14 @@ class _Sub:
                 pts.append((xb, yb))
             if rank[chain[0]] > rank[chain[-1]]:
                 pts = list(reversed(pts))  # 点列は常に e.src 起点で持つ
+            if id(chain) in riser_of:
+                edge, nid = riser_of[id(chain)]
+                path = [*reversed(pts[1:]), (pts[0][0], 0.0)]
+                self.risers[(id(edge), nid)] = path
+                hw = line_half_w(edge) + 2
+                label_rects += [(min(ax, bx) - hw, min(ay, by) - hw, abs(ax - bx) + hw * 2, abs(ay - by) + hw * 2)
+                                for (ax, ay), (bx, by) in zip(path, path[1:])]  # 配線の名前を重ねない
+                continue
             routed = RoutedEdge(e, pts)
             if e.src_label:
                 text = src_port_text(e)
@@ -663,9 +765,122 @@ def _clip_to_rect(cx: float, cy: float, tx: float, ty: float,
     return cx + dx * t, cy + dy * t
 
 
+def line_half_w(e: RenderEdge) -> float:
+    """線の太さの半分 (トンネルの管は、カプセル化を重ねるほど太い)。"""
+    if e.type == "tunnel" or e.tunnels:
+        return 6.0 + 4.0 * max(len(e.encap) - 1, 0)
+    return 2.0
+
+
+def _bundle_tunnels(graph: RenderGraph) -> RenderGraph:
+    """同じ機器から同じ網へ出る、同じ種類 (encap) のトンネルを1本の管にまとめる。
+
+    種類は管の見た目で示すので、種類の違うトンネルはまとめずに並べる。
+    どのトンネルが通るかは、線の上に並べる番号札で示す (対向側の線にも同じ番号が付く)。
+    経路図の線 (強調・矢印付き) はまとめない。"""
+    cloud_ids = {n.id for n in graph.nodes if n.kind == "cloud"}
+    groups: dict[tuple, list[RenderEdge]] = defaultdict(list)
+    for e in graph.edges:
+        if (e.type == "tunnel" and not e.tunnels and not e.emphasis and not e.directed and e.label
+                and (e.src in cloud_ids) != (e.dst in cloud_ids)):
+            dev, cloud = (e.dst, e.src) if e.src in cloud_ids else (e.src, e.dst)
+            groups[(dev, cloud, e.encap)].append(e)
+    head: dict[int, RenderEdge] = {}
+    for (dev, cloud, encap), es in groups.items():
+        if len(es) < 2:
+            continue
+        merged = RenderEdge(dev, cloud, "tunnel", None, encap=encap, bundle=es)
+        for e in es:
+            head[id(e)] = merged
+    if not head:
+        return graph
+    edges: list[RenderEdge] = []
+    for e in graph.edges:
+        m = head.get(id(e), e)
+        if m is e or not any(x is m for x in edges):
+            edges.append(m)
+    return replace(graph, edges=edges)
+
+
+def _arrange(graph: RenderGraph) -> tuple[RenderGraph, list[str]]:
+    """網への線が交差しにくいように、拠点の左右の順と網の順を決める (order: declared では拠点は動かさない)。"""
+    clouds = [n.id for n in graph.nodes if n.kind == "cloud"]
+    if not clouds:
+        return graph, []
+    cno = {c: k for k, c in enumerate(clouds)}
+    devices = [n for n in graph.nodes if n.kind != "cloud"]
+    floor = [n for n in devices if not n.site]
+    by_site: dict[str, list[RenderNode]] = defaultdict(list)
+    for n in devices:
+        if n.site:
+            by_site[n.site].append(n)
+    groups = [(sid, label) for sid, label in graph.groups if by_site.get(sid)]
+    # 拠点枠の無いノード (拠点を畳んだ図の拠点) は、互いに直結していなければ1つずつ並べ替えられる
+    floor_ids = {n.id for n in floor}
+    linked = any(e.src in floor_ids and e.dst in floor_ids and e.type not in OVERLAY_TYPES
+                 for e in graph.edges)
+    units = [by_site[sid] for sid, _ in groups]
+    floor_units = [floor] if floor and (linked or units) else [[n] for n in floor]
+    units += floor_units
+    unit_of = {n.id: k for k, u in enumerate(units) for n in u}
+    to: dict[str, list[int]] = defaultdict(list)
+    links: list[tuple[int, int]] = []
+    for e in graph.edges:
+        if e.src in cno and e.dst in unit_of:
+            to[e.dst].append(cno[e.src])
+        elif e.dst in cno and e.src in unit_of:
+            to[e.src].append(cno[e.dst])
+        elif e.src in unit_of and e.dst in unit_of and unit_of[e.src] != unit_of[e.dst]:
+            links.append((unit_of[e.src], unit_of[e.dst]))
+    lines = [[to[n.id] for n in u if to[n.id]] for u in units]
+    if graph.order == "declared":
+        # 拠点は1つの塊とみなし、網の順だけを決める
+        _, corder = order_units([[dev for u in lines for dev in u]], len(clouds))
+        return graph, [clouds[c] for c in corder]
+    order, corder = order_units(lines, len(clouds), links)
+    names = [clouds[c] for c in corder]
+    n_site = len(groups)
+    new_groups = [groups[u] for u in order if u < n_site]
+    if len(floor_units) > 1:
+        moved = iter([units[u][0] for u in order])
+        nodes = [n if n.kind == "cloud" else next(moved) for n in graph.nodes]
+        return replace(graph, nodes=nodes), names
+    return replace(graph, groups=new_groups), names
+
+
+def _port_slots(targets: list[str], cloud_ids: set[str]) -> tuple[list[float], float]:
+    """機器の上辺に並べる線の位置 (線の間隔を1とする) と、箱の幅。targets は各線の行き先。"""
+    edge = 0.8 if any(t in cloud_ids for t in targets) and len(targets) > 1 else 1.0
+    at = [edge]
+    for a, b in zip(targets, targets[1:]):
+        at.append(at[-1] + (2.0 if a != b and (a in cloud_ids or b in cloud_ids) else 1.0))
+    return at, at[-1] + edge
+
+
+def _sky_width(edges: list[RenderEdge], node_site: dict[str, Optional[str]],
+               cloud_ids: set[str]) -> dict[str, float]:
+    """網・他拠点へ出る線が隣と重ならないために要る、機器の箱の幅。"""
+    need: dict[str, float] = defaultdict(float)
+    targets: dict[str, list[str]] = defaultdict(list)
+    for e in edges:
+        for nid, other in ((e.src, e.dst), (e.dst, e.src)):
+            if node_site.get(nid) is None or node_site.get(nid) != node_site.get(other):
+                # 番号札が隣と並べられる間隔もとる
+                need[nid] = max(need[nid], line_half_w(e) * 2 + 8,
+                                BADGE_R * 2 + 7.0 if e.label or e.bundle else 0.0)
+                targets[nid].append(other)
+    return {nid: need[nid] * _port_slots(sorted(ts), cloud_ids)[1]
+            for nid, ts in targets.items() if len(ts) >= 2}
+
+
 def layout_view(graph: RenderGraph) -> SvgLayout:
+    graph = _bundle_tunnels(graph)
+    graph, cloud_order = _arrange(graph)
+    sky_w = _sky_width(graph.edges, {n.id: n.site for n in graph.nodes},
+                       {n.id for n in graph.nodes if n.kind == "cloud"})
     out = SvgLayout(title=graph.title)
-    clouds = [n for n in graph.nodes if n.kind == "cloud"]
+    clouds = sorted((n for n in graph.nodes if n.kind == "cloud"),
+                    key=lambda n: cloud_order.index(n.id))
     cloud_ids = {n.id for n in clouds}
     site_members: dict[str, list[RenderNode]] = defaultdict(list)
     floor_nodes: list[RenderNode] = []
@@ -682,16 +897,29 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
                 and (site or e.type not in OVERLAY_TYPES)]
 
     # ---- 領域 (拠点 or 非グループ集合) をサブレイアウト ----
+    def rising(members: list[RenderNode], inner: list[RenderEdge]) -> list[tuple[RenderEdge, str]]:
+        """領域の外へ出る線。行き先の網の左右の順に並べる (ネイバー関係などの重ね描きは除く)。"""
+        ids = {m.id for m in members}
+        own = {id(e) for e in inner}
+        res = [(e, nid, other) for e in graph.edges if id(e) not in own and e.type not in OVERLAY_TYPES
+               for nid, other in ((e.src, e.dst), (e.dst, e.src)) if nid in ids]
+        res.sort(key=lambda t: cloud_order.index(t[2]) if t[2] in cloud_ids else len(cloud_order))
+        return [(e, nid) for e, nid, _ in res]
+
+    def layout_unit(members: list[RenderNode], site: bool) -> _Sub:
+        inner = internal(members, site)
+        return _Sub(members, inner, sky_w, rising(members, inner))
+
     units: list[tuple[Optional[str], Optional[str], _Sub]] = []  # (site_id, label, sub)
     for sid, label in graph.groups:
         members = site_members.get(sid, [])
         if members:
-            units.append((sid, label, _Sub(members, internal(members))))
+            units.append((sid, label, layout_unit(members, True)))
     if floor_nodes:
-        units.append((None, None, _Sub(floor_nodes, internal(floor_nodes, site=False))))
+        units.append((None, None, layout_unit(floor_nodes, False)))
 
-    cross = [e for e in graph.edges
-             if e not in [r.edge for _, _, s in units for r in s.routed]]
+    inside = {id(r.edge) for _, _, s in units for r in s.routed}
+    cross = [e for e in graph.edges if id(e) not in inside]
 
     # ---- リング検出: 拠点サブ + 非グループの各ノードを個別ユニットとした
     #      メタグラフが単一閉路なら円環配置 (collapsed でも機器レベルでも効く) ----
@@ -743,29 +971,23 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     row_w = x - SITE_GAP + 40
 
     # ---- 空域: 雲の並び / レーン / ラベル帯 ----
+    risers: dict[tuple[int, str], list[tuple[float, float]]] = {}  # 下の段の機器から上がる線の経路
     gp: dict[str, tuple[float, float, float, float]] = {}  # 仮のグローバル座標 (領域行 y=0)
     for ux, sid, _, sub, bw, bh in unit_pos:
         ox = ux + (SITE_PAD if sid else 0)
         oy = SITE_TITLE_H + SITE_PAD if sid else 0
         for nid, p in sub.placed.items():
             gp[nid] = (p.x + ox, p.y + oy, p.w, p.h)
+        for key, pts in sub.risers.items():
+            risers[key] = [(px + ox, py + oy) for px, py in pts]
 
     cloud_pref: dict[str, list[float]] = defaultdict(list)
     for e in cross:
         for c, other in ((e.src, e.dst), (e.dst, e.src)):
             if c in cloud_ids and other in gp:
                 cloud_pref[c].append(gp[other][0] + gp[other][2] / 2)
-    placed_clouds: list[tuple[RenderNode, float, float]] = []
-    order = sorted(clouds, key=lambda c: sum(cloud_pref[c.id]) / len(cloud_pref[c.id])
-                   if cloud_pref[c.id] else 0)
-    cx_cursor = 40.0
-    for c in order:
-        w, h = node_size(c)
-        want = (sum(cloud_pref[c.id]) / len(cloud_pref[c.id]) - w / 2
-                if cloud_pref[c.id] else cx_cursor)
-        cx = max(cx_cursor, want)
-        placed_clouds.append((c, cx, w))
-        cx_cursor = cx + w + 60
+    cloud_cx = {c.id: sum(v) / len(v) if (v := cloud_pref[c.id]) else row_w / 2 for c in clouds}
+    cloud_rank = {c.id: k for k, c in enumerate(clouds)}
     cloud_y = top
 
     # ---- 空域配線: 雲↔機器 と 拠点をまたぐ機器↔機器 (トンネル等) の両方 ----
@@ -773,8 +995,19 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     def _want_x(nid: str) -> float:
         if nid in gp:
             return gp[nid][0] + gp[nid][2] / 2
-        rec = next((p for p in placed_clouds if p[0].id == nid), None)
-        return rec[1] + rec[2] / 2 if rec else 0.0
+        return cloud_cx.get(nid, 0.0)
+
+    def _device_end(i: int) -> str:
+        return "dst" if cross[i].src in cloud_ids else "src"
+
+    def _port_key(nid: str, item: tuple[float, int, str]) -> tuple[int, float, float]:
+        """機器の上辺に並べる線の順。網への線は網の左右の順、ほかの拠点への線はその外側に置く。"""
+        want, i, end = item
+        e = cross[i]
+        cloud = e.dst if end == "src" else e.src
+        if cloud not in cloud_ids:
+            return (-1 if want < _want_x(nid) else 1), want, 0.0
+        return 0, float(cloud_rank[cloud]), want
 
     attach: dict[str, list[tuple[float, int, str]]] = defaultdict(list)
     routable: list[int] = []
@@ -798,6 +1031,8 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             for i in free:
                 bus_of[i] = (hub, free[0])
 
+    end_x: dict[tuple[int, str], float] = {}
+
     def _hub_end(i: int) -> str:
         return "src" if cross[i].src == bus_of[i][0] else "dst"
 
@@ -806,25 +1041,79 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         for end, other in (("src", e.dst), ("dst", e.src)):
             if i in bus_of and end == _hub_end(i) and bus_of[i][1] != i:
                 continue  # 幹はハブから1本だけ出す (代表のポートを共有する)
-            attach[getattr(e, end)].append((_want_x(other), i, end))
-    end_x: dict[tuple[int, str], float] = {}
-    for nid, items in attach.items():
-        items.sort()
-        if nid in cloud_ids:
-            rec = next((p for p in placed_clouds if p[0].id == nid), None)
-            if rec is None:
+            if (id(e), getattr(e, end)) in risers:
+                end_x[(i, end)] = risers[(id(e), getattr(e, end))][-1][0]
                 continue
-            x0, w0 = rec[1], rec[2]
-        else:
-            x0, _, w0, _ = gp[nid]
-        for k, (_, i, end) in enumerate(items):
-            end_x[(i, end)] = x0 + w0 * (k + 1) / (len(items) + 1)
+            attach[getattr(e, end)].append((_want_x(other), i, end))
+    for nid, items in attach.items():
+        if nid in cloud_ids:
+            continue  # 網の側は、機器から上がる線の真上につなぐ (下で決める)
+        items.sort(key=lambda t: (_port_key(nid, t), t))
+        x0, _, w0, _ = gp[nid]
+        # 行き先の網が変わる所は広くあける (網どうしの間に線が来て、まっすぐ下ろせなくなるのを防ぐ)
+        at, total = _port_slots([cross[i].dst if end == "src" else cross[i].src
+                                 for _, i, end in items], cloud_ids)
+        for t, (_, i, end) in zip(at, items):
+            end_x[(i, end)] = x0 + w0 * t / total
     for i, (hub, rep) in bus_of.items():
         if (rep, _hub_end(rep)) in end_x:
             end_x[(i, _hub_end(i))] = end_x[(rep, _hub_end(rep))]
 
-    # ラベル帯を縦に貫く線 (拠点側の端点から下りる縦線) の x 座標
-    band_xs = [(i, end_x[(i, end)]) for i in routable for end in ("src", "dst")
+    # ---- 機器の端点から空域までの脚 (領域行の上端を y=0 とした座標) ----
+    unit_of = {nid: (ux, bw) for ux, sid, _, sub, bw, _ in unit_pos if sid for nid in sub.placed}
+
+    def _leg(i: int, end: str) -> list[tuple[float, float]]:
+        """機器から空域の下端まで。下の段の機器からは、領域の中に確保した通り道を上がる (I3)。
+
+        重ね描きの線 (ネイバー関係など) は通り道を確保しないので、余白を通って上がる。"""
+        nid, x = getattr(cross[i], end), end_x[(i, end)]
+        if (id(cross[i]), nid) in risers:
+            return risers[(id(cross[i]), nid)]
+        px, py, pw, ph = gp[nid]
+        if nid not in unit_of:
+            if py <= 4:
+                return [(x, py)]
+            # 拠点枠の無い深い段のノード (拠点を畳んだ図の、別の拠点の先にある拠点など)。
+            # 真上に抜けると上段のノードと、そこから下りる線を貫くため、
+            # 横から出て上段のノードの外側を回って空域へ上がる
+            above = [q for q in gp.values() if q[1] + q[3] <= py
+                     and q[0] < px + pw + 40 and q[0] + q[2] > px - 40]
+            right = max([q[0] + q[2] for q in above] + [px + pw]) + 18
+            left = min([q[0] for q in above] + [px]) - 18
+            if right - x <= x - left:
+                return [(px + pw, py + ph / 2), (right, py + ph / 2)]
+            return [(px, py + ph / 2), (left, py + ph / 2)]
+        if py <= SITE_TITLE_H + SITE_PAD + 4:
+            return [(x, py)]  # 最上段: 真上に抜けて良い
+        bx, bw = unit_of[nid]
+        corr_x = bx + 10 if x - bx < bx + bw - x else bx + bw - 10
+        jog_y = py - 14  # ノード直上のチャネル帯
+        return [(x, py), (x, jog_y), (corr_x, jog_y)]
+
+    # ---- 網: 横一列に並べ、接続先の上まで広げる ----
+    specs = {c.id: CloudSpec(c.id, node_size(c)[0]) for c in clouds}
+    for i in routable:
+        e = cross[i]
+        if (e.src in cloud_ids) == (e.dst in cloud_ids):
+            continue
+        end = _device_end(i)
+        x = _leg(i, end)[-1][0]
+        specs[e.src if end == "dst" else e.dst].lines.append((i, x, line_half_w(e)))
+    in_area = {nid for ids in graph.domain_members.values() for nid in ids}
+    # 範囲 (BGP AS 等) で囲む網があるときは、囲みが隣の網にかからない間隔をとる
+    row = plan_row(list(specs.values()), 44.0 if in_area & cloud_ids and len(clouds) > 1 else CLOUD_GAP)
+    cloud_box = {cid: (x, cloud_y, w, CLOUD_H) for cid, (x, w) in row.x.items()}
+    for i in routable:
+        for end in ("src", "dst"):
+            nid = getattr(cross[i], end)
+            if nid in cloud_ids:
+                end_x[(i, end)] = row.port.get(i, cloud_box[nid][0] + cloud_box[nid][2] / 2)
+
+    # ラベル帯を縦に貫く線の x 座標 (深い段の機器は横から回り込むので、端点の x とは違う)
+    rise_x = {(i, end): _leg(i, end)[-1][0]
+              for i in routable for end in ("src", "dst")
+              if (i, end) in end_x and getattr(cross[i], end) not in cloud_ids}
+    band_xs = [(i, rise_x[(i, end)]) for i in routable for end in ("src", "dst")
                if (i, end) in end_x and getattr(cross[i], end) not in cloud_ids]
 
     lanes: list[list[tuple[float, float]]] = []
@@ -832,6 +1121,8 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     badge_rows: list[list[tuple[float, float]]] = []
     badge_row_of: dict[int, int] = {}
     label_rows: list[list[tuple[float, float]]] = []
+    upper_rows: list[list[tuple[float, float]]] = []  # 網とレーンの間に書く名前の行
+    upper_labels: set[int] = set()
     label_row_of: dict[int, int] = {}
     label_anchor: dict[int, float] = {}
     label_plan: list[tuple[int, RenderEdge, float, Optional[float], float]] = []
@@ -841,6 +1132,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if (i, "src") not in end_x or (i, "dst") not in end_x:
             continue
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
+        to_cloud = (e.src in cloud_ids) != (e.dst in cloud_ids)
         lo, hi = min(xa, xb) - 6, max(xa, xb) + 6
         if i in bus_of:
             rep = bus_of[i][1]
@@ -851,43 +1143,54 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             members = [j for j, (_, r) in bus_of.items() if r == rep]
             xs = [end_x[(j, end)] for j in members for end in ("src", "dst") if (j, end) in end_x]
             lo, hi = min(xs) - 6, max(xs) + 6
-        for li, intervals in enumerate(lanes):
+        # 網への線の横区間は網のすぐ下で済ませてある (-1 = どのレーンよりも上から下りる)
+        lane_of[i] = -1
+        for li, intervals in enumerate([] if to_cloud else lanes):
             if all(hi < a or lo > b for a, b in intervals):
                 intervals.append((lo, hi))
                 lane_of[i] = li
                 break
         else:
-            lanes.append([(lo, hi)])
-            lane_of[i] = len(lanes) - 1
+            if not to_cloud:
+                lanes.append([(lo, hi)])
+                lane_of[i] = len(lanes) - 1
         sky.append((i, e))
-        if e.label and (i not in bus_of or bus_of[i][1] == i):  # 束の名前は幹に1つだけ
+        if e.bundle:
+            label_plan.append((i, e, rise_x[(i, _device_end(i))], None, 0.0))
+        elif e.label and (i not in bus_of or bus_of[i][1] == i):  # 束の名前は幹に1つだけ
             # ラベルは機器側端点の縦線上に置く。機器同士のエッジなら中間点
-            if e.src in cloud_ids:
-                anchor = xb
-            elif e.dst in cloud_ids:
-                anchor = xa
+            if to_cloud:
+                anchor = rise_x[(i, _device_end(i))]
             else:
-                anchor = (xa + xb) / 2
+                anchor = (rise_x[(i, "src")] + rise_x[(i, "dst")]) / 2
             w = max(text_w(s, 12.5) for s in e.label.split("\n")) + 12
-            others = [bx for j, bx in band_xs if j != i]
+            # 網へのネイバー関係・静的経路の名前は、網とレーンの間に書く。
+            # そこを通るのは網への線だけなので、機器どうしの線は避けなくてよい
+            upper = to_cloud and e.type in NEIGHBOR_TYPES
+            others = [bx for j, bx in band_xs if j != i
+                      and not (upper and cross[j].src not in cloud_ids
+                               and cross[j].dst not in cloud_ids)]
             # 線の上に中央寄せ → 線の左に寄せる → 右に寄せる、の順で他の縦線を跨がない位置を探す。
             # 横に寄せるときは、反対側の近くに別の線があると取り違えるので余白も空ける
-            cands = [(anchor, 0.0), (anchor - w / 2 - 4, 24.0), (anchor + w / 2 + 4, 24.0)]
+            off = w / 2 + line_half_w(e) + 2
+            cands = [(anchor, 0.0), (anchor - off, 24.0), (anchor + off, 24.0)]
+            if e.type in NEIGHBOR_TYPES:  # 番号札に逃がせないので、少しずらす → 余白が狭くても線の横、の順で探す
+                cands += [(anchor + sign * k, -2.0) for k in range(4, int(w / 2) - 6, 4)
+                          for sign in (1, -1)]
+                cands += [(anchor + off, -5.0), (anchor - off, -5.0)]
             center = next((c for c, margin in cands
                            if not any(c - w / 2 - 6 - margin < bx < c + w / 2 + 6 + margin
                                       for bx in others)), None)
-            if center is None and e.type in OVERLAY_TYPES:
-                # ネイバー関係・静的経路の名前は縦線ではなく空域の横線の上に置くので、縦線との干渉は問わない
-                center = anchor
             if center is None and e.type in NEIGHBOR_TYPES:
-                # 網経由のネイバー (機器→網) の名前も番号札にせず、縦線の上に置く
+                # ネイバー関係・静的経路の名前は番号札にしない。機器どうしの線は横線の上、
+                # 網への線は縦線の上に置く
                 center = anchor
             if center is None and e.emphasis is not None:
                 # 経路図の線 (経路・障害・薄く描く線) は番号札にしない。
                 # 経路のラベルはホップ番号 (①②…) を持つので、番号札と紛れる
                 center = anchor
             # 番号札は必ず縦線の上に置く。機器同士の線は中間点に縦線が無いので src 側の縦線に付ける
-            badge_x = anchor if (e.src in cloud_ids or e.dst in cloud_ids) else xa
+            badge_x = anchor if to_cloud else rise_x[(i, "src")]
             label_plan.append((i, e, badge_x, center, w))
 
     # 1つの図の中で「線の横に文字」と「番号札 + 対応表」を混ぜると読みにくいので、
@@ -898,94 +1201,90 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if use_badges and e.emphasis is None and e.type not in NEIGHBOR_TYPES:
             label_anchor[i] = anchor
             blo, bhi = anchor - BADGE_R - 3, anchor + BADGE_R + 3
-            for ri, intervals in enumerate(badge_rows):
-                if all(bhi < a or blo > b for a, b in intervals):
-                    intervals.append((blo, bhi))
-                    badge_row_of[i] = ri
-                    break
-            else:
-                badge_rows.append([(blo, bhi)])
-                badge_row_of[i] = len(badge_rows) - 1
+            depth = len(e.bundle) if 0 < len(e.bundle) <= BADGE_STACK_MAX else 1
+            ri = next(r for r in range(len(badge_rows) + 1)
+                      if all(bhi < a or blo > b for row_ in badge_rows[r:r + depth] for a, b in row_))
+            while len(badge_rows) < ri + depth:
+                badge_rows.append([])
+            for row_ in badge_rows[ri:ri + depth]:
+                row_.append((blo, bhi))
+            badge_row_of[i] = ri
             continue
         label_anchor[i] = center
-        if e.type in OVERLAY_TYPES:
+        if e.type in OVERLAY_TYPES and e.src not in cloud_ids and e.dst not in cloud_ids:
             continue  # ピアリングの名前は帯ではなく2台を結ぶ横線の上に置く (下で配置)
         llo, lhi = center - w / 2 - 6, center + w / 2 + 6
         # ラベル同士の重なりは禁止 (他の縦線を跨がない位置は上で選んである)
-        for ri, intervals in enumerate(label_rows):
+        upper = e.type in NEIGHBOR_TYPES
+        if upper:
+            upper_labels.add(i)
+        rows = upper_rows if upper else label_rows
+        for ri, intervals in enumerate(rows):
             if all(lhi < a or llo > b for a, b in intervals):
                 intervals.append((llo, lhi))
                 label_row_of[i] = ri
                 break
         else:
-            label_rows.append([(llo, lhi)])
-            label_row_of[i] = len(label_rows) - 1
+            rows.append([(llo, lhi)])
+            label_row_of[i] = len(rows) - 1
 
     sky_top = cloud_y + (CLOUD_H + 18 if clouds else 0)
     # カプセル化を重ねたトンネル (入れ子の管) は太いので、レーンの間を管1層ぶん広げる
     sky_lane_h = SKY_LANE_H + (8.0 if any(len(cross[i].encap) >= 2 for i in routable) else 0.0)
+    side_y = sky_top  # 網の端から横へ出る線の段
+    sky_top += row.lanes * sky_lane_h
+    upper_top = sky_top - 8
+    sky_top += len(upper_rows) * LABEL_ROW_H - (0 if lanes else 8)
     label_top = sky_top + len(lanes) * sky_lane_h + 10
     badge_top = label_top + len(label_rows) * LABEL_ROW_H + (6 if badge_rows else 0)
     # 空域 (雲・拠点間配線・回線ラベル帯) を使う場合はそのぶん拠点行を下げる
     if clouds or lanes or label_rows:
         units_y = badge_top + len(badge_rows) * BADGE_ROW_H + 24
+        if badge_rows and any("ipsec" in cross[i].encap
+                              and getattr(cross[i], _device_end(i)) not in unit_of for i in badge_row_of):
+            units_y += 24  # 拠点枠が無いと番号札と箱の間が狭いので、鍵の印を置く分をあける
     else:
         units_y = top + 10
 
     # ---- 確定座標で出力を組み立て ----
-    for c, cx0, cw in placed_clouds:
-        out.placed[c.id] = Placed(c, cx0, cloud_y, cw, CLOUD_H)
+    for c in clouds:
+        out.placed[c.id] = Placed(c, *cloud_box[c.id])
     for ux, sid, label, sub, bw, bh in unit_pos:
         if sid is not None:
             out.site_boxes.append(SiteBox(sid, label or sid, ux, units_y, bw, bh))
             _shift(sub, ux + SITE_PAD, units_y + SITE_TITLE_H + SITE_PAD, out)
         else:
             _shift(sub, ux, units_y, out)
-    box_of_site = {b.site_id: b for b in out.site_boxes}
     peer_labels: list[tuple[float, float, float]] = []
     for i, e in sky:
+        def _end_leg(end: str, half: float) -> list[tuple[float, float]]:
+            nid, x = getattr(e, end), end_x[(i, end)]
+            if nid in cloud_ids:
+                cx0, cy0, cw, ch = cloud_box[nid]
+                t = min((abs(x - cx0 - cw / 2) + half) / (cw / 2), 1.0)
+                return [(x, cy0 + ch / 2 + ch / 2 * (1 - t * t) ** 0.5)]  # 楕円の縁 (管の角が出ない高さ)
+            return [(lx, ly + units_y) for lx, ly in _leg(i, end)]
+
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
         lane_y = sky_top + lane_of[i] * sky_lane_h
-
-        def _end_leg(nid: str, x: float) -> list[tuple[float, float]]:
-            """端点からレーンまでの脚。深い段の機器は拠点余白コリドー経由 (I3)。"""
-            if nid in cloud_ids:
-                return [(x, cloud_y + CLOUD_H)]
-            p = out.placed[nid]
-            box = box_of_site.get(p.node.site or "")
-            if box is None and p.y > units_y + 4:
-                # 拠点枠の無い深い段のノード (拠点を畳んだ図の、別の拠点の先にある拠点など)。
-                # 真上に抜けると上段のノードと、そこから下りる線を貫くため、
-                # 横から出て上段のノードの外側を回って空域へ上がる
-                above = [q for q in out.placed.values()
-                         if q.node.id not in cloud_ids and q.y + q.h <= p.y
-                         and q.x < p.x + p.w + 40 and q.x + q.w > p.x - 40]
-                cy = p.y + p.h / 2
-                right = max([q.x + q.w for q in above] + [p.x + p.w]) + 18
-                left = min([q.x for q in above] + [p.x]) - 18
-                if right - x <= x - left:
-                    return [(p.x + p.w, cy), (right, cy)]
-                return [(p.x, cy), (left, cy)]
-            first_row_y = (box.y + SITE_TITLE_H + SITE_PAD + 4) if box else None
-            if box is None or p.y <= first_row_y:
-                return [(x, p.y)]  # 最上段: 真上に抜けて良い
-            corr_x = (box.x + 10 if (x - box.x) < (box.x + box.w - x)
-                      else box.x + box.w - 10)
-            jog_y = p.y - 14  # ノード直上のチャネル帯
-            return [(x, p.y), (x, jog_y), (corr_x, jog_y)]
-
-        src_leg = _end_leg(e.src, xa)
-        dst_leg = _end_leg(e.dst, xb)
+        src_leg = _end_leg("src", line_half_w(e))
+        dst_leg = _end_leg("dst", line_half_w(e))
         xa_eff = src_leg[-1][0]
         xb_eff = dst_leg[-1][0]
-        pts = src_leg + [(xa_eff, lane_y), (xb_eff, lane_y)] + list(reversed(dst_leg))
+        if i in row.lane:
+            y = side_y + row.lane[i] * sky_lane_h
+            pts = src_leg + [(xa_eff, y), (xb_eff, y)] + list(reversed(dst_leg))
+        elif lane_of[i] < 0:
+            pts = src_leg + list(reversed(dst_leg))
+        else:
+            pts = src_leg + [(xa_eff, lane_y), (xb_eff, lane_y)] + list(reversed(dst_leg))
         r = RoutedEdge(e, pts)
         # 空域を通る線でも、機器側の端に IF 名を添える (論理図の WAN 側 IF)
         if e.src_label and e.src not in cloud_ids:
             r.src_port_label = (pts[0][0], pts[0][1] - 18, e.src_label)
         if e.dst_label and e.dst not in cloud_ids:
             r.dst_port_label = (pts[-1][0], pts[-1][1], e.dst_label)
-        if e.type in OVERLAY_TYPES and e.label and i not in badge_row_of:
+        if e.type in OVERLAY_TYPES and e.label and i not in badge_row_of and i not in label_row_of:
             # ネイバー関係の名前 (BGP 等) は、2台を結ぶ横線の上に白抜きで置く
             w = text_w(e.label, 12.5) + 12
             lo, hi = min(xa_eff, xb_eff), max(xa_eff, xb_eff)
@@ -1026,27 +1325,78 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if i in label_row_of and e.label:
             w = max(text_w(s, 12.5) for s in e.label.split("\n")) + 12
             h = 18 * len(e.label.split("\n")) + 6
-            # 深い段の機器は横から回り込んで空域へ上がるので、ラベルも実際に上がる縦線に合わせる
-            shift = (xb_eff - xb if e.src in cloud_ids
-                     else xa_eff - xa if e.dst in cloud_ids else 0.0)
-            r.label_box = (label_anchor[i] + shift - w / 2,
-                           label_top + label_row_of[i] * LABEL_ROW_H, w, h)
+            r.label_box = (label_anchor[i] - w / 2,
+                           (upper_top if i in upper_labels else label_top)
+                           + label_row_of[i] * LABEL_ROW_H, w, h)
         if i in badge_row_of:
-            r.badge = (label_anchor[i], badge_top + badge_row_of[i] * BADGE_ROW_H + BADGE_ROW_H / 2, 0)
+            # 段は拠点に近い方から埋める (番号札が横にそろい、対向を探しやすい)
+            r.badge = (label_anchor[i], badge_top + (len(badge_rows) - badge_row_of[i] - 0.5) * BADGE_ROW_H, 0)
         out.routed.append(r)
 
-    out.width = max(row_w, cx_cursor + 40)
+    out.width = max([row_w] + [x + w + 40 for x, _, w, _ in cloud_box.values()]
+                    + [r.label_box[0] + r.label_box[2] + 8 for r in out.routed if r.label_box])
     out.height = units_y + row_h + 40
-    badged = sorted((r for r in out.routed if r.badge), key=lambda r: (r.badge[0], r.badge[1]))
-    if badged:
-        # 番号は左から順に振る。対応表は拠点行の下に置く
-        for n, r in enumerate(badged, 1):
-            r.badge = (r.badge[0], r.badge[1], n)
-            out.notes.append((n, r))
+    if any(r.badge for r in out.routed):
+        _number_badges(out, cloud_ids)
+        # 対応表は拠点行の下に置く
         out.notes_xy = (40.0, units_y + row_h + 28)
-        out.height = out.notes_xy[1] + NOTE_LINE_H * len(badged) + 24
+        out.height = out.notes_xy[1] + NOTE_LINE_H * len(out.notes) + 24
     out.title = graph.title
     return out
+
+
+def _number_badges(out: SvgLayout, cloud_ids: set[str]) -> None:
+    """番号札に番号を振り、対応表 (out.notes) を作る。
+
+    1本のトンネルの両端と、同じ網への同じ内容の回線には同じ番号を付ける。番号は左から順。"""
+    items = [(r.badge[0], r.badge[1], r, m) for r in out.routed if r.badge
+             for m in (r.edge.bundle or [r.edge])]
+    # 同じ名前のトンネルは、両端の機器がつながっているものどうしを1つとみなす (別の組なら別の番号)
+    root: dict[tuple, tuple] = {}
+
+    def find(k: tuple) -> tuple:
+        while root.setdefault(k, k) != k:
+            k = root[k]
+        return k
+
+    def same(e: RenderEdge) -> tuple:
+        cloud = e.src if e.src in cloud_ids else e.dst if e.dst in cloud_ids else None
+        return (cloud, e.type, e.label, e.encap, tuple(e.tunnels), e.domain, e.emphasis, e.backup)
+
+    for _, _, _, m in items:
+        for a, b in m.tunnel_ends:
+            root[find((same(m), a))] = find((same(m), b))
+
+    def key(m: RenderEdge) -> tuple:
+        if m.tunnel_ends:
+            return find((same(m), m.tunnel_ends[0][0]))
+        if m.type == "wan-circuit" and (m.src in cloud_ids) != (m.dst in cloud_ids):
+            return same(m)
+        return (id(m),)
+
+    # まとめた管の札が多いときは「1–8」のように範囲で書くため、その番号を先に続けて振る
+    items.sort(key=lambda t: (not len(t[2].edge.bundle) > BADGE_STACK_MAX, t[0], t[1]))
+    number: dict[tuple, int] = {}
+    for _, _, r, m in items:
+        k = key(m)
+        if k not in number:
+            number[k] = len(number) + 1
+            out.notes.append((number[k], RoutedEdge(m, [])))
+    ends: dict[tuple, list[tuple[str, str]]] = defaultdict(list)
+    count: dict[tuple, int] = defaultdict(int)
+    for _, _, _, m in items:
+        k = key(m)
+        count[k] += 1
+        ends[k] += [p for p in m.tunnel_ends if p not in ends[k]]
+    for n, r in out.notes:
+        k = key(r.edge)
+        r.note_ends = ends[k]
+        r.note_shared = count[k] > 1
+    for r in out.routed:
+        if r.badge:
+            nums = sorted({number[key(m)] for m in (r.edge.bundle or [r.edge])})
+            r.badge = (r.badge[0], r.badge[1], nums[0])
+            r.badge_numbers = nums
 
 
 def _compose_ring(graph: RenderGraph, out: SvgLayout, units, cross) -> SvgLayout:

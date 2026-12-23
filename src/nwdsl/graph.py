@@ -55,6 +55,9 @@ class RenderEdge:
     lag: Optional[str] = None        # LAG (Port-channel) 名。メンバー線は束ねず楕円で囲んで描く
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
     encap: tuple[str, ...] = ()      # 管のカプセル化 (links[].encap、内側から順。内蔵SVGのみ)
+    tunnel_ends: list[tuple[str, str]] = field(default_factory=list)  # 網で2分割したトンネルの両端
+    # (内蔵SVGのみ。両端の線に同じ番号札を付ける)
+    bundle: list["RenderEdge"] = field(default_factory=list)  # 1本の管にまとめたトンネル (内蔵SVGのみ)
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
     vlan_note: Optional[str] = None  # 配線の VLAN (内蔵SVGのみ。下側の機器の IF 名の上に添える)
@@ -280,10 +283,12 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                                                   domain=link.domain))
                 else:
                     graph.edges.append(RenderEdge(mapped[0], via_id, link.type, label,
-                                                  domain=link.domain, encap=tuple(link.encap or ())))
+                                                  domain=link.domain, encap=tuple(link.encap or ()),
+                                                  tunnel_ends=[(mapped[0], mapped[1])]))
                     graph.edges.append(RenderEdge(via_id, mapped[1], link.type, label,
                                                   domain=link.domain, continuation=True,
-                                                  encap=tuple(link.encap or ())))
+                                                  encap=tuple(link.encap or ()),
+                                                  tunnel_ends=[(mapped[0], mapped[1])]))
             elif link.type == "logical" and link.domain is None:
                 graph.edges.append(RenderEdge(mapped[0], mapped[1], "peering", link.description))
             else:
@@ -368,10 +373,12 @@ def _resolve_topology_view(doc: Document, view: View) -> RenderGraph:
                 add_node(RenderNode(id=cloud.id, label=cloud.name, kind="cloud",
                                     role=cloud.kind))
                 graph.edges.append(RenderEdge(ep_nodes[0], cloud.id, link.type, label,
-                                              domain=link.domain, encap=tuple(link.encap or ())))
+                                              domain=link.domain, encap=tuple(link.encap or ()),
+                                              tunnel_ends=[(ep_nodes[0], ep_nodes[1])]))
                 graph.edges.append(RenderEdge(cloud.id, ep_nodes[1], link.type, label,
                                               domain=link.domain, continuation=True,
-                                              encap=tuple(link.encap or ())))
+                                              encap=tuple(link.encap or ()),
+                                              tunnel_ends=[(ep_nodes[0], ep_nodes[1])]))
             else:
                 edge = RenderEdge(ep_nodes[0], ep_nodes[1], link.type, label,
                                   circuit=link.circuit, domain=link.domain, link=link.id,
@@ -1081,17 +1088,18 @@ def _dedupe_duplicate_edges(graph: RenderGraph) -> None:
     ×N表示する_bundle_parallel_cablesに任せ、それ以外の型で見た目上完全に
     区別できないエッジは1本に統合する。
     """
-    seen: set[tuple] = set()
+    seen: dict[tuple, RenderEdge] = {}
     deduped: list[RenderEdge] = []
     for edge in graph.edges:
         if edge.type == "lan-cable":
             deduped.append(edge)
             continue
         key = (frozenset((edge.src, edge.dst)), edge.type, edge.label, edge.domain,
-              edge.continuation, edge.src_label, edge.dst_label, edge.circuit)
+              edge.continuation, edge.src_label, edge.dst_label, edge.circuit, edge.encap)
         if key in seen:
+            seen[key].tunnel_ends.extend(edge.tunnel_ends)
             continue
-        seen.add(key)
+        seen[key] = edge
         deduped.append(edge)
     graph.edges = deduped
 
