@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from math import cos, pi, sin
 from typing import Optional
 
-from .cloud_row import CLOUD_GAP, CloudSpec, order_units, plan_row
+from .cloud_row import CLOUD_GAP, ROW_MIN_X, CloudSpec, order_units, plan_row
 from .graph import RenderEdge, RenderGraph, RenderNode
 
 NODE_H = 46
@@ -957,10 +957,10 @@ def _unit_box(sid: Optional[str], sub: _Sub) -> tuple[float, float]:
 
 
 def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
-                     clouds: list[RenderNode], cloud_ids: set[str]) -> SvgLayout:
+                     clouds: list[RenderNode], cloud_ids: set[str], left: float = 40.0) -> SvgLayout:
     top = 46.0  # タイトル帯
     # 空域の必要高さは後で決まるため、まず仮に領域行を組んでX座標を確定する
-    x = 40.0
+    x = left
     unit_pos: list[tuple[float, str | None, str | None, _Sub, float, float]] = []
     row_h = 0.0
     for sid, label, sub in units:
@@ -1102,6 +1102,9 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     in_area = {nid for ids in graph.domain_members.values() for nid in ids}
     # 範囲 (BGP AS 等) で囲む網があるときは、囲みが隣の網にかからない間隔をとる
     row = plan_row(list(specs.values()), 44.0 if in_area & cloud_ids and len(clouds) > 1 else CLOUD_GAP)
+    first = min((x for x, _ in row.x.values()), default=ROW_MIN_X)
+    if first < ROW_MIN_X - 0.5:  # 左端の網が図からはみ出すときは、全体を右へずらしてやり直す
+        return _compose_generic(graph, out, units, cross, clouds, cloud_ids, left + ROW_MIN_X - first)
     cloud_box = {cid: (x, cloud_y, w, CLOUD_H) for cid, (x, w) in row.x.items()}
     for i in routable:
         for end in ("src", "dst"):
