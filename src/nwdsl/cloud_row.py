@@ -14,7 +14,7 @@ from typing import Hashable, Sequence
 
 CLOUD_GAP = 16.0      # 隣の網との間隔
 CLOUD_EDGE = 22.0     # 端の線から楕円の端までの余白
-ROW_MIN_X = 16.0      # 網の左端がこれより左 (図の外) に出ないようにする
+ROW_MIN_X = 16.0      # 網の左端がこれより左なら、図全体を右へずらす (svg_layout)
 PORT_GAP = 10.0       # 網の端から横へ出る線の間隔 (線の太さは別に足す)
 CLOUD_LIP = 1.5       # 網の左端と、横へ出る線の縁とのあいだの最小の余白
 _MAX_PERMUTE = 5      # 網の順を総当たりする数の上限
@@ -107,11 +107,29 @@ def _split(xs: list[float], lo: float, hi: float, pitch: float) -> tuple[int, li
     return left, xs[left:len(xs) - right], right
 
 
+def _ports(xs: list[float], lo: float, hi: float, pitch: float) -> tuple[list[float], int, int]:
+    """[lo, hi] に置いた網の (xs の順の、線をつなぐ x, 左から来る線の数, 右から来る線の数)。
+
+    1 本だけの線は網の中心につなぐ。中心の真下に機器が無ければ、横から回す。"""
+    if len(xs) == 1:
+        mid = (lo + hi) / 2
+        return [mid], int(xs[0] < mid - 1), int(xs[0] > mid + 1)
+    left, inside, right = _split(xs, lo, hi, pitch)
+    if inside:
+        a, b = inside[0], inside[-1]
+    else:  # 真下に機器が無い網は、線を下辺の中央に寄せる
+        mid = (lo + hi) / 2 + pitch * (left - right) / 2
+        a, b = mid + pitch / 2, mid - pitch / 2
+    return ([a - pitch * (left - k) for k in range(left)] + inside
+            + [b + pitch * (k + 1) for k in range(right)]), left, right
+
+
 def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
     """網の左右の範囲と、各線の網側の x・横に走る線の段を決める。specs は左からの順。
 
-    網を左へ詰める置き方と、線の真上に置く置き方の両方を試し、曲がる線と交差の少ない方を採る。"""
-    rows = [_plan(specs, gap, pack) for pack in (True, False)]
+    網を左へ詰める置き方と、線の真上に置く置き方を、線の束を網の中心に寄せるかどうかも
+    変えて試し、曲がる線と交差の少ないものを採る。"""
+    rows = [_plan(specs, gap, pack, centered) for centered in (True, False) for pack in (True, False)]
     return min(rows, key=lambda row: 2 * len(row.lane) + _row_crossings(specs, row))
 
 
@@ -133,7 +151,7 @@ def _row_crossings(specs: list[CloudSpec], row: CloudRow) -> int:
     return n
 
 
-def _plan(specs: list[CloudSpec], gap: float, pack: bool) -> CloudRow:
+def _plan(specs: list[CloudSpec], gap: float, pack: bool, centered: bool) -> CloudRow:
     row = CloudRow()
     xs = [sorted(x for _, x, _ in s.lines) for s in specs]
     pitch = [PORT_GAP + 2 * max((h for _, _, h in s.lines), default=0.0) for s in specs]
@@ -141,9 +159,13 @@ def _plan(specs: list[CloudSpec], gap: float, pack: bool) -> CloudRow:
     @lru_cache(maxsize=None)
     def spans(i: int) -> list[tuple[float, float, float]]:
         """直前の網に関係なく決まる候補 (左端, 右端, 線の損)。"""
-        los = {max(ROW_MIN_X, x - CLOUD_EDGE) for x in xs[i]}
+        los = {x - CLOUD_EDGE for x in xs[i]}
+        # 線が網の最小幅に収まるなら、線の束の真ん中に網の中心を合わせる
+        for k, a in enumerate(xs[i] if centered or len(xs[i]) == 1 else []):
+            los |= {(a + b - specs[i].min_w) / 2 for b in xs[i][k:]
+                    if b - a + 2 * CLOUD_EDGE <= specs[i].min_w}
         if xs[i]:
-            los.add(max(ROW_MIN_X, sum(xs[i]) / len(xs[i]) - specs[i].min_w / 2))
+            los.add(sum(xs[i]) / len(xs[i]) - specs[i].min_w / 2)
         return [s for lo in los for s in widths(i, lo)]
 
     def widths(i: int, lo: float) -> list[tuple[float, float, float]]:
@@ -166,7 +188,10 @@ def _plan(specs: list[CloudSpec], gap: float, pack: bool) -> CloudRow:
             away = sum(max(lo - x, x - hi, 0.0) for x in xs[i])
             # 真下にあるのに横から回す線は、ほかに置き方が無いときだけにする
             forced = left - sum(1 for x in xs[i] if x < lo + CLOUD_EDGE - 1)
-            res.append((lo, hi, left + right + 10 * forced + 1.5 * bool(left + right)
+            ports, left, right = _ports(xs[i], lo, hi, pitch[i])
+            # 線が片側に寄って刺さらないように、線の束の真ん中と網の中心のずれも損に数える
+            off = abs(ports[0] + ports[-1] - lo - hi) / 2 / (hi - lo) if ports and centered else 0.0
+            res.append((lo, hi, left + right + 10 * forced + 1.5 * bool(left + right) + off
                         + away / 1500 + (hi - lo) / 20000))
         return res
 
@@ -174,9 +199,9 @@ def _plan(specs: list[CloudSpec], gap: float, pack: bool) -> CloudRow:
     def best(i: int, prev: float) -> tuple[float, tuple[tuple[float, float], ...]]:
         if i == len(specs):
             return 0.0, ()
-        start = max(ROW_MIN_X, prev + gap)
+        start = prev + gap
         res = None
-        cands = [s for s in spans(i) if s[0] >= start]
+        cands = [s for s in spans(i) if s[0] >= start or i == 0]
         if pack or not cands:
             cands += widths(i, start)
         for lo, hi, c in cands:
@@ -186,24 +211,26 @@ def _plan(specs: list[CloudSpec], gap: float, pack: bool) -> CloudRow:
         return res
 
     side: list[tuple[Hashable, float, float]] = []  # 横に走る線 (識別子, 網側の x, 機器側の x)
-    for i, (s, (lo, hi)) in enumerate(zip(specs, best(0, ROW_MIN_X - gap)[1])):
+    at = list(best(0, ROW_MIN_X - gap)[1])
+    for i, (lo, hi) in enumerate(at):  # 隣にあきがあれば、線の束の真ん中へ網を寄せる
+        ports, n_left, n_right = _ports(xs[i], lo, hi, pitch[i])
+        if not ports:
+            continue
+        d = (ports[0] + ports[-1] - lo - hi) / 2
+        if i:
+            d = max(d, at[i - 1][1] + gap - lo)
+        if i + 1 < len(at):
+            d = min(d, at[i + 1][0] - gap - hi)
+        if _ports(xs[i], lo + d, hi + d, pitch[i])[1:] == (n_left, n_right):
+            at[i] = (lo + d, hi + d)
+    for i, (s, (lo, hi)) in enumerate(zip(specs, at)):
         row.x[s.id] = (lo, hi - lo)
         lines = sorted(s.lines, key=lambda t: t[1])
-        n_left, mid_xs, n_right = _split([t[1] for t in lines], lo, hi, pitch[i])
-        lefts, rights = lines[:n_left], lines[len(lines) - n_right:]
-        inside = lines[n_left:n_left + len(mid_xs)]
-        for key, x, _ in inside:
-            row.port[key] = x
-        if inside:
-            a, b = inside[0][1], inside[-1][1]
-        else:  # 真下に機器が無い網は、線を下辺の中央に寄せる
-            mid = (lo + hi) / 2 + pitch[i] * (len(lefts) - len(rights)) / 2
-            a, b = mid + pitch[i] / 2, mid - pitch[i] / 2
-        for group, base, sign in ((lefts, a, -1), (rights, b, 1)):
-            for k, (key, x, _) in enumerate(group):
-                step = len(group) - k if sign < 0 else k + 1
-                row.port[key] = base + sign * pitch[i] * step
-                side.append((key, row.port[key], x))
+        ports, n_left, n_right = _ports([t[1] for t in lines], lo, hi, pitch[i])
+        for k, ((key, x, _), port) in enumerate(zip(lines, ports)):
+            row.port[key] = port
+            if k < n_left or k >= len(lines) - n_right:
+                side.append((key, port, x))
     row.lane = _side_lanes(side)
     row.lanes = max(row.lane.values(), default=-1) + 1
     return row
