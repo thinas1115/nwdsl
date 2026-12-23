@@ -165,8 +165,11 @@ class _Sub:
     """1領域 (拠点内部 or 非グループ全体) の Sugiyama レイアウト。座標は領域ローカル。"""
 
     def __init__(self, nodes: list[RenderNode], edges: list[RenderEdge],
-                 min_w: dict[str, float] | None = None):
+                 min_w: dict[str, float] | None = None,
+                 rising: list[tuple[RenderEdge, str]] | None = None):
         self.min_w = min_w or {}  # 網・他拠点への線の本数ぶんの、箱の最小幅
+        self.rising = rising or []  # 領域の外へ上がる線 (線, 機器)。左からの順
+        self.risers: dict[tuple[int, str], list[tuple[float, float]]] = {}  # 下の段の機器から領域の上端まで
         self.nodes = {n.id: n for n in nodes}
         self.edges = edges
         self.placed: dict[str, Placed] = {}
@@ -248,6 +251,23 @@ class _Sub:
             if r1 > r2:  # 経路点列は常に src 起点で持つ
                 chain = list(reversed(chain))
             chains.append((e, chain))
+        # 下の段の機器から領域の外へ上がる線も、上端までの通り道を1本ずつ確保する
+        n_rising: dict[str, int] = defaultdict(int)
+        riser_of: dict[int, tuple[RenderEdge, str]] = {}  # chain id -> (線, 機器)
+        for e, nid in self.rising:
+            if rank[nid] == 0:
+                continue
+            chain = []
+            for r in range(rank[nid]):
+                dummy_no += 1
+                did = f"__d{dummy_no}"
+                rank[did] = r
+                rows[r].append(did)
+                chain.append(did)
+            chain.append(nid)
+            chains.append((RenderEdge(chain[0], nid, "riser"), chain))
+            riser_of[id(chain)] = (e, nid)
+            n_rising[nid] += 1
 
         # ---- 順序付け: 重心法スイープ ----
         adj_up: dict[str, list[str]] = defaultdict(list)
@@ -325,6 +345,16 @@ class _Sub:
                                 and self.nodes[m].group == g)
             order[r] = seen
 
+        def _top_chains(nid: str) -> list[tuple[list[str], str]]:
+            """機器の上辺につながる線と、その端 ("src" | "dst")。"""
+            res = []
+            for _, chain in chains:
+                if chain[0] == nid and rank[chain[1]] < rank[nid]:
+                    res.append((chain, "src"))
+                elif chain[-1] == nid and rank[chain[-2]] < rank[nid]:
+                    res.append((chain, "dst"))
+            return res
+
         # ---- 座標: スロット割当 (I1) + 親子の重心整列 ----
         widths: dict[str, float] = {}
         for r in rows:
@@ -336,6 +366,8 @@ class _Sub:
                     w, _ = node_size(node)
                     n_out = sum(1 for e in self.edges if e.src == nid)
                     n_in = sum(1 for e in self.edges if e.dst == nid)
+                    if nid in n_rising:  # 上辺につながる線をすべて数える (_top_chains と同じ)
+                        n_in = max(n_in, len(_top_chains(nid)))
                     # 端点IF名ラベルが隣同士で重ならないよう、ポート間隔をラベル幅以上にする
                     lbls = [src_port_text(e) for e in self.edges if e.src == nid and e.src_label]
                     lbls += [dst_port_text(e) for e in self.edges
@@ -438,13 +470,27 @@ class _Sub:
             for i, (_, e, chain) in enumerate(items):
                 port_of[(id(chain), "dst")] = port_x(nid, i, len(items))
 
+        # 領域の外へ上がる線がある機器は、上辺の線を向きによらずまとめて並べる
+        for nid in n_rising:
+            tops = [(_cx(chain[1] if end == "src" else chain[-2]), k, chain, end)
+                    for k, (chain, end) in enumerate(_top_chains(nid))]
+            for i, (_, _, chain, end) in enumerate(sorted(tops, key=lambda t: t[:2])):
+                port_of[(id(chain), end)] = port_x(nid, i, len(tops))
+                if id(chain) in riser_of:
+                    # 通り道と機器の端がわずかにずれるときは、そろえてまっすぐ上げる
+                    want = port_of[(id(chain), end)] - DUMMY_W / 2
+                    if all(abs(xs[d] - want) <= X_GAP / 2 - 3 for d in chain[:-1]):
+                        for d in chain[:-1]:
+                            xs[d] = want
+                        port_of[(id(chain), "src")] = want + DUMMY_W / 2
+
         # ---- 直交配線: チャネルごとの水平レーンを区間スケジューリングで予約 (I2/I3) ----
         channel_lanes: dict[int, list[list[tuple[float, float]]]] = defaultdict(list)
 
-        def alloc_lane(ch: int, x1: float, x2: float) -> int:
+        def alloc_lane(ch: int, x1: float, x2: float, low: int = 0) -> int:
             lo, hi = min(x1, x2) - 8, max(x1, x2) + 8
             for li, intervals in enumerate(channel_lanes[ch]):
-                if all(hi < a or lo > b for a, b in intervals):
+                if li >= low and all(hi < a or lo > b for a, b in intervals):
                     intervals.append((lo, hi))
                     return li
             channel_lanes[ch].append([(lo, hi)])
@@ -473,6 +519,30 @@ class _Sub:
         sr_lane: dict[int, int] = {}  # same-rank edge index -> lane
         for si, e in enumerate(same_rank):
             sr_lane[si] = alloc_lane(rank[e.src], _cx(e.src), _cx(e.dst))
+
+        if riser_of:
+            # 上から下りる縦線と、別の線の下へ下りる縦線が同じ x にあるときは、
+            # 前者の横線を上の段にする (逆だと縦線どうしが重なる)
+            segs: dict[int, dict[tuple[int, int], tuple[float, float]]] = defaultdict(dict)
+            for _, chain in chains:
+                seq = chain_seq(chain)
+                for k in range(len(seq) - 1):
+                    if (id(chain), k) in seg_lane:
+                        segs[rank[seq[k]]][(id(chain), k)] = seg_x(chain, seq, k)
+            for ch, items in segs.items():
+                above = {b: {a for a, (xa, _) in items.items() if a != b and abs(xa - items[b][1]) < X_GAP / 2}
+                         for b in items}
+                channel_lanes[ch] = []
+                for si, e in enumerate(same_rank):
+                    if rank[e.src] == ch:
+                        sr_lane[si] = alloc_lane(ch, _cx(e.src), _cx(e.dst))
+                left = list(items)
+                while left:
+                    # 上に来るべき線が残っていないものから置く (循環するときは残りが最少のもの)
+                    key = min(left, key=lambda b: len(above[b] & set(left)))
+                    left.remove(key)
+                    low = max((seg_lane[a] + 1 for a in above[key] if a not in left), default=0)
+                    seg_lane[key] = alloc_lane(ch, *items[key], low)
 
         # ---- y座標: チャネル高さはレーン数に応じて確保 ----
         row_h = {r: max([max(node_size(self.nodes[n])[1], NODE_H)
@@ -519,6 +589,8 @@ class _Sub:
         node_rects = [(p.x, p.y, p.w, p.h) for p in self.placed.values()]
 
         def _clear(rect: tuple[float, float, float, float]) -> bool:
+            if self.risers and rect[0] < -SITE_PAD:  # 左は枠の余白まで
+                return False
             return all(rect[0] + rect[2] < r[0] or rect[0] > r[0] + r[2]
                        or rect[1] + rect[3] < r[1] or rect[1] > r[1] + r[3]
                        for r in label_rects + node_rects)
@@ -543,7 +615,9 @@ class _Sub:
                 low = pts[0] if pts[0][1] > pts[-1][1] else pts[-1]
                 mx, my = low[0], low[1] - 18 - h / 2
             placed = False
-            for dx in (0.0, -(w / 2 + 6), w / 2 + 6):
+            # 上がる線をよけて横に置くときは、自分の線の曲がり角も隠さない
+            side = w / 2 + 6 + (abs(pts[m - 1][0] - pts[m][0]) / 2 if self.risers else 0.0)
+            for dx in (0.0, -side, side):
                 for dy in (0, -18, 18, -34, 34, -52, 52, 70, -70, 88):
                     rect = (mx + dx - w / 2, my + dy - h / 2, w, h)
                     if _clear(rect):
@@ -577,6 +651,14 @@ class _Sub:
                 pts.append((xb, yb))
             if rank[chain[0]] > rank[chain[-1]]:
                 pts = list(reversed(pts))  # 点列は常に e.src 起点で持つ
+            if id(chain) in riser_of:
+                edge, nid = riser_of[id(chain)]
+                path = [*reversed(pts[1:]), (pts[0][0], 0.0)]
+                self.risers[(id(edge), nid)] = path
+                hw = line_half_w(edge) + 2
+                label_rects += [(min(ax, bx) - hw, min(ay, by) - hw, abs(ax - bx) + hw * 2, abs(ay - by) + hw * 2)
+                                for (ax, ay), (bx, by) in zip(path, path[1:])]  # 配線の名前を重ねない
+                continue
             routed = RoutedEdge(e, pts)
             if e.src_label:
                 text = src_port_text(e)
@@ -815,13 +897,26 @@ def layout_view(graph: RenderGraph) -> SvgLayout:
                 and (site or e.type not in OVERLAY_TYPES)]
 
     # ---- 領域 (拠点 or 非グループ集合) をサブレイアウト ----
+    def rising(members: list[RenderNode], inner: list[RenderEdge]) -> list[tuple[RenderEdge, str]]:
+        """領域の外へ出る線。行き先の網の左右の順に並べる (ネイバー関係などの重ね描きは除く)。"""
+        ids = {m.id for m in members}
+        own = {id(e) for e in inner}
+        res = [(e, nid, other) for e in graph.edges if id(e) not in own and e.type not in OVERLAY_TYPES
+               for nid, other in ((e.src, e.dst), (e.dst, e.src)) if nid in ids]
+        res.sort(key=lambda t: cloud_order.index(t[2]) if t[2] in cloud_ids else len(cloud_order))
+        return [(e, nid) for e, nid, _ in res]
+
+    def layout_unit(members: list[RenderNode], site: bool) -> _Sub:
+        inner = internal(members, site)
+        return _Sub(members, inner, sky_w, rising(members, inner))
+
     units: list[tuple[Optional[str], Optional[str], _Sub]] = []  # (site_id, label, sub)
     for sid, label in graph.groups:
         members = site_members.get(sid, [])
         if members:
-            units.append((sid, label, _Sub(members, internal(members), sky_w)))
+            units.append((sid, label, layout_unit(members, True)))
     if floor_nodes:
-        units.append((None, None, _Sub(floor_nodes, internal(floor_nodes, site=False), sky_w)))
+        units.append((None, None, layout_unit(floor_nodes, False)))
 
     inside = {id(r.edge) for _, _, s in units for r in s.routed}
     cross = [e for e in graph.edges if id(e) not in inside]
@@ -876,12 +971,15 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     row_w = x - SITE_GAP + 40
 
     # ---- 空域: 雲の並び / レーン / ラベル帯 ----
+    risers: dict[tuple[int, str], list[tuple[float, float]]] = {}  # 下の段の機器から上がる線の経路
     gp: dict[str, tuple[float, float, float, float]] = {}  # 仮のグローバル座標 (領域行 y=0)
     for ux, sid, _, sub, bw, bh in unit_pos:
         ox = ux + (SITE_PAD if sid else 0)
         oy = SITE_TITLE_H + SITE_PAD if sid else 0
         for nid, p in sub.placed.items():
             gp[nid] = (p.x + ox, p.y + oy, p.w, p.h)
+        for key, pts in sub.risers.items():
+            risers[key] = [(px + ox, py + oy) for px, py in pts]
 
     cloud_pref: dict[str, list[float]] = defaultdict(list)
     for e in cross:
@@ -933,6 +1031,8 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             for i in free:
                 bus_of[i] = (hub, free[0])
 
+    end_x: dict[tuple[int, str], float] = {}
+
     def _hub_end(i: int) -> str:
         return "src" if cross[i].src == bus_of[i][0] else "dst"
 
@@ -941,8 +1041,10 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         for end, other in (("src", e.dst), ("dst", e.src)):
             if i in bus_of and end == _hub_end(i) and bus_of[i][1] != i:
                 continue  # 幹はハブから1本だけ出す (代表のポートを共有する)
+            if (id(e), getattr(e, end)) in risers:
+                end_x[(i, end)] = risers[(id(e), getattr(e, end))][-1][0]
+                continue
             attach[getattr(e, end)].append((_want_x(other), i, end))
-    end_x: dict[tuple[int, str], float] = {}
     for nid, items in attach.items():
         if nid in cloud_ids:
             continue  # 網の側は、機器から上がる線の真上につなぐ (下で決める)
@@ -960,8 +1062,13 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
     # ---- 機器の端点から空域までの脚 (領域行の上端を y=0 とした座標) ----
     unit_of = {nid: (ux, bw) for ux, sid, _, sub, bw, _ in unit_pos if sid for nid in sub.placed}
 
-    def _leg(nid: str, x: float) -> list[tuple[float, float]]:
-        """深い段の機器は拠点の余白のコリドーを通って上がる (I3)。"""
+    def _leg(i: int, end: str) -> list[tuple[float, float]]:
+        """機器から空域の下端まで。下の段の機器からは、領域の中に確保した通り道を上がる (I3)。
+
+        重ね描きの線 (ネイバー関係など) は通り道を確保しないので、余白を通って上がる。"""
+        nid, x = getattr(cross[i], end), end_x[(i, end)]
+        if (id(cross[i]), nid) in risers:
+            return risers[(id(cross[i]), nid)]
         px, py, pw, ph = gp[nid]
         if nid not in unit_of:
             if py <= 4:
@@ -990,7 +1097,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
         if (e.src in cloud_ids) == (e.dst in cloud_ids):
             continue
         end = _device_end(i)
-        x = _leg(getattr(e, end), end_x[(i, end)])[-1][0]
+        x = _leg(i, end)[-1][0]
         specs[e.src if end == "dst" else e.dst].lines.append((i, x, line_half_w(e)))
     in_area = {nid for ids in graph.domain_members.values() for nid in ids}
     # 範囲 (BGP AS 等) で囲む網があるときは、囲みが隣の網にかからない間隔をとる
@@ -1003,7 +1110,7 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
                 end_x[(i, end)] = row.port.get(i, cloud_box[nid][0] + cloud_box[nid][2] / 2)
 
     # ラベル帯を縦に貫く線の x 座標 (深い段の機器は横から回り込むので、端点の x とは違う)
-    rise_x = {(i, end): _leg(getattr(cross[i], end), end_x[(i, end)])[-1][0]
+    rise_x = {(i, end): _leg(i, end)[-1][0]
               for i in routable for end in ("src", "dst")
               if (i, end) in end_x and getattr(cross[i], end) not in cloud_ids}
     band_xs = [(i, rise_x[(i, end)]) for i in routable for end in ("src", "dst")
@@ -1150,17 +1257,18 @@ def _compose_generic(graph: RenderGraph, out: SvgLayout, units, cross,
             _shift(sub, ux, units_y, out)
     peer_labels: list[tuple[float, float, float]] = []
     for i, e in sky:
-        def _end_leg(nid: str, x: float, half: float) -> list[tuple[float, float]]:
+        def _end_leg(end: str, half: float) -> list[tuple[float, float]]:
+            nid, x = getattr(e, end), end_x[(i, end)]
             if nid in cloud_ids:
                 cx0, cy0, cw, ch = cloud_box[nid]
                 t = min((abs(x - cx0 - cw / 2) + half) / (cw / 2), 1.0)
                 return [(x, cy0 + ch / 2 + ch / 2 * (1 - t * t) ** 0.5)]  # 楕円の縁 (管の角が出ない高さ)
-            return [(lx, ly + units_y) for lx, ly in _leg(nid, x)]
+            return [(lx, ly + units_y) for lx, ly in _leg(i, end)]
 
         xa, xb = end_x[(i, "src")], end_x[(i, "dst")]
         lane_y = sky_top + lane_of[i] * sky_lane_h
-        src_leg = _end_leg(e.src, xa, line_half_w(e))
-        dst_leg = _end_leg(e.dst, xb, line_half_w(e))
+        src_leg = _end_leg("src", line_half_w(e))
+        dst_leg = _end_leg("dst", line_half_w(e))
         xa_eff = src_leg[-1][0]
         xb_eff = dst_leg[-1][0]
         if i in row.lane:

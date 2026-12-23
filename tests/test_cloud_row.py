@@ -184,3 +184,62 @@ def test_all_sites_to_all_clouds_keeps_one_cloud_straight():
     row = plan_row([CloudSpec(c, 90, [(f"{c}{k}", 40 + 110 * k + 32 * i, 1) for k in range(8)])
                     for i, c in enumerate("abc")])
     assert len(row.lane) == 16 and not any(key[0] == "a" for key in row.lane)
+
+
+def _segments(r):
+    return list(zip(r.points, r.points[1:]))
+
+
+def _overlap(a, b):
+    """平行な線分どうしが、同じ場所で重なる長さ。"""
+    for ax in (0, 1):
+        if abs(a[0][ax] - a[1][ax]) < 0.5 and abs(b[0][ax] - b[1][ax]) < 0.5 and abs(a[0][ax] - b[0][ax]) < 4:
+            o = 1 - ax
+            return min(max(a[0][o], a[1][o]), max(b[0][o], b[1][o])) - max(min(a[0][o], a[1][o]), min(b[0][o], b[1][o]))
+    return 0.0
+
+
+def _assert_lines_are_apart(layout):
+    lines = [r for r in layout.routed if r.edge.type in ("wan-circuit", "tunnel", "lan-cable")]
+    for k, r in enumerate(lines):
+        for o in lines[k + 1:]:
+            assert all(_overlap(a, b) <= 4 for a in _segments(r) for b in _segments(o)), (r.edge, o.edge)
+    boxes = [p for p in layout.placed.values() if p.node.kind != "cloud"]
+    for r in lines:
+        for (x1, y1), (x2, y2) in _segments(r):
+            for p in boxes:
+                assert not (min(x1, x2) < p.x + p.w - 1 and max(x1, x2) > p.x + 1
+                            and min(y1, y2) < p.y + p.h - 1 and max(y1, y2) > p.y + 1), (r.edge, p.node.id)
+
+
+def test_lines_from_lower_devices_do_not_overlap(tmp_path):
+    # ファイアウォールの下のルータが、それぞれ別の網へ回線を持つ (同じ機器から 2 本を含む)
+    text = """
+nwdsl: "0.1"
+network: {name: lower}
+sites: [{id: a, name: 拠点A}, {id: b, name: 拠点B}]
+clouds: [{id: inet, name: インターネット, kind: internet}, {id: vpn, name: IP-VPN網, kind: wan},
+         {id: mob, name: モバイル網, kind: wan}]
+"""
+    devices, circuits, links = "devices:\n", "circuits:\n", "links:\n"
+    for s in "ab":
+        for d, role in (("fw", "firewall"), ("r1", "router"), ("r2", "router")):
+            devices += (f"  - {{id: {s}-{d}, site: {s}, role: {role}, "
+                        "interfaces: [{name: e0}, {name: e1}, {name: e2}]}\n")
+        links += "".join(f"  - {{type: lan-cable, endpoints: [{s}-fw:e{k}, {s}-r{k}:e0]}}\n" for k in (1, 2))
+        for d, e, c in (("fw", "e0", "inet"), ("r1", "e1", "vpn"), ("r2", "e1", "vpn"), ("r2", "e2", "mob")):
+            circuits += f"  - {{id: {s}{d}{c}, provider: X, service: {c}, bandwidth: 1G}}\n"
+            links += f"  - {{type: wan-circuit, circuit: {s}{d}{c}, endpoints: [{s}-{d}:{e}, {c}]}}\n"
+    path = tmp_path / "n.yaml"
+    path.write_text(text + devices + circuits + links
+                    + "views: [{id: p, title: 物理, layers: [lan-cable, wan-circuit]}]\n", encoding="utf-8")
+    doc = load_document(path)
+    layout = layout_view(resolve_view(doc, doc.views[0]))
+    assert sum(r.edge.type == "wan-circuit" for r in layout.routed) == 8
+    _assert_lines_are_apart(layout)
+
+
+def test_lines_from_lower_sites_do_not_overlap():
+    doc = load_document(EXAMPLES / "stress" / "multisite.yaml")
+    view = next(v for v in doc.views if v.id == "wan-overview")
+    _assert_lines_are_apart(layout_view(resolve_view(doc, view)))
