@@ -16,6 +16,7 @@ CLOUD_GAP = 16.0      # 隣の網との間隔
 CLOUD_EDGE = 22.0     # 端の線から楕円の端までの余白
 ROW_MIN_X = 16.0      # 網の左端がこれより左 (図の外) に出ないようにする
 PORT_GAP = 10.0       # 網の端から横へ出る線の間隔 (線の太さは別に足す)
+CLOUD_LIP = 6  # 網の端から、横へ出る線をつなぐ場所までの最小の余白
 _MAX_PERMUTE = 5      # 網の順を総当たりする数の上限
 
 
@@ -93,6 +94,18 @@ class CloudRow:
     lanes: int = 0
 
 
+def _split(xs: list[float], lo: float, hi: float, pitch: float) -> tuple[int, list[float], int]:
+    """網を [lo, hi] に置いたときの (左から来る線の数, まっすぐ下ろせる線の x, 右から来る線の数)。
+
+    左から来る線は、まっすぐ下りる線より左につなぐ。その場所に入る線はまっすぐ下ろすのをあきらめる。"""
+    left = sum(1 for x in xs if x < lo + CLOUD_EDGE - 1)
+    while left and left < len(xs) and xs[left] < lo + CLOUD_LIP + pitch * left \
+            and xs[left] <= hi - CLOUD_EDGE + 1:
+        left += 1
+    right = sum(1 for x in xs[left:] if x > hi - CLOUD_EDGE + 1)
+    return left, xs[left:len(xs) - right], right
+
+
 def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
     """網の左右の範囲と、各線の網側の x・横に走る線の段を決める。specs は左からの順。"""
     row = CloudRow()
@@ -111,18 +124,13 @@ def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
         res = []
         for hi in {lo + specs[i].min_w} | {x + CLOUD_EDGE for x in xs[i]
                                            if x + CLOUD_EDGE > lo + specs[i].min_w}:
-            inside = [x for x in xs[i] if lo + CLOUD_EDGE - 1 <= x <= hi - CLOUD_EDGE + 1]
-            left = sum(1 for x in xs[i] if x < lo + CLOUD_EDGE - 1)
-            right = len(xs[i]) - len(inside) - left
+            left, inside, right = _split(xs[i], lo, hi, pitch[i])
             # 横へ出る線をつなぐ場所を、まっすぐ下りる線の外側に確保する
-            a = min(inside, default=hi - CLOUD_EDGE)
-            b = max(inside, default=lo + CLOUD_EDGE - pitch[i])
-            if left and a - pitch[i] * left < lo + CLOUD_EDGE / 2:
-                continue
             if right:
+                b = inside[-1] if inside else lo + CLOUD_EDGE / 2 + pitch[i] * left
                 hi = max(hi, b + pitch[i] * right + CLOUD_EDGE / 2)
-            if not inside and left and right:
-                hi = max(hi, lo + CLOUD_EDGE + pitch[i] * (left + right))
+            if not inside:
+                hi = max(hi, lo + CLOUD_EDGE + pitch[i] * (left + right + 1))
             away = sum(max(lo - x, x - hi, 0.0) for x in xs[i])
             res.append((lo, hi, left + right + 1.5 * bool(left + right) + away / 1500 + (hi - lo) / 20000))
         return res
@@ -134,10 +142,6 @@ def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
         start = max(ROW_MIN_X, prev + gap)
         res = None
         cands = [s for s in spans(i) if s[0] >= start] + widths(i, start)
-        if not cands:  # 左から来る線をつなぐ場所が無い。右へ広げて確保する
-            left = sum(1 for x in xs[i] if x < start + CLOUD_EDGE)
-            hi = start + max(specs[i].min_w, CLOUD_EDGE * 2 + pitch[i] * (left + 1))
-            cands = [(start, hi, float(len(xs[i])) + 1)]
         for lo, hi, c in cands:
             rest = best(i + 1, round(hi))
             if res is None or c + rest[0] < res[0]:
@@ -148,9 +152,9 @@ def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
     for i, (s, (lo, hi)) in enumerate(zip(specs, best(0, ROW_MIN_X - gap)[1])):
         row.x[s.id] = (lo, hi - lo)
         lines = sorted(s.lines, key=lambda t: t[1])
-        lefts = [t for t in lines if t[1] < lo + CLOUD_EDGE - 1]
-        rights = [t for t in lines if t[1] > hi - CLOUD_EDGE + 1]
-        inside = [t for t in lines if t not in lefts and t not in rights]
+        n_left, mid_xs, n_right = _split([t[1] for t in lines], lo, hi, pitch[i])
+        lefts, rights = lines[:n_left], lines[len(lines) - n_right:]
+        inside = lines[n_left:n_left + len(mid_xs)]
         for key, x, _ in inside:
             row.port[key] = x
         if inside:
@@ -192,6 +196,8 @@ def _side_lanes(side: list[tuple[Hashable, float, float]]) -> dict[Hashable, int
                 if o is not t:
                     n += lane[o[0]] > lane[t[0]] and lo < o[1] < hi  # 網から下りてくる縦線
                     n += lane[o[0]] < lane[t[0]] and lo < o[2] < hi  # 機器へ下りる縦線
+                    # 網から下りる縦線が、別の線の機器へ下りる縦線に重なると、つながって見える
+                    n += 10 * (lane[o[0]] > lane[t[0]] and abs(o[1] - t[2]) < PORT_GAP)
         return n
 
     order = sorted(side, key=lambda t: abs(t[1] - t[2]))  # 短い線ほど下の段

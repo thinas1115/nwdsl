@@ -129,3 +129,32 @@ def test_plan_row_bends_only_lines_out_of_reach():
                     CloudSpec("b", 100, [("b1", 250, 2), ("b2", 600, 2)])])
     assert row.port["a1"] == 100 and row.port["b2"] == 600
     assert len(row.lane) == 1
+
+
+@pytest.mark.parametrize("half", [2, 9])
+def test_side_lines_stay_inside_a_narrow_cloud(half):
+    # 網 b の真下に機器が少なく、多数の線が横から来ても、つなぐ場所は b の範囲に収まる
+    for tail in ([], [("b9", 1100, half)]):
+        row = plan_row([CloudSpec("a", 100, [(f"a{k}", 100 + 150 * k, half) for k in range(7)]),
+                        CloudSpec("b", 100, [(f"b{k}", 140 + 150 * k, half) for k in range(7)] + tail)])
+        for key, x in row.port.items():
+            lo, w = row.x[key[0]]
+            assert lo < x - half and x + half < lo + w
+        ports = sorted(x for key, x in row.port.items() if key[0] == "b")
+        assert all(q - p > 2 * half for p, q in zip(ports, ports[1:]))
+
+
+@pytest.mark.parametrize("doc,view", list(_views()))
+def test_cloud_side_vertical_does_not_cover_another_line(doc, view):
+    layout = layout_view(resolve_view(doc, view))
+    tops = {p.y + p.h for p in layout.placed.values() if p.node.kind == "cloud"}
+    ends = {i for i, p in layout.placed.items() if p.node.kind == "cloud"}
+    segs = []
+    for r in layout.routed:
+        if (r.edge.src in ends) != (r.edge.dst in ends) and len(r.points) == 4:
+            pts = r.points if r.edge.src in ends else r.points[::-1]
+            segs.append((pts[0], pts[1], pts[2], pts[3]))
+    for a in segs:
+        for b in segs:
+            if a is not b and tops:
+                assert abs(a[0][0] - b[2][0]) >= 4 or a[1][1] <= b[2][1]
