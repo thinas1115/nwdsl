@@ -8,7 +8,7 @@ from __future__ import annotations
 from .model import ENCAP_NAMES, L2_ENCAPS, encap_name
 from .graph import with_member_edges, RenderEdge, RenderGraph, RenderNode, domain_colors
 from .svg_layout import (ICON_W, NOTE_LINE_H, PORT_LINE_H, Placed, RoutedEdge, has_role_icon, layout_view,
-                         nat_tag, port_text_w, text_w)
+                         line_half_w, nat_tag, port_text_w, text_w)
 
 _ROLE_FILL = {
     "router": ("#e8f0fe", "#1a56b0"), "l3switch": ("#d2e3fc", "#1a56b0"),
@@ -116,33 +116,6 @@ def _edge_attrs(edge: RenderEdge,
     return color, width, dash, opacity, animated
 
 
-def _band_svg(p: Placed, fill: str, stroke: str, sw: float, opacity: str) -> list[str]:
-    """網の帯。別の網の線が通り過ぎる所 (gaps) で切り、切り口には縁を引かない。"""
-    r, y0, y1 = BAND_R, p.y, p.y + p.h
-    cuts: list[tuple[float, float]] = []
-    for a, b in p.band.gaps:
-        if cuts and a <= cuts[-1][1] + 4:  # 隣り合う線の切れ目はまとめる
-            cuts[-1] = (cuts[-1][0], max(b, cuts[-1][1]))
-        else:
-            cuts.append((a, b))
-    xs = [p.x] + [v for c in cuts for v in c] + [p.x + p.w]
-    parts = []
-    for k in range(0, len(xs), 2):
-        a, b = xs[k], xs[k + 1]
-        first, last = k == 0, k == len(xs) - 2
-        top = f"M{a + r if first else a:.1f},{y0:.1f} H{b - r if last else b:.1f}"
-        right = (f" a{r},{r} 0 0 1 {r},{r} V{y1 - r:.1f} a{r},{r} 0 0 1 -{r},{r}" if last
-                 else f" M{b:.1f},{y1:.1f}")
-        bottom = f" H{a + r if first else a:.1f}"
-        left = f" a{r},{r} 0 0 1 -{r},-{r} V{y0 + r:.1f} a{r},{r} 0 0 1 {r},-{r}" if first else ""
-        # 塗りは切り口まで閉じた形、縁は切り口を除いた線
-        solid = top + right.replace(" M", " L") + bottom + left + " Z"
-        parts.append(f'<path class="cloud-band" d="{solid}" fill="{fill}"{opacity}/>')
-        parts.append(f'<path d="{top + right + bottom + left}" fill="none" stroke="{stroke}" '
-                     f'stroke-width="{sw}"{opacity}/>')
-    return parts
-
-
 def _node_svg(p: Placed) -> list[str]:
     n: RenderNode = p.node
     parts: list[str] = []
@@ -164,14 +137,9 @@ def _node_svg(p: Placed) -> list[str]:
         fill, stroke, sw = "#f1f3f4", "#5f6368", 1.6
         if n.emphasis == "failed":
             fill, stroke, sw = "#fce8e6", FAIL_COLOR, 3
-        parts.extend(_band_svg(p, fill, stroke, sw, opacity))
-        x, y = p.band.name_xy
         parts.append(
-            f'<text x="{x:.1f}" y="{y:.1f}" text-anchor="middle" dominant-baseline="central" '
-            f'font-size="14" font-weight="600" fill="#1e293b"{opacity}>{_esc(label)}</text>')
-        if n.emphasis == "failed":
-            parts.extend(failure_mark(*node_mark_xy(p)))
-        return parts
+            f'<ellipse cx="{p.cx:.1f}" cy="{p.y + p.h / 2:.1f}" rx="{p.w / 2:.1f}" '
+            f'ry="{p.h / 2:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{opacity}/>')
     else:
         if n.emphasis == "failed":
             fill, stroke, sw = "#fce8e6", FAIL_COLOR, 3.0
@@ -212,7 +180,6 @@ def _node_svg(p: Placed) -> list[str]:
 
 
 FAIL_COLOR = "#c5221f"
-BAND_R = 22.0  # 網の帯の端の丸み
 FAIL_LEGEND = "障害ポイント"
 
 
@@ -235,9 +202,9 @@ def failure_mark(cx: float, cy: float, no: int | None = None) -> list[str]:
 
 
 def node_mark_xy(p: Placed) -> tuple[float, float]:
-    """機器・網の✕印の位置: 箱の右上の角 (網は帯の右上の丸み)。"""
+    """機器・網の✕印の位置: 箱の右上の角 (雲は輪郭の右上)。"""
     if p.node.kind == "cloud":
-        return p.x + p.w - BAND_R * 0.3, p.y + BAND_R * 0.3
+        return p.cx + p.w / 2 * 0.72, p.y + p.h / 2 * (1 - 0.69)
     return p.x + p.w, p.y
 
 
@@ -277,7 +244,8 @@ def edge_mark_xy(r: RoutedEdge, layout, tag_w: float = 0.0) -> tuple[float, floa
     boxes = [(q.x, q.y, q.x + q.w, q.y + q.h) for q in layout.placed.values()]
     boxes += [(o.label_box[0], o.label_box[1], o.label_box[0] + o.label_box[2], o.label_box[1] + o.label_box[3])
               for o in layout.routed if o.label_box and o.edge.label]
-    boxes += [(sb.x, sb.y - 26, sb.x + text_w(sb.label, 14.5) + 8, sb.y - 2)  # 拠点名
+    boxes += [(_site_label_x(sb, layout) - 4, sb.y - 26,
+               _site_label_x(sb, layout) + text_w(sb.label, 14.5) + 4, sb.y - 2)  # 拠点名
               for sb in layout.site_boxes]
     boxes += getattr(layout, "fail_marks", [])
     for a, b in segs:
@@ -328,7 +296,7 @@ def _nat_tables(layout, legend_rect=None) -> tuple[list[str], list[tuple[float, 
             if plabel:
                 blockers.append((plabel[0], plabel[1] - 16, text_w(plabel[2], 10.5) + 8, 32))
     for box in layout.site_boxes:  # 拠点名
-        blockers.append((box.x, box.y - 26, text_w(box.label, 14.5) + 8, 24))
+        blockers.append((_site_label_x(box, layout) - 4, box.y - 26, text_w(box.label, 14.5) + 8, 24))
     if legend_rect:
         blockers.append(legend_rect)
     if layout.notes:
@@ -496,14 +464,13 @@ def _lock_pos(r: RoutedEdge, taken: list[tuple[float, float, float, float]],
     重ならない所。網の近くは管が集まって、どの管の印か分からなくなるので避ける。"""
     if len(r.points) < 2:
         return None
-    if r.edge.type == "tunnel" and r.label_box and len(r.points) >= 4:
-        return r.label_box[0] - 13, r.label_box[1] + r.label_box[3] / 2  # 網の中を通る管は名前の左
     total = sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(r.points, r.points[1:]))
     if total < 30:
         return None
     boxes = list(taken)
-    if r.badge:
-        boxes.append((r.badge[0] - 12, r.badge[1] - 12, 24, 24))
+    for bx, by, text in r.badge_marks():
+        half = 12 + (len(text) - 1) * 3
+        boxes.append((bx - half, by - 12, half * 2, 24))
     if r.label_box:
         boxes.append(r.label_box)
     for pl in (r.src_port_label, r.dst_port_label):
@@ -605,8 +572,8 @@ def _edge_svg(r: RoutedEdge, marker_ids: set[str],
                 parts.append(
                     f'<text x="{x + 4 + (0.0 if horizontal else stripe_pad):.1f}" y="{y0 + i * PORT_LINE_H:.1f}" font-size="10.5" '
                     f'{style} opacity="{opacity}">{_esc(line)}</text>')
-    if r.badge:
-        parts.extend(_badge_svg(r.badge[0], r.badge[1], r.badge[2], color, opacity))
+    for bx, by, text in r.badge_marks():
+        parts.extend(_badge_svg(bx, by, text, color, opacity))
     if r.label_box and r.edge.label:
         x, y, w, h = r.label_box
         lines = r.edge.label.split("\n")
@@ -797,7 +764,7 @@ def _domain_hulls(graph: RenderGraph, layout, dmap: dict[str, str]) -> list[str]
         hulls = sorted(_merge_row_groups(layout, members, groups),
                        key=lambda cs: (min(x for x, _ in cs), min(y for _, y in cs)))
         for k, corners in enumerate(hulls):
-            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels, label=k == 0))
+            parts.extend(_one_hull(graph, dom, corners, dmap, used_labels, label=k == 0, layout=layout))
     return parts, [p for lbl in band_labels for p in lbl]
 
 
@@ -854,7 +821,8 @@ def _band_label(graph: RenderGraph, layout, dom: str, color: str,
     # 線のラベル・IF 名・拠点名にも重ねない (帯の名前が回線やネイバーのラベルに被ると読めないため)
     boxes += [r.label_box for r in layout.routed if r.label_box and r.edge.label]
     boxes += [(x0, y0, x1 - x0, y1 - y0) for x0, y0, x1, y1 in _port_label_boxes(layout)]
-    boxes += [(sb.x, sb.y - 26, text_w(sb.label, 14.5) + 8, 24) for sb in layout.site_boxes]
+    boxes += [(_site_label_x(sb, layout) - 4, sb.y - 26, text_w(sb.label, 14.5) + 8, 24)
+              for sb in layout.site_boxes]
     # 帯以外の線と拠点の枠線をまたがない
     band = {(a, b) for pts in routes for a, b in zip(pts, pts[1:])}
     lines = [(a, b) for r in layout.routed for a, b in zip(r.points, r.points[1:])
@@ -928,7 +896,7 @@ def _hull_label(graph: RenderGraph, dom: str, color: str, lx: float, ly: float,
 
 def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
               dmap: dict[str, str], used_labels: list[tuple[float, float, float]],
-              label: bool = True) -> list[str]:
+              label: bool = True, layout=None) -> list[str]:
     parts: list[str] = []
     hull = _hull(corners)
     pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in hull)
@@ -944,6 +912,8 @@ def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
     lw = text_w(name, 14)
     top = min(hull, key=lambda p: (p[1], p[0]))
     lx, ly = top[0] + 6, top[1] - 6
+    if layout is not None:
+        lx = _clear_text_x(layout, lx, max(p[0] for p in hull), ly, lw)
     if any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw
            for ux, uy, uw in used_labels):
         # 他ドメインのラベルと重なる場合は面塗りの下端に置く
@@ -1102,10 +1072,29 @@ def _lag_marks(layout) -> list[str]:
     return parts
 
 
-def _badge_svg(cx: float, cy: float, n: int, color: str, opacity: float = 1.0) -> list[str]:
-    """回線の番号札。線の上に置き、図の下の対応表と番号で結ぶ。"""
-    return [f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="9" fill="#ffffff" stroke="{color}" '
-            f'stroke-width="2" opacity="{opacity}"/>',
+def _clear_text_x(layout, left: float, right: float, baseline: float, w: float) -> float:
+    """幅 w の文字の左端。縦に通る線と重なるときは、線の間の空いた所へずらす (無ければ left のまま)。"""
+    lines = []
+    for r in layout.routed:
+        half = line_half_w(r.edge) + 4
+        for (xa, ya), (xb, yb) in zip(r.points, r.points[1:]):
+            if abs(xa - xb) < 1 and min(ya, yb) < baseline + 3 and max(ya, yb) > baseline - 13:
+                lines.append((xa - half, xa + half))
+    for x in [left] + sorted(b for _, b in lines if b > left):
+        if x + w <= right and all(x + w <= a or x >= b for a, b in lines):
+            return x
+    return left
+
+
+def _site_label_x(box, layout) -> float:
+    return _clear_text_x(layout, box.x + 4, box.x + box.w, box.y - 8, text_w(box.label, 14.5))
+
+
+def _badge_svg(cx: float, cy: float, n: int | str, color: str, opacity: float = 1.0) -> list[str]:
+    """回線の番号札。線の上に置き、図の下の対応表と番号で結ぶ。「1–8」のような範囲は横長にする。"""
+    half = max(9.0, text_w(str(n), 11) / 2 + 6) if len(str(n)) > 2 else 9.0
+    return [f'<rect x="{cx - half:.1f}" y="{cy - 9:.1f}" width="{half * 2:.1f}" height="18" rx="9" '
+            f'fill="#ffffff" stroke="{color}" stroke-width="2" opacity="{opacity}"/>',
             f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central" '
             f'font-size="11" font-weight="700" fill="#1e293b" opacity="{opacity}">{n}</text>']
 
@@ -1117,6 +1106,17 @@ def _note_text(layout, r: RoutedEdge) -> str:
     label = " ".join((r.edge.label or "").split("\n"))
     if r.edge.type == "static":
         return f"{name(r.edge.src)} → {name(r.edge.dst)}：{label}"
+    if r.note_ends and all(nid in layout.placed for p in r.note_ends for nid in p):
+        hubs = set(r.note_ends[0]).intersection(*r.note_ends[1:])
+        if hubs:  # 1台から同じ名前のトンネルが何本も出るときは、対向を並べて書く
+            hub = next(nid for nid in r.note_ends[0] if nid in hubs)
+            far = [name(b if a == hub else a) for a, b in r.note_ends]
+            more = f" 他{len(far) - 4}" if len(far) > 5 else ""
+            return f"{name(hub)} – {', '.join(far[:4] if more else far)}{more}：{label}"
+    if r.note_shared:  # 同じ網への同じ内容の回線は1行にまとめる
+        cloud = next((n for n in (r.edge.src, r.edge.dst)
+                      if n in layout.placed and layout.placed[n].node.kind == "cloud"), r.edge.src)
+        return f"{name(cloud)}：{label}"
     return f"{name(r.edge.src)} – {name(r.edge.dst)}：{label}"
 
 
@@ -1427,7 +1427,7 @@ def render_svg(graph: RenderGraph) -> str:
             f'height="{box.h:.1f}" rx="6" fill="#f7f9fc" stroke="#8fa8c4"/>')
         # 拠点名は線の後に白縁付きで描く (拠点へ入る線が拠点名を横切って読めなくならないように)
         site_label_parts.append(
-            f'<text x="{box.x + 4:.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
+            f'<text x="{_site_label_x(box, layout):.1f}" y="{box.y - 8:.1f}" font-size="14.5" '
             f'font-weight="600" fill="#33475b" {HALO}>{_esc(box.label)}</text>')
     hull_parts, band_label_parts = _domain_hulls(graph, layout, dmap)
     # 面塗りは拠点枠の上・線の下。範囲の名前 (BGP AS 等) は線に隠れないよう線の後に白縁付きで描く
@@ -1439,10 +1439,6 @@ def render_svg(graph: RenderGraph) -> str:
     marker_ids: set[str] = set()
     vmap = vlan_colors(graph)
     edge_parts: list[str] = []
-    # 網の帯は線の下に描く (網の中を通るトンネルと、網を通り過ぎる線が見えるように)
-    for p in layout.placed.values():
-        if p.band:
-            edge_parts.extend(_node_svg(p))
     # 管はすべての線の下に先に描く (管を横切る他の回線が途切れて見えないように)
     for r in layout.routed:
         if r.edge.type == "tunnel" or r.edge.tunnels:
@@ -1453,10 +1449,9 @@ def render_svg(graph: RenderGraph) -> str:
     # IPsec の管には鍵の印 (線の上、ラベル・番号札を避けた所)
     locks: list[tuple[float, float, float, float]] = []
     cloud_ids = {n.id for n in graph.nodes if n.kind == "cloud"}
-    bands = [(p.x, p.y, p.w, p.h) for p in layout.placed.values() if p.band]
     for r in layout.routed:
         if (r.edge.type == "tunnel" or r.edge.tunnels) and "ipsec" in r.edge.encap:
-            pos = _lock_pos(r, locks + bands, end_at_dst=r.edge.src in cloud_ids)
+            pos = _lock_pos(r, locks, end_at_dst=r.edge.src in cloud_ids)
             if pos:
                 _, _, _, opacity, _ = _edge_attrs(r.edge, dmap)
                 edge_parts.extend(_lock_svg(pos[0], pos[1], opacity, 1.25))
@@ -1474,8 +1469,7 @@ def render_svg(graph: RenderGraph) -> str:
         parts.extend(_legend(graph, layout, dmap))
     parts.extend(_notes(layout, dmap))
     for p in layout.placed.values():
-        if not p.band:
-            parts.extend(_node_svg(p))
+        parts.extend(_node_svg(p))
     parts.extend(zone_label_parts)  # ゾーン名は機器の箱より手前 (隠れないように)
     parts.extend(nat_parts)  # NAT 変換表は機器の箱より手前 (箱に隠れないように)
     # 障害の✕印は最前面。線の印 (リンクダウン・障害回線) は線・IF 名・箱を避けて置く

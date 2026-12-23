@@ -65,14 +65,9 @@ def test_invariants(doc, view):
 
     # 空域ラベル同士の重なりゼロ (領域内ラベルは逃がし配置のためここでは対象外)
     boxes = [r.label_box for r in layout.routed if r.label_box is not None]
-    # ノードとラベルの重なりもゼロ (網の中を通すトンネルの名前は、その網の帯の中に書く)
-    inside = {id(r.label_box): nid for r in layout.routed if r.label_box and r.edge.type == "tunnel"
-              for nid, p in layout.placed.items() if p.band
-              and any(y == ly for _, y in r.points for ly in p.band.lane_y.values())}
+    # ノードとラベルの重なりもゼロ
     for lb in boxes:
         for ida, ra in rects:
-            if inside.get(id(lb)) == ida:
-                continue
             assert not _overlap(lb, ra), f"ラベルとノード {ida} が重なり ({view.id})"
 
     # キャンバス内に収まっている
@@ -146,8 +141,11 @@ def test_band_labels_do_not_straddle_other_lines(doc, view):
                 and r.label_box[1] + r.label_box[3] <= band_bottom):
             assert _crossing_lines(layout, r) == 0, f"{r.edge.label} が他の線を跨いでいる ({view.id})"
     assert [n for n, _ in layout.notes] == list(range(1, len(layout.notes) + 1))
-    assert all(r.badge and r.badge[2] == n and r.label_box is None for n, r in layout.notes)
-    for _, r in layout.notes:
+    badged = [r for r in layout.routed if r.badge]
+    assert all(r.label_box is None for r in badged)
+    # 札の番号と対応表の番号は過不足なく対応する (1本のトンネルの両端などは同じ番号)
+    assert {n for r in badged for n in r.badge_numbers} == {n for n, _ in layout.notes}
+    for r in badged:
         # 番号札は自分の線の縦区間の上にある
         bx, by, _ = r.badge
         assert any(abs(ax - bx) < 0.5 and abs(cx - bx) < 0.5 and min(ay, cy) <= by <= max(ay, cy)

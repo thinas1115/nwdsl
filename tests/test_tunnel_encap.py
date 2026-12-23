@@ -65,8 +65,9 @@ def test_logical_legend_lists_kinds(doc):
     svg = render_svg(resolve_view(doc, _view(doc, "logical")))
     for kind in ("GRE over IPsec", "IPsec", "GRE", "L2TPv3", "L2TP over IPsec", "PPTP"):
         assert f">{kind} トンネル<" in svg
-    # 鍵の印は IPsec を含む管 (大阪・福岡・在宅) にだけ付く。凡例の見本3つ + 管3本
-    assert svg.count('class="tunnel-lock"') == 3 + 3
+    # 鍵の印は IPsec を含む管 (大阪・福岡・在宅) の両側にだけ付く
+    # 凡例の見本3つ + 対応表の見本3つ (大阪・福岡・在宅) + 管6本
+    assert svg.count('class="tunnel-lock"') == 3 + 3 + 6
 
 
 def test_links_table_has_encap_column(doc):

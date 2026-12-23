@@ -56,7 +56,8 @@ class RenderEdge:
     tunnels: list[str] = field(default_factory=list)  # この回線の上を通るトンネル名 (管で包んで描く)
     encap: tuple[str, ...] = ()      # 管のカプセル化 (links[].encap、内側から順。内蔵SVGのみ)
     tunnel_ends: list[tuple[str, str]] = field(default_factory=list)  # 網で2分割したトンネルの両端
-    # (内蔵SVGのみ。2本を1本の管に戻して網の中を通す)
+    # (内蔵SVGのみ。両端の線に同じ番号札を付ける)
+    bundle: list["RenderEdge"] = field(default_factory=list)  # 1本の管にまとめたトンネル (内蔵SVGのみ)
     backup: bool = False             # 静的経路の副系 (フローティングスタティック)。破線で描く
     src_note: Optional[str] = None   # src_label の下に添える行 (内蔵SVGのみ。GW 冗長の実IP・役割・優先度)
     vlan_note: Optional[str] = None  # 配線の VLAN (内蔵SVGのみ。下側の機器の IF 名の上に添える)
@@ -1094,7 +1095,7 @@ def _dedupe_duplicate_edges(graph: RenderGraph) -> None:
             deduped.append(edge)
             continue
         key = (frozenset((edge.src, edge.dst)), edge.type, edge.label, edge.domain,
-              edge.continuation, edge.src_label, edge.dst_label, edge.circuit)
+              edge.continuation, edge.src_label, edge.dst_label, edge.circuit, edge.encap)
         if key in seen:
             seen[key].tunnel_ends.extend(edge.tunnel_ends)
             continue
