@@ -16,7 +16,7 @@ CLOUD_GAP = 16.0      # 隣の網との間隔
 CLOUD_EDGE = 22.0     # 端の線から楕円の端までの余白
 ROW_MIN_X = 16.0      # 網の左端がこれより左 (図の外) に出ないようにする
 PORT_GAP = 10.0       # 網の端から横へ出る線の間隔 (線の太さは別に足す)
-CLOUD_LIP = 6  # 網の端から、横へ出る線をつなぐ場所までの最小の余白
+CLOUD_LIP = 1.5       # 網の左端と、横へ出る線の縁とのあいだの最小の余白
 _MAX_PERMUTE = 5      # 網の順を総当たりする数の上限
 
 
@@ -98,8 +98,9 @@ def _split(xs: list[float], lo: float, hi: float, pitch: float) -> tuple[int, li
     """網を [lo, hi] に置いたときの (左から来る線の数, まっすぐ下ろせる線の x, 右から来る線の数)。
 
     左から来る線は、まっすぐ下りる線より左につなぐ。その場所に入る線はまっすぐ下ろすのをあきらめる。"""
+    half = (pitch - PORT_GAP) / 2
     left = sum(1 for x in xs if x < lo + CLOUD_EDGE - 1)
-    while left and left < len(xs) and xs[left] < lo + CLOUD_LIP + pitch * left \
+    while left and left < len(xs) and xs[left] < lo + CLOUD_LIP + half + pitch * left \
             and xs[left] <= hi - CLOUD_EDGE + 1:
         left += 1
     right = sum(1 for x in xs[left:] if x > hi - CLOUD_EDGE + 1)
@@ -107,7 +108,32 @@ def _split(xs: list[float], lo: float, hi: float, pitch: float) -> tuple[int, li
 
 
 def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
-    """網の左右の範囲と、各線の網側の x・横に走る線の段を決める。specs は左からの順。"""
+    """網の左右の範囲と、各線の網側の x・横に走る線の段を決める。specs は左からの順。
+
+    網を左へ詰める置き方と、線の真上に置く置き方の両方を試し、曲がる線と交差の少ない方を採る。"""
+    rows = [_plan(specs, gap, pack) for pack in (True, False)]
+    return min(rows, key=lambda row: 2 * len(row.lane) + _row_crossings(specs, row))
+
+
+def _row_crossings(specs: list[CloudSpec], row: CloudRow) -> int:
+    lines = [(key, row.port[key], x) for s in specs for key, x, _ in s.lines]
+    n = 0
+    for key, port, x in lines:
+        if key not in row.lane:
+            continue
+        lo, hi = min(port, x), max(port, x)
+        for o, oport, ox in lines:
+            if o == key:
+                continue
+            if o not in row.lane:
+                n += lo < ox < hi
+            else:
+                n += row.lane[o] > row.lane[key] and lo < oport < hi
+                n += row.lane[o] < row.lane[key] and lo < ox < hi
+    return n
+
+
+def _plan(specs: list[CloudSpec], gap: float, pack: bool) -> CloudRow:
     row = CloudRow()
     xs = [sorted(x for _, x, _ in s.lines) for s in specs]
     pitch = [PORT_GAP + 2 * max((h for _, _, h in s.lines), default=0.0) for s in specs]
@@ -124,15 +150,24 @@ def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
         res = []
         for hi in {lo + specs[i].min_w} | {x + CLOUD_EDGE for x in xs[i]
                                            if x + CLOUD_EDGE > lo + specs[i].min_w}:
-            left, inside, right = _split(xs[i], lo, hi, pitch[i])
-            # 横へ出る線をつなぐ場所を、まっすぐ下りる線の外側に確保する
-            if right:
-                b = inside[-1] if inside else lo + CLOUD_EDGE / 2 + pitch[i] * left
-                hi = max(hi, b + pitch[i] * right + CLOUD_EDGE / 2)
-            if not inside:
-                hi = max(hi, lo + CLOUD_EDGE + pitch[i] * (left + right + 1))
+            # 横へ出る線をつなぐ場所を、まっすぐ下りる線の外側に確保する。
+            # 広げると真下に入る線が増えるので、幅が決まるまで繰り返す
+            while True:
+                left, inside, right = _split(xs[i], lo, hi, pitch[i])
+                need = hi
+                if right:
+                    b = inside[-1] if inside else lo + CLOUD_EDGE / 2 + pitch[i] * left
+                    need = max(need, b + pitch[i] * right + CLOUD_EDGE / 2)
+                if not inside:
+                    need = max(need, lo + CLOUD_EDGE + pitch[i] * (left + right + 1))
+                if need <= hi:
+                    break
+                hi = need
             away = sum(max(lo - x, x - hi, 0.0) for x in xs[i])
-            res.append((lo, hi, left + right + 1.5 * bool(left + right) + away / 1500 + (hi - lo) / 20000))
+            # 真下にあるのに横から回す線は、ほかに置き方が無いときだけにする
+            forced = left - sum(1 for x in xs[i] if x < lo + CLOUD_EDGE - 1)
+            res.append((lo, hi, left + right + 10 * forced + 1.5 * bool(left + right)
+                        + away / 1500 + (hi - lo) / 20000))
         return res
 
     @lru_cache(maxsize=None)
@@ -141,7 +176,9 @@ def plan_row(specs: list[CloudSpec], gap: float = CLOUD_GAP) -> CloudRow:
             return 0.0, ()
         start = max(ROW_MIN_X, prev + gap)
         res = None
-        cands = [s for s in spans(i) if s[0] >= start] + widths(i, start)
+        cands = [s for s in spans(i) if s[0] >= start]
+        if pack or not cands:
+            cands += widths(i, start)
         for lo, hi, c in cands:
             rest = best(i + 1, round(hi))
             if res is None or c + rest[0] < res[0]:

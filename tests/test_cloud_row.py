@@ -1,5 +1,6 @@
 """網 (雲) を横一列に並べ、回線をまっすぐ下ろす配置 (cloud_row) と、番号札の付け方。"""
 
+import random
 from pathlib import Path
 
 import pytest
@@ -131,17 +132,35 @@ def test_plan_row_bends_only_lines_out_of_reach():
     assert len(row.lane) == 1
 
 
+def _assert_ports_inside(row, specs):
+    for c in specs:
+        lo, w = row.x[c.id]
+        ports = sorted((row.port[key], half) for key, _, half in c.lines)
+        for x, half in ports:
+            assert lo < x - half and x + half < lo + w
+        for (p, a), (q, b) in zip(ports, ports[1:]):
+            assert q - p > a + b
+
+
 @pytest.mark.parametrize("half", [2, 9])
 def test_side_lines_stay_inside_a_narrow_cloud(half):
-    # 網 b の真下に機器が少なく、多数の線が横から来ても、つなぐ場所は b の範囲に収まる
-    for tail in ([], [("b9", 1100, half)]):
-        row = plan_row([CloudSpec("a", 100, [(f"a{k}", 100 + 150 * k, half) for k in range(7)]),
-                        CloudSpec("b", 100, [(f"b{k}", 140 + 150 * k, half) for k in range(7)] + tail)])
-        for key, x in row.port.items():
-            lo, w = row.x[key[0]]
-            assert lo < x - half and x + half < lo + w
-        ports = sorted(x for key, x in row.port.items() if key[0] == "b")
-        assert all(q - p > 2 * half for p, q in zip(ports, ports[1:]))
+    # 網の真下に機器が少なく、多数の線が横から来ても、つなぐ場所は自分の網の範囲に収まる
+    xs = [(90 + 150 * k, 130 + 150 * k) for k in range(7)]
+    for tail in ([], [("t", 1100, half)]):
+        specs = [CloudSpec(c, 90, [(f"{c}{k}", x[i], half) for k, x in enumerate(xs)])
+                 for i, c in enumerate("ab")]
+        specs[1].lines.extend(tail)
+        _assert_ports_inside(plan_row(specs), specs)
+
+
+def test_ports_stay_inside_for_random_rows():
+    rng = random.Random(0)
+    for _ in range(300):
+        half = rng.choice([1, 5, 9])
+        specs = [CloudSpec(c, rng.choice([80, 130]), []) for c in "abcd"[:rng.randint(1, 4)]]
+        for k, x in enumerate(range(60, 60 + 45 * rng.randint(1, 30), 45)):
+            rng.choice(specs).lines.append((k, x, half))
+        _assert_ports_inside(plan_row(specs), specs)
 
 
 @pytest.mark.parametrize("doc,view", list(_views()))
@@ -158,3 +177,10 @@ def test_cloud_side_vertical_does_not_cover_another_line(doc, view):
         for b in segs:
             if a is not b and tops:
                 assert abs(a[0][0] - b[2][0]) >= 4 or a[1][1] <= b[2][1]
+
+
+def test_all_sites_to_all_clouds_keeps_one_cloud_straight():
+    # 8 拠点すべてが 3 網につながるとき、1 網の線はすべてまっすぐ、残りの 2 網は右に寄る
+    row = plan_row([CloudSpec(c, 90, [(f"{c}{k}", 40 + 110 * k + 32 * i, 1) for k in range(8)])
+                    for i, c in enumerate("abc")])
+    assert len(row.lane) == 16 and not any(key[0] == "a" for key in row.lane)
