@@ -166,12 +166,13 @@ def _plan(specs: list[CloudSpec], gap: float, pack: bool, centered: bool) -> Clo
                     if b - a + 2 * CLOUD_EDGE <= specs[i].min_w}
         if xs[i]:
             los.add(sum(xs[i]) / len(xs[i]) - specs[i].min_w / 2)
-        return [s for lo in los for s in widths(i, lo)]
+        # 同点の候補から選ぶ順が環境 (CLI と、ブラウザの 32 ビット Python) で変わらないように並べる
+        return [s for lo in sorted(los) for s in widths(i, lo)]
 
     def widths(i: int, lo: float) -> list[tuple[float, float, float]]:
         res = []
-        for hi in {lo + specs[i].min_w} | {x + CLOUD_EDGE for x in xs[i]
-                                           if x + CLOUD_EDGE > lo + specs[i].min_w}:
+        for hi in sorted({lo + specs[i].min_w} | {x + CLOUD_EDGE for x in xs[i]
+                                                  if x + CLOUD_EDGE > lo + specs[i].min_w}):
             # 横へ出る線をつなぐ場所を、まっすぐ下りる線の外側に確保する。
             # 広げると真下に入る線が増えるので、幅が決まるまで繰り返す
             while True:
