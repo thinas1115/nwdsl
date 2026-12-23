@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="572" viewBox="0 0 880 572" role="img" aria-label="内蔵SVGエンジンの処理の流れ">
+  <title>内蔵SVGエンジンの処理の流れ</title>
+  <desc>RenderGraph を svg_layout.py が座標に変え、render_svg.py が SVG に書き出す。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Hiragino Sans','Yu Gothic UI','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif; font-size: 14px; fill: #1f2937; }
+    .key { font-family: ui-monospace,'SFMono-Regular','Consolas','Menlo',monospace; font-size: 15px; font-weight: 700; }
+    .field { font-family: ui-monospace,'SFMono-Regular','Consolas','Menlo',monospace; font-size: 14px; }
+    .sub { font-size: 13px; fill: #475569; }
+    .line { fill: none; stroke: #475569; stroke-width: 1.6; }
+  </style>
+  <rect width="880" height="572" fill="#ffffff"/>
+  <rect x="240" y="20" width="400" height="44" rx="6" fill="#ffffff" stroke="#455a64" stroke-width="1.5"/>
+  <rect x="240" y="20" width="400" height="44" rx="6" fill="#eceff1" stroke="#455a64" stroke-width="1.5"/>
+  <text x="252" y="47" class="key" style="fill:#455a64">RenderGraph</text>
+  <text x="628" y="47" class="sub" text-anchor="end">既存・フォーマット非依存</text>
+  <path class="line" d="M440,64 V94" marker-end="url(#arrow)"/>
+  <rect x="20" y="96" width="840" height="380" rx="8" fill="#f8fafc" stroke="#1a56b0" stroke-width="1.5"/>
+  <text x="36" y="122" class="key" style="fill:#1a56b0">svg_layout.py</text>
+  <rect x="36" y="136" width="808" height="44" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="52" y="163.0" style="fill:#1a56b0">トポロジ分析</text>
+  <text x="210" y="163.0">BFS ランク / サイクル検出 / 拠点メタグラフ</text>
+  <rect x="36" y="192" width="808" height="100" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="52" y="219" style="fill:#1a56b0">戦略選択 (自動)</text>
+  <text x="210" y="219">ring: 拠点メタグラフが単一閉路 → 円環配置</text>
+  <text x="210" y="245">汎用: Sugiyama (ランク割当 → ダミー頂点 → 重心法順序付け → スロット座標)</text>
+  <text x="210" y="271">leaf-spine の 2 段化と多拠点概要の格子化は、汎用で自然にそうなる</text>
+  <rect x="36" y="304" width="808" height="44" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="52" y="331.0" style="fill:#1a56b0">拠点コンテナ</text>
+  <text x="210" y="331.0">拠点ごとに内部を独立レイアウトし、行ラップで敷き詰める</text>
+  <rect x="36" y="360" width="808" height="44" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="52" y="387.0" style="fill:#1a56b0">大域配線</text>
+  <text x="210" y="387.0">雲 → 機器は空域レーン + コリドー経由 (I3)</text>
+  <rect x="36" y="416" width="808" height="44" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="52" y="443.0" style="fill:#1a56b0">ラベル帯</text>
+  <text x="210" y="443.0">回線ラベルを区間スケジューリングで帯に割り当てる (I2)</text>
+  <path class="line" d="M440,476 V506" marker-end="url(#arrow)"/>
+  <rect x="240" y="508" width="400" height="44" rx="6" fill="#ffffff" stroke="#455a64" stroke-width="1.5"/>
+  <rect x="240" y="508" width="400" height="44" rx="6" fill="#eceff1" stroke="#455a64" stroke-width="1.5"/>
+  <text x="252" y="535" class="key" style="fill:#455a64">render_svg.py</text>
+  <text x="628" y="535" class="sub" text-anchor="end">配色・線種は D2 出力と同じ</text>
+</svg>
