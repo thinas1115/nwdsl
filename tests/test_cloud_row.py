@@ -243,3 +243,31 @@ def test_lines_from_lower_sites_do_not_overlap():
     doc = load_document(EXAMPLES / "stress" / "multisite.yaml")
     view = next(v for v in doc.views if v.id == "wan-overview")
     _assert_lines_are_apart(layout_view(resolve_view(doc, view)))
+
+
+@pytest.mark.parametrize("doc,view", list(_views()))
+def test_single_line_meets_the_center_of_its_cloud(doc, view):
+    layout = layout_view(resolve_view(doc, view))
+    for p in layout.placed.values():
+        if p.node.kind != "cloud":
+            continue
+        ends = [r.points[0 if r.edge.src == p.node.id else -1][0] for r in layout.routed
+                if p.node.id in (r.edge.src, r.edge.dst)]
+        if len(ends) == 1:
+            assert abs(ends[0] - (p.x + p.w / 2)) < 1.5
+
+
+def test_single_line_is_straight_when_there_is_room():
+    # 左端の網は図の外へはみ出してもよい (呼び出し側が全体を右へずらす)
+    row = plan_row([CloudSpec("a", 200, [("a1", 60, 2)]), CloudSpec("b", 100, [("b1", 400, 2)])])
+    assert row.x["a"] == (-40, 200) and row.x["b"] == (350, 100)
+    assert not row.lane
+
+
+def test_line_bends_to_the_center_when_clouds_are_too_close():
+    # 1 台から 2 つの網へ出る線。両方の真上に網の中心は置けないので、片方だけ横から回す
+    specs = [CloudSpec("a", 200, [("a1", 200, 2)]), CloudSpec("b", 200, [("b1", 260, 2)])]
+    row = plan_row(specs)
+    assert len(row.lane) == 1
+    for c, key in (("a", "a1"), ("b", "b1")):
+        assert row.port[key] == row.x[c][0] + 100
