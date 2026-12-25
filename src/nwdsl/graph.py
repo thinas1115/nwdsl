@@ -89,6 +89,7 @@ class RenderGraph:
     domains: dict[str, str] = field(default_factory=dict)  # id -> 表示名 (凡例用)
     site_order: dict[str, int] = field(default_factory=dict)  # site_id -> sites宣言順index
     order: str = "auto"  # "auto" (クロス最小化) | "declared" (site_order優先、内蔵SVGのみ)
+    tiers: list[list[str]] = field(default_factory=list)  # 段ごとの site_id / node_id (views[].tiers。内蔵SVGのみ)
     segment_members: dict[str, list[str]] = field(default_factory=dict)  # segment_node_id -> 内包する端末device_id列
     member_ifs: dict[tuple[str, str], str] = field(default_factory=dict)  # (segment_node_id, device_id) -> IF名
     tunnels: list[str] = field(default_factory=list)  # 回線に重ねて描いたトンネル名 (凡例用、出現順)
@@ -165,9 +166,11 @@ def resolve_view(doc: Document, view: View) -> RenderGraph:
     if view.type == "path":
         graph = _resolve_path_view(doc, view)
         graph.legend = view.legend
+        graph.tiers, _ = tier_rows(doc, view, graph)
         return graph
     graph = _resolve_topology_view(doc, view)
     graph.legend = view.legend
+    graph.tiers, _ = tier_rows(doc, view, graph)
     if view.show_vlans:
         graph.show_vlans = True
         graph.vlans = _vlan_legend(doc, graph)
@@ -1160,6 +1163,32 @@ def _join_ports(names: list[Optional[str]]) -> Optional[str]:
     for n in names[1:]:
         out.append(n[len(head):] if head and n.startswith(head) else n)
     return ",".join(out)
+
+
+def tier_rows(doc: Document, view: View, graph: RenderGraph) -> tuple[list[list[str]], list[str]]:
+    """views[].tiers を、図に出る拠点とノードの段にする。(段, tiers に書かれていない拠点・網の ID) を返す。
+
+    範囲外の対向機器は、その機器の拠点と同じ段に置く。書かれていないものは一番下の段に足す。"""
+    site_of = {d.id: d.site for d in doc.devices}
+    drawn: dict[str, tuple[str, str]] = {}  # 段に置くもの -> (種類, 拠点か網の ID)
+    for n in graph.nodes:
+        if n.kind == "cloud":
+            drawn[n.id] = ("cloud", n.id.removeprefix("cloud__"))
+        elif n.site:
+            drawn[n.site] = ("site", n.site)
+        elif n.id in site_of:
+            drawn[n.id] = ("site", site_of[n.id])
+        else:
+            drawn[n.id] = ("site", n.id.removeprefix("site__"))
+    site_ids = {s.id for s in doc.sites}
+    rows = [[key for ref in tier for key, (kind, origin) in drawn.items()
+             if origin == ref and kind == ("site" if ref in site_ids else "cloud")]
+            for tier in view.tiers or []]
+    placed = {key for row in rows for key in row}
+    rest = [key for key in drawn if key not in placed]
+    if rest and rows:
+        rows[-1] += rest
+    return [row for row in rows if row], list(dict.fromkeys(drawn[key][1] for key in rest))
 
 
 def _orient_edges(doc: Document, graph: RenderGraph) -> None:

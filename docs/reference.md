@@ -451,6 +451,7 @@ views:
 | `legend` | enum | - | 凡例の置き場所。`right`(既定)=図の右 / `bottom`=図の下に横並び (図の幅で折り返す)。凡例のぶん図が横に広がらないので、横幅の限られた所 (Web ページの本文欄など) に載せる図に向く。内蔵SVGエンジンのみ |
 | `note` | string | - | タイトル下に「※ …」で表示する注記。描画範囲の断り書き (例: `他フロア・サーバ室は省略`) 向け。内蔵SVGエンジンで表示 |
 | `order` | enum | - | 拠点の左右順序。`auto`(既定)=網への線の交差が少なくなる順に並べ替える (交差が減らないなら宣言順のまま) / `declared`=`sites`の宣言順で固定しビュー間の順序を一致させる。内蔵SVGエンジンで有効 (D2 の簡易出力は外部エンジンのため順序を保証できず`auto`と同じ挙動になる) |
+| `tiers` | list | - | 拠点と網を段に並べる。上の段から順に、その段に置く `sites` / `clouds` の ID を左から書く (下記)。省略時は、網を上に横一列、拠点をその下に横一列で並べる。内蔵SVGエンジンのみ |
 | `description` | string | - | 補足 |
 
 よく使うビューの組み合わせ:
@@ -462,11 +463,35 @@ views:
 | 論理構成図 | `layers: [logical, tunnel]` |
 | セキュリティゾーン図 | `layers: [logical]` + `show_zones: true` |
 | WAN 概要図 | `layers: [wan-circuit, tunnel]` + `collapse_sites: true` |
+| 段に並べた WAN 概要図 | WAN 概要図に `tiers: [[センタ], [網A], [中継拠点], [網B], [拠点, 拠点]]` を足す |
 | 拠点の詳細図 | 上のどれかに `include_sites: [拠点ID]` |
 | 通信経路図 | `type: path` + `path: 経路ID` |
 | 障害ポイント一覧図 | `layers: [lan-cable, wan-circuit]` + `show_failure_points: true` |
 
 物理図・論理図など複数のビューで同じ拠点を同じ左右位置に揃えたい場合は、両方のビューに `order: declared` を付ける (例: `examples/sample-corp`)。
+
+### tiers (段に並べる)
+
+「拠点 ― 網 ― 中継拠点 ― 網 ― センタ」のように網を 2 つ以上はさむ構成は、`tiers` を付けると上から段に並ぶ。
+
+```yaml
+views:
+  - id: overview
+    title: WAN 概要図
+    layers: [wan-circuit]
+    collapse_sites: true
+    tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2, br3, br4]]
+```
+
+- 1 つの `[ ]` が 1 段。書くのは拠点 (`sites`) と網 (`clouds`) の ID で、機器の ID は書けない
+- 段の中の左右は書いた順になる。`order` は使わない
+- 付けたビューだけに効く。物理構成図・論理構成図・経路図にも付けられる
+- 回線が下の段にだけ出る拠点は、ルータが下、LAN が上になる
+- 図に出る拠点や網を書き漏らすと警告 (`view.tier-missing`) を出し、一番下の段に置く。図に出ないものを書いても問題ない
+
+図の例 ([YAML](../examples/three-tier/network.yaml)):
+
+![センタ・中継網・AP・アクセス網・拠点を段に並べた WAN 概要図](../examples/three-tier/generated-svg/overview.svg)
 
 ## スコープ — 何を書けて、何を書かないか
 
@@ -488,7 +513,7 @@ YAML の構文とスキーマ違反 (未定義のフィールド、型、IP ア�
 |---|---|---|
 | `dup.id` | error | ID の重複 (devices と clouds は同じ名前空間) |
 | `dup.interface` | error | 同じ機器の中で IF 名が重複 |
-| `ref.site` / `ref.segment` / `ref.circuit` / `ref.endpoint` / `ref.interface` / `ref.view-site` | error | 参照先が無い |
+| `ref.site` / `ref.segment` / `ref.circuit` / `ref.endpoint` / `ref.interface` / `ref.view-site` / `ref.view-tier` | error | 参照先が無い |
 | `ref.zone` | error | IF の `zone` が zones に無い |
 | `ref.domain` | error | link の `domain` が domains に無い |
 | `ref.domain-member` | error | domains[].members の機器・網、または `"機器ID:IF名"` の IF が無い |
@@ -516,6 +541,8 @@ YAML の構文とスキーマ違反 (未定義のフィールド、型、IP ア�
 | `fhrp.active-count` | warning | 同じ仮想IP の Active が1台でない |
 | `nat.no-outside` | warning | `nat_rules` があるのに `nat: outside` の IF が無い |
 | `nat.inside-not-host` | warning | 静的NAT・静的NAPT の `inside` がアドレス1つでない |
+| `view.tier-duplicate` | error | `tiers` に同じ拠点・網を 2 回書いた |
+| `view.tier-missing` | warning | 図に出る拠点・網が `tiers` に書かれていない (一番下の段に置く) |
 | `view.failure-points-empty` | warning | `show_failure_points` のビューがあるのに failure_points が無い |
 | `static.next-hop-unresolved` | warning | 静的経路のネクストホップの行き先が見つからず、図に描けない |
 

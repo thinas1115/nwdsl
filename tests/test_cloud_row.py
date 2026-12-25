@@ -23,6 +23,8 @@ def _views():
     for path in sorted(EXAMPLES.glob("*/network.yaml")):
         doc = load_document(path)
         for view in doc.views:
+            if view.tiers:  # 段を指定した図は test_tiers.py で確かめる
+                continue
             yield pytest.param(doc, view, id=f"{path.parent.name}-{view.id}")
 
 

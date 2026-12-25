@@ -1,0 +1,64 @@
+flowchart TB
+  subgraph sg_dc["センタ"]
+    dc_rt01["dc-rt01<br>Cisco C8300<br>Gi0/0/0: 172.16.0.1/30<br>Gi0/0/1: 10.0.0.1/24"]
+    dc_srv01["dc-srv01<br>PowerEdge R760<br>eno1: 10.0.0.10/24"]
+    seg__dc_lan(["センタLAN<br>VLAN 1 / 10.0.0.0/24"])
+  end
+  subgraph sg_ap1["東日本AP"]
+    ap1_rt01["ap1-rt01<br>Cisco C8300<br>Gi0/0/0: 172.16.1.1/30<br>Gi0/0/1: 172.17.1.1/30"]
+  end
+  subgraph sg_ap2["西日本AP"]
+    ap2_rt01["ap2-rt01<br>Cisco C8300<br>Gi0/0/0: 172.16.2.1/30<br>Gi0/0/1: 172.17.2.1/30"]
+  end
+  subgraph sg_br1["拠点1"]
+    br1_rt01["br1-rt01<br>Cisco C1121<br>Gi0/0/0: 172.17.11.1/30<br>Gi0/1/0: 10.1.0.1/24"]
+    seg__br1_lan(["拠点1LAN<br>VLAN 1 / 10.1.0.0/24"])
+  end
+  subgraph sg_br2["拠点2"]
+    br2_rt01["br2-rt01<br>Cisco C1121<br>Gi0/0/0: 172.17.12.1/30<br>Gi0/1/0: 10.2.0.1/24"]
+    seg__br2_lan(["拠点2LAN<br>VLAN 1 / 10.2.0.0/24"])
+  end
+  subgraph sg_br3["拠点3"]
+    br3_rt01["br3-rt01<br>Cisco C1121<br>Gi0/0/0: 172.17.13.1/30<br>Gi0/1/0: 10.3.0.1/24"]
+    seg__br3_lan(["拠点3LAN<br>VLAN 1 / 10.3.0.0/24"])
+  end
+  subgraph sg_br4["拠点4"]
+    br4_rt01["br4-rt01<br>Cisco C1121<br>Gi0/0/0: 172.17.14.1/30<br>Gi0/1/0: 10.4.0.1/24"]
+    seg__br4_lan(["拠点4LAN<br>VLAN 1 / 10.4.0.0/24"])
+  end
+  core(("中継網"))
+  access(("アクセス網"))
+  core ---|"BGP"| dc_rt01
+  core ---|"BGP"| ap1_rt01
+  core ---|"BGP"| ap2_rt01
+  access ---|"BGP"| ap1_rt01
+  access ---|"BGP"| br1_rt01
+  access ---|"BGP"| br2_rt01
+  access ---|"BGP"| ap2_rt01
+  access ---|"BGP"| br3_rt01
+  access ---|"BGP"| br4_rt01
+  dc_rt01 --- seg__dc_lan
+  br1_rt01 --- seg__br1_lan
+  br2_rt01 --- seg__br2_lan
+  br3_rt01 --- seg__br3_lan
+  br4_rt01 --- seg__br4_lan
+  seg__dc_lan --- dc_srv01
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class dc_rt01,ap1_rt01,ap2_rt01,br1_rt01,br2_rt01,br3_rt01,br4_rt01 role_router
+  class core,access node_cloud
+  class dc_srv01 role_other
+  class seg__dc_lan,seg__br1_lan,seg__br2_lan,seg__br3_lan,seg__br4_lan node_segment
+  linkStyle 0,1,2,3,4,5,6,7,8 stroke:#188038,stroke-width:1.5px,stroke-dasharray:5 3
+  linkStyle 9,10,11,12,13,14 stroke:#0f766e,stroke-width:1.5px

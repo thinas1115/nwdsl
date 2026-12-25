@@ -1,0 +1,112 @@
+title: |md
+  # 物理構成図
+| {near: top-center}
+direction: down
+
+classes: {
+  role-router: {style.fill: "#e8f0fe"; style.stroke: "#1a56b0"; style.font-color: "#1a2340"}
+  role-l3switch: {style.fill: "#d2e3fc"; style.stroke: "#1a56b0"; style.font-color: "#1a2340"}
+  role-l2switch: {style.fill: "#e6f4ea"; style.stroke: "#137333"; style.font-color: "#1a2e1f"}
+  role-firewall: {style.fill: "#fce8e6"; style.stroke: "#c5221f"; style.font-color: "#3c1a19"}
+  role-client: {style.fill: "#fef7e0"; style.stroke: "#b06000"; style.font-color: "#3d2600"}
+  role-other: {style.fill: "#f1f3f4"; style.stroke: "#5f6368"; style.font-color: "#202124"}
+  node-cloud: {shape: cloud; style.fill: "#f1f3f4"; style.stroke: "#5f6368"}
+  node-site: {style.fill: "#fff8e1"; style.stroke: "#b58105"; style.font-color: "#4a3a08"}
+  node-segment: {style.fill: "#e2f5f0"; style.stroke: "#0f766e"; style.font-color: "#0b3d38"; style.border-radius: 12}
+  node-external: {style.fill: "#ffffff"; style.stroke: "#9aa0a6"; style.stroke-dash: 3}
+  group-site: {style.fill: "#f7f9fc"; style.stroke: "#8fa8c4"; style.font-color: "#33475b"}
+  edge-label: {style.fill: "transparent"; style.stroke: "transparent"; style.font-size: 14; style.font-color: "#5f6368"; style.italic: true}
+  edge-lan-cable: {style.stroke: "#4a4a4a"; style.stroke-width: 2}
+  edge-wireless: {style.stroke: "#5f6368"; style.stroke-width: 1; style.stroke-dash: 2}
+  edge-wan-circuit: {style.stroke: "#1a73e8"; style.stroke-width: 4}
+  edge-tunnel: {style.stroke: "#c79be0"; style.stroke-width: 10}
+  edge-logical: {style.stroke: "#80868b"; style.stroke-width: 2; style.stroke-dash: 3}
+  edge-peering: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-peer-via: {style.stroke: "#188038"; style.stroke-width: 2; style.stroke-dash: 4}
+  edge-segment: {style.stroke: "#0f766e"; style.stroke-width: 1}
+}
+
+s_dc: "センタ" {
+  class: group-site
+  label.near: outside-top-left
+  n_dc_rt01: "dc-rt01\nCisco C8300" {class: role-router}
+  n_dc_sw01: "dc-sw01\nCatalyst 9300" {class: role-l3switch}
+  n_dc_srv01: "dc-srv01\nPowerEdge R760" {class: role-other}
+}
+
+s_br1: "拠点1" {
+  class: group-site
+  label.near: outside-top-left
+  n_br1_rt01: "br1-rt01\nCisco C1121" {class: role-router}
+  n_br1_sw01: "br1-sw01\nCatalyst 1000" {class: role-l2switch}
+}
+
+s_br2: "拠点2" {
+  class: group-site
+  label.near: outside-top-left
+  n_br2_rt01: "br2-rt01\nCisco C1121" {class: role-router}
+  n_br2_sw01: "br2-sw01\nCatalyst 1000" {class: role-l2switch}
+}
+
+s_br3: "拠点3" {
+  class: group-site
+  label.near: outside-top-left
+  n_br3_rt01: "br3-rt01\nCisco C1121" {class: role-router}
+  n_br3_sw01: "br3-sw01\nCatalyst 1000" {class: role-l2switch}
+}
+
+s_br4: "拠点4" {
+  class: group-site
+  label.near: outside-top-left
+  n_br4_rt01: "br4-rt01\nCisco C1121" {class: role-router}
+  n_br4_sw01: "br4-sw01\nCatalyst 1000" {class: role-l2switch}
+}
+
+s_ap1: "東日本AP" {
+  class: group-site
+  label.near: outside-top-left
+  n_ap1_rt01: "ap1-rt01\nCisco C8300" {class: role-router}
+}
+
+s_ap2: "西日本AP" {
+  class: group-site
+  label.near: outside-top-left
+  n_ap2_rt01: "ap2-rt01\nCisco C8300" {class: role-router}
+}
+
+n_core: "　中継網　" {class: node-cloud}
+n_access: "　アクセス網　" {class: node-cloud}
+
+s_dc.n_dc_rt01 -- s_dc.n_dc_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/0/1"; target-arrowhead.label: "Gi1/0/1"}
+s_dc.n_dc_sw01 -- s_dc.n_dc_srv01 {class: edge-lan-cable; source-arrowhead.label: "Gi1/0/2"; target-arrowhead.label: "eno1"}
+s_br1.n_br1_rt01 -- s_br1.n_br1_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/1/0"; target-arrowhead.label: "Gi1/0/1"}
+s_br2.n_br2_rt01 -- s_br2.n_br2_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/1/0"; target-arrowhead.label: "Gi1/0/1"}
+s_br3.n_br3_rt01 -- s_br3.n_br3_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/1/0"; target-arrowhead.label: "Gi1/0/1"}
+s_br4.n_br4_rt01 -- s_br4.n_br4_sw01 {class: edge-lan-cable; source-arrowhead.label: "Gi0/1/0"; target-arrowhead.label: "Gi1/0/1"}
+lbl_6: "通信事業者 広域イーサ 1G\n(Gi0/0/0)" {class: edge-label}
+n_core -- lbl_6 {class: edge-wan-circuit}
+lbl_6 -- s_dc.n_dc_rt01 {class: edge-wan-circuit}
+lbl_7: "通信事業者 広域イーサ 1G\n(Gi0/0/0)" {class: edge-label}
+n_core -- lbl_7 {class: edge-wan-circuit}
+lbl_7 -- s_ap1.n_ap1_rt01 {class: edge-wan-circuit}
+lbl_8: "通信事業者 広域イーサ 1G\n(Gi0/0/0)" {class: edge-label}
+n_core -- lbl_8 {class: edge-wan-circuit}
+lbl_8 -- s_ap2.n_ap2_rt01 {class: edge-wan-circuit}
+lbl_9: "通信事業者 IP-VPN 1G\n(Gi0/0/1)" {class: edge-label}
+n_access -- lbl_9 {class: edge-wan-circuit}
+lbl_9 -- s_ap1.n_ap1_rt01 {class: edge-wan-circuit}
+lbl_10: "通信事業者 IP-VPN 1G\n(Gi0/0/1)" {class: edge-label}
+n_access -- lbl_10 {class: edge-wan-circuit}
+lbl_10 -- s_ap2.n_ap2_rt01 {class: edge-wan-circuit}
+lbl_11: "通信事業者 IP-VPN 100M\n(Gi0/0/0)" {class: edge-label}
+n_access -- lbl_11 {class: edge-wan-circuit}
+lbl_11 -- s_br1.n_br1_rt01 {class: edge-wan-circuit}
+lbl_12: "通信事業者 IP-VPN 100M\n(Gi0/0/0)" {class: edge-label}
+n_access -- lbl_12 {class: edge-wan-circuit}
+lbl_12 -- s_br2.n_br2_rt01 {class: edge-wan-circuit}
+lbl_13: "通信事業者 IP-VPN 100M\n(Gi0/0/0)" {class: edge-label}
+n_access -- lbl_13 {class: edge-wan-circuit}
+lbl_13 -- s_br3.n_br3_rt01 {class: edge-wan-circuit}
+lbl_14: "通信事業者 IP-VPN 100M\n(Gi0/0/0)" {class: edge-label}
+n_access -- lbl_14 {class: edge-wan-circuit}
+lbl_14 -- s_br4.n_br4_rt01 {class: edge-wan-circuit}

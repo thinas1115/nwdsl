@@ -1,0 +1,183 @@
+# 拠点 ― アクセス網 ― AP ― 中継網 ― センタ の 3 層構成
+# AP はアクセスポイント (拠点の回線を束ねる中継拠点)。無線 LAN の AP ではない
+nwdsl: "0.1"
+
+network:
+  name: three-tier
+
+sites:
+  - {id: dc, name: センタ}
+  - {id: ap1, name: 東日本AP}
+  - {id: ap2, name: 西日本AP}
+  - {id: br1, name: 拠点1}
+  - {id: br2, name: 拠点2}
+  - {id: br3, name: 拠点3}
+  - {id: br4, name: 拠点4}
+
+devices:
+  - id: dc-rt01
+    site: dc
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, description: 中継網 アクセス回線, ipv4: 172.16.0.1/30}
+      - {name: Gi0/0/1, ipv4: 10.0.0.1/24, segment: dc-lan}
+  - id: dc-sw01
+    site: dc
+    role: l3switch
+    platform: Catalyst 9300
+    interfaces:
+      - {name: Gi1/0/1}
+      - {name: Gi1/0/2}
+  - id: dc-srv01
+    site: dc
+    role: server
+    platform: PowerEdge R760
+    interfaces:
+      - {name: eno1, ipv4: 10.0.0.10/24, segment: dc-lan}
+  - id: ap1-rt01
+    site: ap1
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, description: 中継網 アクセス回線, ipv4: 172.16.1.1/30}
+      - {name: Gi0/0/1, description: アクセス網 アクセス回線, ipv4: 172.17.1.1/30}
+  - id: ap2-rt01
+    site: ap2
+    role: router
+    platform: Cisco C8300
+    interfaces:
+      - {name: Gi0/0/0, description: 中継網 アクセス回線, ipv4: 172.16.2.1/30}
+      - {name: Gi0/0/1, description: アクセス網 アクセス回線, ipv4: 172.17.2.1/30}
+  - id: br1-rt01
+    site: br1
+    role: router
+    platform: Cisco C1121
+    interfaces:
+      - {name: Gi0/0/0, description: アクセス網 アクセス回線, ipv4: 172.17.11.1/30}
+      - {name: Gi0/1/0, ipv4: 10.1.0.1/24, segment: br1-lan}
+  - id: br1-sw01
+    site: br1
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+  - id: br2-rt01
+    site: br2
+    role: router
+    platform: Cisco C1121
+    interfaces:
+      - {name: Gi0/0/0, description: アクセス網 アクセス回線, ipv4: 172.17.12.1/30}
+      - {name: Gi0/1/0, ipv4: 10.2.0.1/24, segment: br2-lan}
+  - id: br2-sw01
+    site: br2
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+  - id: br3-rt01
+    site: br3
+    role: router
+    platform: Cisco C1121
+    interfaces:
+      - {name: Gi0/0/0, description: アクセス網 アクセス回線, ipv4: 172.17.13.1/30}
+      - {name: Gi0/1/0, ipv4: 10.3.0.1/24, segment: br3-lan}
+  - id: br3-sw01
+    site: br3
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+  - id: br4-rt01
+    site: br4
+    role: router
+    platform: Cisco C1121
+    interfaces:
+      - {name: Gi0/0/0, description: アクセス網 アクセス回線, ipv4: 172.17.14.1/30}
+      - {name: Gi0/1/0, ipv4: 10.4.0.1/24, segment: br4-lan}
+  - id: br4-sw01
+    site: br4
+    role: l2switch
+    platform: Catalyst 1000
+    interfaces:
+      - {name: Gi1/0/1}
+
+clouds:
+  - {id: core, name: 中継網, kind: wan}
+  - {id: access, name: アクセス網, kind: wan}
+
+circuits:
+  - {id: cct-core-dc, provider: 通信事業者, service: 広域イーサ, circuit_id: N-001, bandwidth: 1G}
+  - {id: cct-core-ap1, provider: 通信事業者, service: 広域イーサ, circuit_id: N-002, bandwidth: 1G}
+  - {id: cct-core-ap2, provider: 通信事業者, service: 広域イーサ, circuit_id: N-003, bandwidth: 1G}
+  - {id: cct-access-ap1, provider: 通信事業者, service: IP-VPN, circuit_id: N-004, bandwidth: 1G}
+  - {id: cct-access-ap2, provider: 通信事業者, service: IP-VPN, circuit_id: N-005, bandwidth: 1G}
+  - {id: cct-access-br1, provider: 通信事業者, service: IP-VPN, circuit_id: N-006, bandwidth: 100M}
+  - {id: cct-access-br2, provider: 通信事業者, service: IP-VPN, circuit_id: N-007, bandwidth: 100M}
+  - {id: cct-access-br3, provider: 通信事業者, service: IP-VPN, circuit_id: N-008, bandwidth: 100M}
+  - {id: cct-access-br4, provider: 通信事業者, service: IP-VPN, circuit_id: N-009, bandwidth: 100M}
+
+segments:
+  - {id: dc-lan, site: dc, name: センタLAN, vlan: 1, ipv4: 10.0.0.0/24}
+  - {id: br1-lan, site: br1, name: 拠点1LAN, vlan: 1, ipv4: 10.1.0.0/24}
+  - {id: br2-lan, site: br2, name: 拠点2LAN, vlan: 1, ipv4: 10.2.0.0/24}
+  - {id: br3-lan, site: br3, name: 拠点3LAN, vlan: 1, ipv4: 10.3.0.0/24}
+  - {id: br4-lan, site: br4, name: 拠点4LAN, vlan: 1, ipv4: 10.4.0.0/24}
+
+links:
+  - {type: lan-cable, endpoints: ["dc-rt01:Gi0/0/1", "dc-sw01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["dc-srv01:eno1", "dc-sw01:Gi1/0/2"]}
+  - {type: lan-cable, endpoints: ["br1-rt01:Gi0/1/0", "br1-sw01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["br2-rt01:Gi0/1/0", "br2-sw01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["br3-rt01:Gi0/1/0", "br3-sw01:Gi1/0/1"]}
+  - {type: lan-cable, endpoints: ["br4-rt01:Gi0/1/0", "br4-sw01:Gi1/0/1"]}
+  - {type: wan-circuit, endpoints: ["dc-rt01:Gi0/0/0", core], circuit: cct-core-dc}
+  - {type: wan-circuit, endpoints: ["ap1-rt01:Gi0/0/0", core], circuit: cct-core-ap1}
+  - {type: wan-circuit, endpoints: ["ap2-rt01:Gi0/0/0", core], circuit: cct-core-ap2}
+  - {type: wan-circuit, endpoints: ["ap1-rt01:Gi0/0/1", access], circuit: cct-access-ap1}
+  - {type: wan-circuit, endpoints: ["ap2-rt01:Gi0/0/1", access], circuit: cct-access-ap2}
+  - {type: wan-circuit, endpoints: ["br1-rt01:Gi0/0/0", access], circuit: cct-access-br1}
+  - {type: wan-circuit, endpoints: ["br2-rt01:Gi0/0/0", access], circuit: cct-access-br2}
+  - {type: wan-circuit, endpoints: ["br3-rt01:Gi0/0/0", access], circuit: cct-access-br3}
+  - {type: wan-circuit, endpoints: ["br4-rt01:Gi0/0/0", access], circuit: cct-access-br4}
+  # ネイバー関係
+  - {type: logical, endpoints: [dc-rt01, ap1-rt01], via: core, description: BGP}
+  - {type: logical, endpoints: [dc-rt01, ap2-rt01], via: core, description: BGP}
+  - {type: logical, endpoints: [ap1-rt01, br1-rt01], via: access, description: BGP}
+  - {type: logical, endpoints: [ap1-rt01, br2-rt01], via: access, description: BGP}
+  - {type: logical, endpoints: [ap2-rt01, br3-rt01], via: access, description: BGP}
+  - {type: logical, endpoints: [ap2-rt01, br4-rt01], via: access, description: BGP}
+
+paths:
+  - id: br1-dc
+    title: 拠点1 → センタ
+    hops:
+      - {node: br1-sw01}
+      - {node: br1-rt01}
+      - {node: access}
+      - {node: ap1-rt01}
+      - {node: core}
+      - {node: dc-rt01}
+      - {node: dc-sw01}
+      - {node: dc-srv01}
+
+# tiers: 上の段から順に、置く拠点と網を書く。書かないビューでは、網が上に横一列で並ぶ
+views:
+  - id: overview
+    title: WAN 概要図
+    layers: [wan-circuit]
+    collapse_sites: true
+    tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2, br3, br4]]
+  - id: physical
+    title: 物理構成図
+    layers: [lan-cable, wan-circuit]
+    tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2, br3, br4]]
+  - id: logical
+    title: 論理構成図
+    layers: [logical]
+    tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2, br3, br4]]
+  - id: path-br1-dc
+    title: 通信経路 拠点1 → センタ
+    type: path
+    path: br1-dc
+    tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2, br3, br4]]

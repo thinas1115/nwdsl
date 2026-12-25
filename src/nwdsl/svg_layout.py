@@ -166,10 +166,13 @@ class _Sub:
 
     def __init__(self, nodes: list[RenderNode], edges: list[RenderEdge],
                  min_w: dict[str, float] | None = None,
-                 rising: list[tuple[RenderEdge, str]] | None = None):
+                 rising: list[tuple[RenderEdge, str]] | None = None,
+                 sinking: list[tuple[RenderEdge, str]] | None = None):
         self.min_w = min_w or {}  # 網・他拠点への線の本数ぶんの、箱の最小幅
         self.rising = rising or []  # 領域の外へ上がる線 (線, 機器)。左からの順
+        self.sinking = sinking or []  # 領域の外へ下りる線 (views[].tiers の中段の拠点だけ)
         self.risers: dict[tuple[int, str], list[tuple[float, float]]] = {}  # 下の段の機器から領域の上端まで
+        self.sinks: dict[tuple[int, str], list[tuple[float, float]]] = {}  # 上の段の機器から領域の下端まで
         self.nodes = {n.id: n for n in nodes}
         self.edges = edges
         self.placed: dict[str, Placed] = {}
@@ -177,6 +180,33 @@ class _Sub:
         self.w = 0.0
         self.h = 0.0
         self._layout()
+
+    @property
+    def legs(self) -> dict[tuple[int, str], list[tuple[float, float]]]:
+        """領域の中に確保した、機器から領域の端までの通り道。"""
+        return {**self.risers, **self.sinks}
+
+    def flip(self) -> None:
+        """上下を反転する (網が下に来る拠点で、WAN 側の機器を下にするため)。"""
+        def up(box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+            return box[0], self.h - box[1] - box[3], box[2], box[3]
+
+        def label(pl: Optional[tuple[float, float, str]]) -> Optional[tuple[float, float, str]]:
+            # 複数行 (IF 名と添え書き) は、IF 名が線の端に近い行に来るように並べ直す
+            return (pl[0], self.h - pl[1], "\n".join(reversed(pl[2].split("\n")))) if pl else None
+
+        for p in self.placed.values():
+            p.y = self.h - p.y - p.h
+        for r in self.routed:
+            r.points = [(x, self.h - y) for x, y in r.points]
+            r.label_box = up(r.label_box) if r.label_box else None
+            # src の名前は線の端の下、dst の名前は上に書かれるので、線の向きごと入れ替える
+            e = r.edge
+            r.edge = replace(e, src=e.dst, dst=e.src, src_label=e.dst_label, dst_label=e.src_label,
+                             reverse_arrow=e.directed and not e.reverse_arrow)
+            r.points.reverse()
+            r.src_port_label, r.dst_port_label = label(r.dst_port_label), label(r.src_port_label)
+        self.risers, self.sinks = {}, {k: [(x, self.h - y) for x, y in v] for k, v in self.risers.items()}
 
     # ---- ランク割当 (最長路。向きは graph 側で WAN→LAN に揃っている) ----
     def _ranks(self) -> dict[str, int]:
@@ -268,6 +298,21 @@ class _Sub:
             chains.append((RenderEdge(chain[0], nid, "riser"), chain))
             riser_of[id(chain)] = (e, nid)
             n_rising[nid] += 1
+        n_sinking: dict[str, int] = defaultdict(int)
+        sink_of: dict[int, tuple[RenderEdge, str]] = {}  # chain id -> (線, 機器)
+        for e, nid in self.sinking:
+            if rank[nid] == max_rank:
+                continue
+            chain = [nid]
+            for r in range(rank[nid] + 1, max_rank + 1):
+                dummy_no += 1
+                did = f"__d{dummy_no}"
+                rank[did] = r
+                rows[r].append(did)
+                chain.append(did)
+            chains.append((RenderEdge(nid, chain[-1], "sink"), chain))
+            sink_of[id(chain)] = (e, nid)
+            n_sinking[nid] += 1
 
         # ---- 順序付け: 重心法スイープ ----
         adj_up: dict[str, list[str]] = defaultdict(list)
@@ -364,7 +409,7 @@ class _Sub:
                 else:
                     node = self.nodes[nid]
                     w, _ = node_size(node)
-                    n_out = sum(1 for e in self.edges if e.src == nid)
+                    n_out = sum(1 for e in self.edges if e.src == nid) + n_sinking[nid]
                     n_in = sum(1 for e in self.edges if e.dst == nid)
                     if nid in n_rising:  # 上辺につながる線をすべて数える (_top_chains と同じ)
                         n_in = max(n_in, len(_top_chains(nid)))
@@ -373,6 +418,8 @@ class _Sub:
                     lbls += [dst_port_text(e) for e in self.edges
                              if e.dst == nid and dst_port_text(e)]
                     pitch = max([PORT_MIN] + [port_text_w(t) + 14 for t in lbls])
+                    if n_sinking[nid]:  # 管は太いので、IF 名にかからないよう間隔に足す
+                        pitch += max(line_half_w(e) for e, n in self.sinking if n == nid) * 2 - 4
                     slots = max(n_out, n_in, 1)
                     if any((e.src == nid and e.src_note) or (e.dst == nid and e.vlan_note)
                            for e in self.edges):
@@ -483,6 +530,14 @@ class _Sub:
                         for d in chain[:-1]:
                             xs[d] = want
                         port_of[(id(chain), "src")] = want + DUMMY_W / 2
+
+        for chain_id in sink_of:  # 下りる線も、機器の端とのわずかなずれはそろえる
+            chain = next(c for _, c in chains if id(c) == chain_id)
+            want = port_of[(chain_id, "src")] - DUMMY_W / 2
+            if all(abs(xs[d] - want) <= X_GAP / 2 - 3 for d in chain[1:]):
+                for d in chain[1:]:
+                    xs[d] = want
+                port_of[(chain_id, "dst")] = want + DUMMY_W / 2
 
         # ---- 直交配線: チャネルごとの水平レーンを区間スケジューリングで予約 (I2/I3) ----
         channel_lanes: dict[int, list[list[tuple[float, float]]]] = defaultdict(list)
@@ -658,6 +713,14 @@ class _Sub:
                 hw = line_half_w(edge) + 2
                 label_rects += [(min(ax, bx) - hw, min(ay, by) - hw, abs(ax - bx) + hw * 2, abs(ay - by) + hw * 2)
                                 for (ax, ay), (bx, by) in zip(path, path[1:])]  # 配線の名前を重ねない
+                continue
+            if id(chain) in sink_of:
+                edge, nid = sink_of[id(chain)]
+                path = [*pts[:-1], (pts[-1][0], self.h)]
+                self.sinks[(id(edge), nid)] = path
+                hw = line_half_w(edge) + 2
+                label_rects += [(min(ax, bx) - hw, min(ay, by) - hw, abs(ax - bx) + hw * 2, abs(ay - by) + hw * 2)
+                                for (ax, ay), (bx, by) in zip(path, path[1:])]
                 continue
             routed = RoutedEdge(e, pts)
             if e.src_label:
@@ -875,6 +938,9 @@ def _sky_width(edges: list[RenderEdge], node_site: dict[str, Optional[str]],
 
 def layout_view(graph: RenderGraph) -> SvgLayout:
     graph = _bundle_tunnels(graph)
+    if graph.tiers:
+        from .tiers import layout_tiers
+        return layout_tiers(graph)
     graph, cloud_order = _arrange(graph)
     sky_w = _sky_width(graph.edges, {n.id: n.site for n in graph.nodes},
                        {n.id for n in graph.nodes if n.kind == "cloud"})

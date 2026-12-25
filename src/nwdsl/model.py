@@ -530,6 +530,11 @@ class View(StrictModel):
         description="拠点の左右順序。auto=クロス最小化で見た目を最適化 (既定) / "
                     "declared=sites の宣言順で固定しビュー間の順序を一致させる。"
                     "内蔵SVGエンジンのみ有効、D2(ELK)では保証されない")
+    tiers: Optional[list[list[str]]] = Field(
+        default=None,
+        description="拠点と網を段に並べる図にする (内蔵SVGのみ)。上の段から順に、その段に置く sites / clouds の"
+                    " ID を左から書く (例: [[dc], [core], [ap1, ap2], [access], [br1, br2]])。"
+                    "省略時は、網を上に横一列、拠点をその下に横一列で並べる。指定した図では order は使わない")
 
 
 class Document(StrictModel):

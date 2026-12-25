@@ -66,6 +66,8 @@ views:
   - {id: hq,       title: 本社詳細,   include_sites: [hq]}
 ```
 
+網を 2 つ以上はさむ階層 (拠点 ― 網 ― 中継拠点 ― 網 ― センタ) を上下の段で見せたいビューには、`tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2]]` のように、上の段から順に拠点と網の ID を書く。書かなければ網は上に横一列で並ぶ。
+
 拠点が多くて読めない図は、1 枚に詰め込まず `collapse_sites` と `include_sites` でビューを分ける。
 
 ## よく出るエラー
@@ -130,4 +132,5 @@ https://github.com/thinas1115/nwdsl/tree/main/examples
 | `status-down` | 障害中の機器・網・配線 |
 | `device-types` | 機器種別、無線 LAN、セキュリティゾーン図 |
 | `complex-lan` | 多段 LAN、LAG、HSRP、L2 構成図 |
+| `three-tier` | センタ・中継網・AP・アクセス網・拠点の 3 層。`tiers` で段に並べた図 |
 | `branch-20` | 20 拠点のハブ&スポーク |

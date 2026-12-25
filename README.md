@@ -412,6 +412,7 @@ clouds:
 | 障害 | 障害ポイントの ✕ と番号、障害ポイント一覧 | `failure_points`、`show_failure_points: true` | 障害ポイント一覧図 |
 | 共通 | 拠点を絞った詳細図 | `include_sites` / `exclude_sites` | 構内の配線、L2 構成図 |
 | 共通 | 障害中の機器・網・回線・配線(赤枠・赤破線と ✕) | `devices[].status` / `clouds[].status` / `links[].status: down` | 障害中の構成図 |
+| 共通 | 拠点と網を上から段に並べる | `views[].tiers` | [実務パターン集](docs/patterns.md) の「中継拠点」 |
 | 共通 | 図の注記 | `views[].note` | [リファレンス](docs/reference.md) |
 
 全フィールドと検証規則は [リファレンス](docs/reference.md)、冗長構成・DMZ・専用線などの書き方は [実務パターン集](docs/patterns.md) にある。
@@ -433,6 +434,7 @@ clouds:
 | [static-routes](examples/static-routes/) | 3拠点3台 | 静的経路の出口と主系・副系(フローティング) |
 | [device-types](examples/device-types/) | 1拠点11台 | 機器種別のアイコン、無線 LAN、セキュリティゾーン図 |
 | [complex-lan](examples/complex-lan/) | 2拠点19台 | 多段 LAN(FW・コア冗長 → ディストリ → アクセス、DMZ)、LAG、HSRP、L2 構成図、セキュリティゾーン図 |
+| [three-tier](examples/three-tier/) | 7拠点13台 | センタ・中継網・AP(中継拠点)・アクセス網・拠点を段に並べた図 |
 | [branch-20](examples/branch-20/) | 20拠点44台 | 多拠点ハブ&スポーク(東西 DR ハブ + モバイル閉域網バックアップ) |
 | [scale-50](examples/scale-50/) | 3拠点50台 | 規模の検証(本社29台の多段構成) |
 | [stress/](examples/stress/) | 合成4種 | 描画の限界検証(leaf-spine / リング / 多拠点 / LAG) |

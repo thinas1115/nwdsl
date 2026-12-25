@@ -913,7 +913,8 @@ def _one_hull(graph: RenderGraph, dom: str, corners: list[tuple[float, float]],
     top = min(hull, key=lambda p: (p[1], p[0]))
     lx, ly = top[0] + 6, top[1] - 6
     if layout is not None:
-        lx = _clear_text_x(layout, lx, max(p[0] for p in hull), ly, lw)
+        # 段に並べた図では網の上からも線が入るので、囲みの幅に収まらなければ線の右に続けて書く
+        lx = _clear_text_x(layout, lx, max(p[0] for p in hull) + (lw if graph.tiers else 0.0), ly, lw)
     if any(abs(ly - uy) < 18 and lx < ux + uw and ux < lx + lw
            for ux, uy, uw in used_labels):
         # 他ドメインのラベルと重なる場合は面塗りの下端に置く
