@@ -342,6 +342,15 @@ def validate_document(doc: Document) -> list[Issue]:
                 if sid not in site_ids:
                     issues.append(Issue("error", "ref.view-site",
                                         f"view '{view.id}' の {attr} '{sid}' が sites に存在しません"))
+        seen_tiers: set[str] = set()
+        for ref in (r for tier in view.tiers or [] for r in tier):
+            if ref not in site_ids and ref not in cloud_ids:
+                issues.append(Issue("error", "ref.view-tier",
+                                    f"view '{view.id}' の tiers '{ref}' が sites / clouds に存在しません"))
+            elif ref in seen_tiers:
+                issues.append(Issue("error", "view.tier-duplicate",
+                                    f"view '{view.id}' の tiers に '{ref}' が 2 回書かれています"))
+            seen_tiers.add(ref)
         if view.type == "path":
             if view.path is None:
                 issues.append(Issue("error", "view.path-required",
@@ -352,6 +361,17 @@ def validate_document(doc: Document) -> list[Issue]:
         elif view.path is not None:
             issues.append(Issue("error", "view.path-forbidden",
                                 f"view '{view.id}': path は type: path のビューでのみ指定できます"))
+
+    # 図に出るものは図を組み立てないと分からないので、ほかにエラーが無いときだけ調べる
+    if not has_errors(issues):
+        from .graph import resolve_view, tier_rows
+        for view in doc.views:
+            if view.tiers:
+                _, rest = tier_rows(doc, view, resolve_view(doc, view))
+                if rest:
+                    issues.append(Issue("warning", "view.tier-missing",
+                                        f"view '{view.id}' の tiers に書かれていないものがあります "
+                                        f"(一番下の段に置きます): {', '.join(rest)}"))
 
     return issues
 

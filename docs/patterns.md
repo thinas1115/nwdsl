@@ -276,6 +276,21 @@ links:
   - {type: lan-cable, endpoints: ["ngy-rt02:Gi0/1/0", "ngy-sw01:Gi1/0/2"]}
 ```
 
+網は指定しなければ上に横一列で並ぶ。「センタ ― 中継網 ― AP(拠点の回線を束ねる中継拠点)― アクセス網 ― 拠点」のような階層を見せる図には、ビューに `tiers` を付けて上の段から順に書く。
+
+```yaml
+views:
+  - id: overview
+    title: WAN 概要図
+    layers: [wan-circuit]
+    collapse_sites: true
+    tiers: [[dc], [core], [ap1, ap2], [access], [br1, br2, br3, br4]]
+```
+
+出典: [three-tier](../examples/three-tier/)
+
+![センタから拠点までを段に並べた WAN 概要図](../examples/three-tier/generated-svg/overview.svg)
+
 ## 13. 通信経路(正常時・障害時)
 
 経路は通る機器と網を順に書き、ホップを決めたプロトコルと理由を添える。障害時の経路には、障害の箇所を `failure`、対になる正常時の経路を `fallback_of` で書く。

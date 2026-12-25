@@ -1,0 +1,65 @@
+flowchart TB
+  subgraph sg_dc["センタ"]
+    dc_rt01["dc-rt01<br>Cisco C8300"]
+    dc_sw01["dc-sw01<br>Catalyst 9300"]
+    dc_srv01["dc-srv01<br>PowerEdge R760"]
+  end
+  subgraph sg_br1["拠点1"]
+    br1_rt01["br1-rt01<br>Cisco C1121"]
+    br1_sw01["br1-sw01<br>Catalyst 1000"]
+  end
+  subgraph sg_br2["拠点2"]
+    br2_rt01["br2-rt01<br>Cisco C1121"]
+    br2_sw01["br2-sw01<br>Catalyst 1000"]
+  end
+  subgraph sg_br3["拠点3"]
+    br3_rt01["br3-rt01<br>Cisco C1121"]
+    br3_sw01["br3-sw01<br>Catalyst 1000"]
+  end
+  subgraph sg_br4["拠点4"]
+    br4_rt01["br4-rt01<br>Cisco C1121"]
+    br4_sw01["br4-sw01<br>Catalyst 1000"]
+  end
+  subgraph sg_ap1["東日本AP"]
+    ap1_rt01["ap1-rt01<br>Cisco C8300"]
+  end
+  subgraph sg_ap2["西日本AP"]
+    ap2_rt01["ap2-rt01<br>Cisco C8300"]
+  end
+  core(("中継網"))
+  access(("アクセス網"))
+  dc_rt01 --- dc_sw01
+  dc_sw01 --- dc_srv01
+  br1_rt01 --- br1_sw01
+  br2_rt01 --- br2_sw01
+  br3_rt01 --- br3_sw01
+  br4_rt01 --- br4_sw01
+  core ---|"通信事業者 広域イーサ 1G<br>(Gi0/0/0)"| dc_rt01
+  core ---|"通信事業者 広域イーサ 1G<br>(Gi0/0/0)"| ap1_rt01
+  core ---|"通信事業者 広域イーサ 1G<br>(Gi0/0/0)"| ap2_rt01
+  access ---|"通信事業者 IP-VPN 1G<br>(Gi0/0/1)"| ap1_rt01
+  access ---|"通信事業者 IP-VPN 1G<br>(Gi0/0/1)"| ap2_rt01
+  access ---|"通信事業者 IP-VPN 100M<br>(Gi0/0/0)"| br1_rt01
+  access ---|"通信事業者 IP-VPN 100M<br>(Gi0/0/0)"| br2_rt01
+  access ---|"通信事業者 IP-VPN 100M<br>(Gi0/0/0)"| br3_rt01
+  access ---|"通信事業者 IP-VPN 100M<br>(Gi0/0/0)"| br4_rt01
+
+  classDef node_dim fill:#f8f9fa,stroke:#dadce0,color:#bdc1c6
+  classDef node_failed fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_router fill:#e8f0fe,stroke:#1a56b0,color:#1a2340
+  classDef role_l3switch fill:#d2e3fc,stroke:#1a56b0,color:#1a2340
+  classDef role_l2switch fill:#e6f4ea,stroke:#137333,color:#1a2e1f
+  classDef role_firewall fill:#fce8e6,stroke:#c5221f,color:#3c1a19
+  classDef role_client fill:#fef7e0,stroke:#b06000,color:#3d2600
+  classDef role_other fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_cloud fill:#f1f3f4,stroke:#5f6368,color:#202124
+  classDef node_site fill:#fff8e1,stroke:#b58105,color:#4a3a08
+  classDef node_segment fill:#e2f5f0,stroke:#0f766e,color:#0b3d38
+  classDef node_external fill:#ffffff,stroke:#9aa0a6,stroke-dasharray:3 3,color:#5f6368
+  class dc_rt01,br1_rt01,br2_rt01,br3_rt01,br4_rt01,ap1_rt01,ap2_rt01 role_router
+  class dc_sw01 role_l3switch
+  class dc_srv01 role_other
+  class br1_sw01,br2_sw01,br3_sw01,br4_sw01 role_l2switch
+  class core,access node_cloud
+  linkStyle 0,1,2,3,4,5 stroke:#4a4a4a,stroke-width:2px
+  linkStyle 6,7,8,9,10,11,12,13,14 stroke:#1a73e8,stroke-width:4px
